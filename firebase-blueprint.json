@@ -1,0 +1,364 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered customer or administrator account with subscription status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["customer", "admin", "super_admin"] },
+        "subscriptionTier": { "type": "string", "enum": ["free", "premium", "enterprise"] },
+        "subscriptionStatus": { "type": "string", "enum": ["active", "expired", "suspended", "trial"] },
+        "subscriptionExpiresAt": { "type": "string", "maxLength": 64 },
+        "favoriteTemplates": { "type": "array", "description": "Up to 50 favorite template IDs." },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "subscriptionTier", "subscriptionStatus", "isActive", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted RBAC mapping for administrators and super administrators.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "super_admin"] },
+        "permissions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "Template": {
+      "title": "Template",
+      "description": "Reusable visual wedding invitation template configuration rendered by the invitation engine.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Classic", "Luxury", "Minimalist", "Floral", "Rustic", "Botanical", "Traditional", "Islamic", "Modern", "Cultural Heritage"] },
+        "description": { "type": "string", "maxLength": 400 },
+        "thumbnail": { "type": "string", "maxLength": 500 },
+        "previewImage": { "type": "string", "maxLength": 500 },
+        "isPremium": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "theme": { "type": "object" },
+        "typography": { "type": "object" },
+        "background": { "type": "object" },
+        "decorations": { "type": "object" },
+        "layout": { "type": "object" },
+        "animation": { "type": "object" },
+        "responsive": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "description", "isPremium", "isPublished", "theme", "typography", "layout", "createdAt", "updatedAt"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Customer wedding invitation project separating wedding content from visual template configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "templateId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublished": { "type": "boolean" },
+        "content": { "type": "object" },
+        "styleOverrides": { "type": "object" },
+        "sections": { "type": "array" },
+        "music": { "type": "object" },
+        "seo": { "type": "object" },
+        "viewCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "slug", "title", "templateId", "isPublished", "content", "sections", "viewCount", "createdAt", "updatedAt"]
+    },
+    "Guest": {
+      "title": "Guest",
+      "description": "Invited wedding guest record belonging to a specific invitation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invitationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 60 },
+        "invitationStatus": { "type": "string", "enum": ["not_sent", "sent", "opened"] },
+        "rsvpStatus": { "type": "string", "enum": ["attending", "not_attending", "pending"] },
+        "attendeesCount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "invitationId", "ownerId", "name", "category", "invitationStatus", "rsvpStatus", "attendeesCount", "createdAt", "updatedAt"]
+    },
+    "RsvpRecord": {
+      "title": "RsvpRecord",
+      "description": "Public RSVP response submitted by a wedding guest for a published invitation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invitationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guestName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["attending", "not_attending", "pending"] },
+        "attendeesCount": { "type": "number" },
+        "session": { "type": "string", "maxLength": 80 },
+        "message": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "invitationId", "ownerId", "guestName", "status", "attendeesCount", "createdAt"]
+    },
+    "Wish": {
+      "title": "Wish",
+      "description": "Public wedding wish / guestbook entry submitted on a published invitation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invitationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "relation": { "type": "string", "maxLength": 80 },
+        "message": { "type": "string", "maxLength": 600 },
+        "attendanceBadge": { "type": "string", "enum": ["attending", "not_attending", "pending"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "invitationId", "ownerId", "isPublic", "authorName", "message", "createdAt"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Configurable SaaS subscription package.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tier": { "type": "string", "enum": ["free", "premium", "enterprise"] },
+        "name": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "priceIdr": { "type": "number" },
+        "priceUsd": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "maxInvitations": { "type": "number" },
+        "maxGuestsPerInvitation": { "type": "number" },
+        "allowPremiumTemplates": { "type": "boolean" },
+        "allowAiStudio": { "type": "boolean" },
+        "allowResellerMode": { "type": "boolean" },
+        "features": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tier", "name", "priceIdr", "durationDays", "maxInvitations", "maxGuestsPerInvitation", "allowPremiumTemplates", "allowAiStudio", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Subscription payment record supporting bank transfer, QRIS, and payment gateway verification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "maxLength": 200 },
+        "planId": { "type": "string", "maxLength": 64 },
+        "targetTier": { "type": "string", "enum": ["free", "premium", "enterprise"] },
+        "method": { "type": "string", "enum": ["bank_transfer", "qris", "gateway"] },
+        "amountIdr": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 40 },
+        "referenceNote": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["pending", "verified", "rejected", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "planId", "targetTier", "method", "amountIdr", "status", "createdAt", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional discount coupon managed by Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 40 },
+        "discountPercent": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "discountPercent", "isActive", "maxUses", "usedCount", "createdAt"]
+    },
+    "AiProviderConfig": {
+      "title": "AiProviderConfig",
+      "description": "Admin-managed AI provider registry entry (stores env key reference, never plaintext API key).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "providerType": { "type": "string", "enum": ["gemini", "openai_compatible", "stability", "custom"] },
+        "endpoint": { "type": "string", "maxLength": 300 },
+        "secretEnvRef": { "type": "string", "maxLength": 80 },
+        "textModel": { "type": "string", "maxLength": 100 },
+        "imageModel": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["active", "standby", "disabled"] },
+        "dailyLimit": { "type": "number" },
+        "priority": { "type": "number" },
+        "isFallback": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "providerType", "textModel", "status", "dailyLimit", "priority", "isFallback", "updatedAt"]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "Tracks AI Design Studio generation requests, provider used, estimated cost, and status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "maxLength": 64 },
+        "model": { "type": "string", "maxLength": 100 },
+        "promptSummary": { "type": "string", "maxLength": 240 },
+        "mode": { "type": "string", "enum": ["live_api", "demo_mode"] },
+        "status": { "type": "string", "enum": ["success", "error"] },
+        "estimatedCostUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "providerId", "model", "promptSummary", "mode", "status", "estimatedCostUsd", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support request or complaint.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "adminReply": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Uploaded or curated photo asset for invitation photo galleries and media library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invitationId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "url": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "url", "category", "createdAt"]
+    },
+    "PlatformSetting": {
+      "title": "PlatformSetting",
+      "description": "Global platform website, SEO, and operational settings managed by Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siteName": { "type": "string", "maxLength": 100 },
+        "baseDomain": { "type": "string", "maxLength": 120 },
+        "seoTitle": { "type": "string", "maxLength": 160 },
+        "seoDescription": { "type": "string", "maxLength": 320 },
+        "supportWhatsapp": { "type": "string", "maxLength": 40 },
+        "bankTransferInfo": { "type": "string", "maxLength": 400 },
+        "maintenanceMode": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "siteName", "baseDomain", "seoTitle", "seoDescription", "updatedAt"]
+    },
+    "SystemLog": {
+      "title": "SystemLog",
+      "description": "Administrative audit and operational system log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "level": { "type": "string", "enum": ["info", "warning", "error"] },
+        "action": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "level", "action", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles and subscription status, isolated to owner and admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Trusted RBAC admin registry managed by Super Admin."
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/Template" },
+      "description": "Dynamic wedding invitation template registry."
+    },
+    "/invitations/{invitationId}": {
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Wedding invitation projects with public read when published."
+    },
+    "/invitations/{invitationId}/guests/{guestId}": {
+      "schema": { "$ref": "#/entities/Guest" },
+      "description": "Private guest directory scoped to invitation owner and admin."
+    },
+    "/invitations/{invitationId}/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/RsvpRecord" },
+      "description": "Publicly creatable RSVP submissions on published invitations; private read to owner/admin."
+    },
+    "/invitations/{invitationId}/wishes/{wishId}": {
+      "schema": { "$ref": "#/entities/Wish" },
+      "description": "Public guestbook wishes on published invitations."
+    },
+    "/subscriptionPlans/{planId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPlan" },
+      "description": "SaaS subscription packages and quota limits."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Manual transfer, QRIS, and gateway payment records."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Promotional coupon codes."
+    },
+    "/aiProviders/{providerId}": {
+      "schema": { "$ref": "#/entities/AiProviderConfig" },
+      "description": "Admin-only AI provider configurations."
+    },
+    "/aiUsageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AiUsageLog" },
+      "description": "AI generation usage logs and cost estimates."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer support tickets and complaints."
+    },
+    "/mediaItems/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Photo gallery and media library entries."
+    },
+    "/platformSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSetting" },
+      "description": "Global platform website and SEO configuration."
+    },
+    "/systemLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SystemLog" },
+      "description": "Super Admin system and audit logs."
+    }
+  }
+}

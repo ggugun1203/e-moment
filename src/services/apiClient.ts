@@ -1,0 +1,142 @@
+import QRCode from 'qrcode';
+import { AiDesignResult, SubscriptionTier } from '../types';
+
+export interface AiStatusResponse {
+  primaryProvider: {
+    id: string;
+    name: string;
+    model: string;
+    configured: boolean;
+    status: 'connected' | 'not_configured';
+  };
+  fallbackDemoAvailable: boolean;
+}
+
+export async function fetchAiProviderStatus(): Promise<AiStatusResponse> {
+  const res = await fetch('/api/ai/status');
+  if (!res.ok) {
+    throw new Error('Tidak dapat terhubung ke layanan status penyedia AI.');
+  }
+  return res.json();
+}
+
+export async function requestAiDesign(payload: {
+  prompt: string;
+  stylePreference?: string;
+  mainColor?: string;
+  secondaryColor?: string;
+  typographyPreference?: string;
+  backgroundPreference?: string;
+  decorativePreference?: string;
+  layoutPreference?: string;
+  animationPreference?: string;
+  elementToRegenerate?: 'all' | 'palette' | 'typography' | 'wording' | 'layout' | 'cover';
+  demoMode?: boolean;
+}): Promise<AiDesignResult> {
+  const res = await fetch('/api/ai/generate-design', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data.error || 'Permintaan desain AI gagal.') as Error & { code?: string };
+    err.code = data.code;
+    throw err;
+  }
+  return data as AiDesignResult;
+}
+
+export async function validateSubscriptionAction(params: {
+  tier: SubscriptionTier;
+  action: 'create_invitation' | 'use_template' | 'add_guest';
+  currentInvitationCount?: number;
+  currentGuestCount?: number;
+  templateIsPremium?: boolean;
+}): Promise<{
+  allowed: boolean;
+  reason?: string;
+  limits: {
+    maxInvitations: number;
+    maxGuestsPerInvitation: number;
+    allowPremiumTemplates: boolean;
+    allowAiStudio: boolean;
+    allowResellerMode: boolean;
+  };
+}> {
+  const res = await fetch('/api/subscriptions/validate-action', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  return res.json();
+}
+
+export async function testAdminAiProvider(params: {
+  secretEnvRef: string;
+  providerType: string;
+}): Promise<{
+  envRef: string;
+  providerType: string;
+  configured: boolean;
+  status: 'healthy' | 'missing_secret';
+  checkedAt: string;
+}> {
+  const res = await fetch('/api/admin/test-provider', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  return res.json();
+}
+
+export function buildInvitationUrl(slug: string, guestName?: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://e-moment.web.id';
+  const base = `${origin}/i/${encodeURIComponent(slug)}`;
+  if (guestName && guestName.trim()) {
+    return `${base}?to=${encodeURIComponent(guestName.trim())}`;
+  }
+  return base;
+}
+
+export function buildDisplayDomainUrl(slug: string, baseDomain = 'e-moment.web.id', guestName?: string): string {
+  const base = `https://${baseDomain}/i/${slug}`;
+  if (guestName && guestName.trim()) {
+    return `${base}?to=${encodeURIComponent(guestName.trim())}`;
+  }
+  return base;
+}
+
+export function buildWhatsAppShareUrl(params: {
+  phone?: string;
+  guestName?: string;
+  coupleTitle: string;
+  invitationUrl: string;
+}): string {
+  const greeting = params.guestName ? `Kepada Yth. ${params.guestName},` : 'Kepada Yth. Bapak/Ibu/Saudara/i,';
+  const text = `${greeting}\n\nDengan penuh rasa syukur dan kebahagiaan, kami mengundang Anda untuk menghadiri hari bahagia pernikahan *${params.coupleTitle}*.\n\nBuka undangan digital personal Anda di tautan berikut:\n${params.invitationUrl}\n\nMerupakan kehormatan bagi kami apabila Anda berkenan hadir dan memberikan doa restu.`;
+  const cleanPhone = (params.phone || '').replace(/[^0-9]/g, '');
+  if (cleanPhone) {
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+  }
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+export async function generateQrDataUrl(text: string): Promise<string> {
+  return QRCode.toDataURL(text, {
+    width: 320,
+    margin: 2,
+    color: {
+      dark: '#1E1B18',
+      light: '#FFFDF9',
+    },
+  });
+}
+
+export function formatIdr(amount: number): string {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(amount);
+}

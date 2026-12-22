@@ -1,0 +1,553 @@
+export type UserRole = 'customer' | 'admin' | 'super_admin';
+export type SubscriptionTier = 'free' | 'premium' | 'enterprise';
+export type SubscriptionStatus = 'active' | 'expired' | 'suspended' | 'trial';
+
+export type TemplateCategory =
+  | 'Classic'
+  | 'Luxury'
+  | 'Minimalist'
+  | 'Floral'
+  | 'Rustic'
+  | 'Botanical'
+  | 'Traditional'
+  | 'Islamic'
+  | 'Modern'
+  | 'Cultural Heritage';
+
+export type HeroLayoutVariant =
+  | 'framed-arch'
+  | 'royal-crest'
+  | 'minimal-monogram'
+  | 'floral-wreath'
+  | 'rustic-postcard'
+  | 'botanical-split'
+  | 'javanese-heritage'
+  | 'islamic-mihrab'
+  | 'editorial-magazine'
+  | 'cultural-medallion'
+  | 'sand-botanical'
+  | 'misty-sage-highland'
+  | 'misty-sakura-garden'
+  | 'misty-azure-hydrangea'
+  | 'misty-lavender-valley';
+
+export type OrnamentMotif =
+  | 'white-roses'
+  | 'gold-filigree'
+  | 'minimal-line'
+  | 'blush-petals'
+  | 'rustic-wreath'
+  | 'olive-botanical'
+  | 'batik-corner'
+  | 'islamic-arch'
+  | 'editorial-rule'
+  | 'songket-crest';
+
+export type AnimationPreset =
+  | 'fade-up'
+  | 'floral-drift'
+  | 'royal-reveal'
+  | 'slide-right'
+  | 'slide-left'
+  | 'zoom-soft'
+  | 'curtain-rise'
+  | 'minimal-clean';
+
+export interface TemplateConfig {
+  id: string;
+  name: string;
+  category: TemplateCategory;
+  description: string;
+  thumbnail: string;
+  previewImage: string;
+  isPremium: boolean;
+  isPublished: boolean;
+  theme: {
+    primary: string;
+    secondary: string;
+    background: string;
+    surface: string;
+    text: string;
+    mutedText: string;
+    accent: string;
+    border: string;
+    isDark: boolean;
+  };
+  typography: {
+    displayFont: string;
+    bodyFont: string;
+    accentFont: string;
+    headingScale: 'classic' | 'grand' | 'minimal';
+  };
+  background: {
+    pattern: 'linen' | 'botanical' | 'velvet' | 'arch' | 'dots' | 'none';
+    imageUrl?: string;
+    overlayOpacity: number;
+  };
+  decorations: {
+    motif: OrnamentMotif;
+    frameStyle: 'arch' | 'double-line' | 'floral-corner' | 'minimal' | 'ornate-gold';
+    dividerStyle: 'flourish' | 'diamond' | 'botanical' | 'hairline';
+  };
+  layout: {
+    heroVariant: HeroLayoutVariant;
+    cardRadius: string;
+    spacing: 'airy' | 'balanced' | 'compact';
+    alignment: 'center' | 'editorial';
+  };
+  animation: {
+    preset: AnimationPreset;
+    durationMs: number;
+  };
+  responsive: {
+    maxContentWidth: string;
+    mobilePadding: string;
+  };
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type SectionType =
+  | 'splash'
+  | 'couple_intro'
+  | 'profiles'
+  | 'parents'
+  | 'wedding_date'
+  | 'ceremony'
+  | 'reception'
+  | 'countdown'
+  | 'love_story'
+  | 'gallery'
+  | 'location'
+  | 'maps'
+  | 'music'
+  | 'rsvp'
+  | 'guestbook'
+  | 'wishes'
+  | 'gift'
+  | 'qrcode'
+  | 'whatsapp_share'
+  | 'closing';
+
+export interface InvitationSectionConfig {
+  id: SectionType;
+  label: string;
+  enabled: boolean;
+  order: number;
+}
+
+export interface LoveStoryItem {
+  id: string;
+  year: string;
+  title: string;
+  description: string;
+  photoUrl?: string;
+}
+
+export type StoryPhotoMode = 'single-cover' | 'per-story' | 'none';
+
+export interface GiftAccount {
+  id: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+}
+
+export interface InvitationContent {
+  groomName: string;
+  groomFullName: string;
+  groomBio: string;
+  groomFather: string;
+  groomMother: string;
+  groomInstagram: string;
+  groomPhoto: string;
+  brideName: string;
+  brideFullName: string;
+  brideBio: string;
+  brideFather: string;
+  brideMother: string;
+  brideInstagram: string;
+  bridePhoto: string;
+  coverTagline: string;
+  openingQuote: string;
+  openingQuoteSource: string;
+  invitationHeadline: string;
+  weddingDateIso: string; // YYYY-MM-DDTHH:mm
+  ceremonyTitle: string;
+  ceremonyDate: string;
+  ceremonyTime: string;
+  ceremonyVenue: string;
+  ceremonyAddress: string;
+  receptionTitle: string;
+  receptionDate: string;
+  receptionTime: string;
+  receptionVenue: string;
+  receptionAddress: string;
+  mapsQuery: string;
+  mapsUrl: string;
+  coverPhoto: string;
+  galleryPhotos: string[];
+  loveStory: LoveStoryItem[];
+  storyPhotoMode?: StoryPhotoMode;
+  storyCoverPhoto?: string;
+  giftNote: string;
+  giftAccounts: GiftAccount[];
+  closingMessage: string;
+  closingSignature: string;
+}
+
+export type ProfileBlockStyle =
+  | 'ogee-medallion'
+  | 'sand-botanical-cards'
+  | 'full-photo-card'
+  | 'arch-sanctuary'
+  | 'editorial-split'
+  | 'polaroid-tilt'
+  | 'diamond-crest'
+  | 'overlap-showcase'
+  | 'botanical-oval'
+  | 'classic-circle';
+
+export type CountdownBlockStyle =
+  | 'sand-colon-bar'
+  | 'arch-capsule'
+  | 'royal-grid'
+  | 'editorial-strip'
+  | 'botanical-pill'
+  | 'photo-banner';
+
+export type EventBlockStyle =
+  | 'highland-chapel-card'
+  | 'arched-sanctuary'
+  | 'gilded-plaque'
+  | 'editorial-ledger'
+  | 'garden-card'
+  | 'postcard-stamp'
+  | 'photo-backdrop-card';
+
+export type StoryBlockStyle =
+  | 'highland-dome-story'
+  | 'sand-story-spray'
+  | 'vertical-timeline'
+  | 'editorial-chapters'
+  | 'royal-chronicle'
+  | 'postcard-notes'
+  | 'photo-magazine';
+
+export type GalleryBlockStyle =
+  | 'sand-journal-grid'
+  | 'arched-mosaic'
+  | 'editorial-filmstrip'
+  | 'polaroid-keepsake'
+  | 'gilded-gallery'
+  | 'masonry-showcase';
+
+export interface SectionBackgroundConfig {
+  imageUrl: string;
+  overlayTone: 'dark' | 'light' | 'theme';
+  overlayOpacity: number; // 0.35 - 0.85
+  blurPx?: number; // 0 - 8
+}
+
+export type FontWeightPreset = 'light' | 'normal' | 'medium' | 'semibold' | 'bold';
+
+export interface InvitationStyleOverrides {
+  primaryColor?: string;
+  secondaryColor?: string;
+  backgroundColor?: string;
+  surfaceColor?: string;
+  textColor?: string;
+  displayFont?: string;
+  bodyFont?: string;
+  headingWeight?: FontWeightPreset;
+  bodyWeight?: 'normal' | 'medium' | 'semibold';
+  spacing?: 'airy' | 'balanced' | 'compact';
+  ornamentMotif?: OrnamentMotif;
+  animationPreset?: AnimationPreset;
+  backgroundImage?: string;
+  profileStyle?: ProfileBlockStyle;
+  countdownStyle?: CountdownBlockStyle;
+  eventStyle?: EventBlockStyle;
+  storyStyle?: StoryBlockStyle;
+  galleryStyle?: GalleryBlockStyle;
+  sectionBackgrounds?: Partial<Record<SectionType, SectionBackgroundConfig>>;
+}
+
+export interface InvitationDoc {
+  id: string;
+  ownerId: string;
+  slug: string;
+  title: string;
+  templateId: string;
+  isPublished: boolean;
+  content: InvitationContent;
+  styleOverrides?: InvitationStyleOverrides;
+  sections: InvitationSectionConfig[];
+  music?: {
+    enabled: boolean;
+    trackId?: string;
+    trackTitle: string;
+    artist: string;
+    autoplayOnOpen: boolean;
+    sourceType?: 'library' | 'upload' | 'url';
+    audioUrl?: string;
+  };
+  seo?: {
+    metaTitle: string;
+    metaDescription: string;
+  };
+  viewCount: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface GuestDoc {
+  id: string;
+  invitationId: string;
+  ownerId: string;
+  name: string;
+  phone?: string;
+  category: string;
+  invitationStatus: 'not_sent' | 'sent' | 'opened';
+  rsvpStatus: 'attending' | 'not_attending' | 'pending';
+  attendeesCount: number;
+  notes?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface RsvpDoc {
+  id: string;
+  invitationId: string;
+  ownerId: string;
+  guestName: string;
+  phone?: string;
+  status: 'attending' | 'not_attending' | 'pending';
+  attendeesCount: number;
+  session?: string;
+  message?: string;
+  createdAt?: unknown;
+}
+
+export interface WishDoc {
+  id: string;
+  invitationId: string;
+  ownerId: string;
+  isPublic: boolean;
+  authorName: string;
+  relation?: string;
+  message: string;
+  attendanceBadge?: 'attending' | 'not_attending' | 'pending';
+  createdAt?: unknown;
+}
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  role: UserRole;
+  subscriptionTier: SubscriptionTier;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionExpiresAt?: string;
+  favoriteTemplates?: string[];
+  isActive: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SubscriptionPlanDoc {
+  id: string;
+  tier: SubscriptionTier;
+  name: string;
+  tagline?: string;
+  priceIdr: number;
+  priceUsd?: number;
+  durationDays: number;
+  maxInvitations: number;
+  maxGuestsPerInvitation: number;
+  allowPremiumTemplates: boolean;
+  allowAiStudio: boolean;
+  allowResellerMode?: boolean;
+  features?: string[];
+  updatedAt?: unknown;
+}
+
+export interface PaymentDoc {
+  id: string;
+  userId: string;
+  userEmail?: string;
+  planId: string;
+  targetTier: SubscriptionTier;
+  method: 'bank_transfer' | 'qris' | 'gateway';
+  amountIdr: number;
+  couponCode?: string;
+  referenceNote?: string;
+  status: 'pending' | 'verified' | 'rejected' | 'refunded';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CouponDoc {
+  id: string;
+  code: string;
+  discountPercent: number;
+  isActive: boolean;
+  maxUses: number;
+  usedCount: number;
+  expiresAt?: string;
+  createdAt?: unknown;
+}
+
+export interface AiProviderDoc {
+  id: string;
+  name: string;
+  providerType: 'cloudflare' | 'gemini' | 'openai_compatible' | 'stability' | 'custom';
+  endpoint?: string;
+  secretEnvRef?: string;
+  textModel: string;
+  imageModel?: string;
+  status: 'active' | 'standby' | 'disabled';
+  dailyLimit: number;
+  priority: number;
+  isFallback: boolean;
+  updatedAt?: unknown;
+}
+
+export interface AiUsageLogDoc {
+  id: string;
+  userId: string;
+  providerId: string;
+  model: string;
+  promptSummary: string;
+  mode: 'live_api' | 'demo_mode';
+  status: 'success' | 'error';
+  estimatedCostUsd: number;
+  createdAt?: unknown;
+}
+
+export interface SupportTicketDoc {
+  id: string;
+  userId: string;
+  userEmail?: string;
+  subject: string;
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved';
+  adminReply?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MediaAssetDoc {
+  id: string;
+  ownerId: string;
+  invitationId?: string;
+  title: string;
+  url: string;
+  category: string;
+  createdAt?: unknown;
+}
+
+export interface PlatformSettingDoc {
+  id: string;
+  siteName: string;
+  baseDomain: string;
+  seoTitle: string;
+  seoDescription: string;
+  supportWhatsapp?: string;
+  bankTransferInfo?: string;
+  maintenanceMode?: boolean;
+  updatedAt?: unknown;
+}
+
+export interface SystemLogDoc {
+  id: string;
+  actorUid: string;
+  actorEmail?: string;
+  level: 'info' | 'warning' | 'error';
+  action: string;
+  details: string;
+  createdAt?: unknown;
+}
+
+export interface AiDesignResult {
+  mode: 'live_api' | 'demo_mode';
+  provider: string;
+  model: string;
+  estimatedCostUsd: number;
+  conceptTitle: string;
+  conceptSummary: string;
+  recommendedTemplateId: string;
+  palette: {
+    primary: string;
+    secondary: string;
+    background: string;
+    surface: string;
+    text: string;
+    accent: string;
+  };
+  typography: {
+    displayFont: string;
+    bodyFont: string;
+    styleNote: string;
+  };
+  background: {
+    type: 'ivory-linen' | 'floral-wash' | 'dark-velvet' | 'botanical-mist' | 'minimal-paper';
+    description: string;
+  };
+  decorative: {
+    ornament: OrnamentMotif;
+    description: string;
+  };
+  layout: {
+    heroStyle: string;
+    spacing: 'airy' | 'balanced' | 'compact';
+    suggestedOrder: string[];
+  };
+  animation: AnimationPreset;
+  wording: {
+    openingQuote: string;
+    invitationHeadline: string;
+    ceremonyLead: string;
+    closingNote: string;
+  };
+  coverDesign: {
+    monogramStyle: string;
+    tagline: string;
+    ctaLabel: string;
+  };
+}
+
+export type CustomerNavSection =
+  | 'dashboard'
+  | 'my-invitations'
+  | 'create-invitation'
+  | 'templates'
+  | 'ai-studio'
+  | 'digital-invitation'
+  | 'guests'
+  | 'rsvp'
+  | 'gallery'
+  | 'analytics'
+  | 'billing'
+  | 'settings'
+  | 'help';
+
+export type AdminNavSection =
+  | 'admin-dashboard'
+  | 'admin-users'
+  | 'admin-invitations'
+  | 'admin-templates'
+  | 'admin-ai-providers'
+  | 'admin-ai-usage'
+  | 'admin-subscriptions'
+  | 'admin-payments'
+  | 'admin-pricing'
+  | 'admin-coupons'
+  | 'admin-transactions'
+  | 'admin-website'
+  | 'admin-seo'
+  | 'admin-media'
+  | 'admin-support'
+  | 'admin-logs'
+  | 'admin-roles';

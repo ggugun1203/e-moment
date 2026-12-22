@@ -1,0 +1,284 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Heart } from 'lucide-react';
+import { InvitationDoc, TemplateConfig, WishDoc } from '../types';
+import {
+  fetchPublicInvitationBySlug,
+  fetchPublicWishes,
+  fetchPublishedTemplates,
+  incrementPublicInvitationView,
+  submitPublicRsvp,
+  submitPublicWish,
+} from '../services/firestoreService';
+import { INITIAL_TEMPLATES, resolveTemplateById } from '../data/templateRegistry';
+import { DEFAULT_INVITATION_SECTIONS, createDefaultInvitationContent } from '../data/defaultData';
+import { InvitationRenderer } from '../components/invitation/InvitationRenderer';
+import { GENERATED_ASSETS } from '../lib/assets';
+import { getMistyVisualPack, isMistyBotanicalVariant } from '../lib/mistyThemes';
+
+interface PublicInvitationPageProps {
+  slug: string;
+  guestName?: string;
+  onBackToApp: () => void;
+}
+
+export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
+  slug,
+  guestName,
+  onBackToApp,
+}) => {
+  const [loading, setLoading] = useState(true);
+  const [invitation, setInvitation] = useState<InvitationDoc | null>(null);
+  const [template, setTemplate] = useState<TemplateConfig>(INITIAL_TEMPLATES[0]);
+  const [wishes, setWishes] = useState<WishDoc[]>([]);
+  const [isFallbackShowcase, setIsFallbackShowcase] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      try {
+        const [inv, templates] = await Promise.all([
+          fetchPublicInvitationBySlug(slug),
+          fetchPublishedTemplates(),
+        ]);
+        if (!active) return;
+
+        if (inv) {
+          setInvitation(inv);
+          setTemplate(resolveTemplateById(templates, inv.templateId));
+          setIsFallbackShowcase(false);
+          document.title = inv.seo?.metaTitle || `${inv.title} — e-Moment`;
+          incrementPublicInvitationView(inv);
+          const wishList = await fetchPublicWishes(inv.id);
+          if (active) setWishes(wishList);
+        } else if (slug === 'rizky-sinta') {
+          // Showcase public URL for rizky-sinta even before first publish
+          const demoInv: InvitationDoc = {
+            id: 'showcase-rizky-sinta',
+            ownerId: 'showcase',
+            slug: 'rizky-sinta',
+            title: 'Rizky & Sinta',
+            templateId: 'tpl-classic-ivory',
+            isPublished: true,
+            content: createDefaultInvitationContent('Rizky', 'Sinta'),
+            sections: DEFAULT_INVITATION_SECTIONS,
+            music: {
+              enabled: true,
+              trackTitle: 'Clair de Lune (Piano Romance)',
+              artist: 'e-Moment Ensemble',
+              autoplayOnOpen: true,
+            },
+            viewCount: 2540,
+          };
+          setInvitation(demoInv);
+          setTemplate(INITIAL_TEMPLATES[0]);
+          setIsFallbackShowcase(true);
+          setWishes([
+            {
+              id: 'w-demo-1',
+              invitationId: demoInv.id,
+              ownerId: 'showcase',
+              isPublic: true,
+              authorName: 'Ahmad Fauzi',
+              relation: 'Sahabat Kuliah',
+              message: 'Semoga Rizky dan Sinta menjadi keluarga yang sakinah, mawaddah, warahmah, serta selalu dipenuhi tawa dan berkah!',
+              attendanceBadge: 'attending',
+            },
+            {
+              id: 'w-demo-2',
+              invitationId: demoInv.id,
+              ownerId: 'showcase',
+              isPublic: true,
+              authorName: 'Siti Nurhaliza',
+              relation: 'Keluarga',
+              message: 'Selamat berbahagia untuk pasangan terbaik. Suatu kehormatan bisa hadir merayakan hari istimewa kalian di Bandung.',
+              attendanceBadge: 'attending',
+            },
+          ]);
+        } else {
+          setInvitation(null);
+        }
+      } catch {
+        if (active) setInvitation(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="min-h-[100dvh] bg-gradient-to-b from-[#FAF7F2] via-[#F5EFE4] to-[#EDE4D4] flex flex-col items-center justify-center p-6 text-center">
+        <div className="relative w-16 h-16 flex items-center justify-center mb-5">
+          <div className="absolute inset-0 rounded-full border-2 border-[#C69C5D]/25" />
+          <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#B8894A] animate-spin" />
+          <Heart className="w-6 h-6 text-[#B8894A] fill-[#B8894A]/15 animate-pulse" />
+        </div>
+        <p className="text-[11px] uppercase tracking-[0.26em] text-[#8C7B65] font-medium mb-1.5">
+          Undangan Digital
+        </p>
+        <p className="font-serif text-xl font-semibold text-[#24201C] mb-4">
+          Menyiapkan Halaman Undangan...
+        </p>
+        <div className="w-44 h-1 rounded-full bg-[#DFD3BF] overflow-hidden">
+          <div className="w-2/5 h-full rounded-full bg-[#B8894A] animate-loader-sweep" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!invitation) {
+    return (
+      <div className="min-h-[100dvh] bg-[#FAF7F2] flex flex-col items-center justify-center p-6 text-center">
+        <div className="max-w-md bg-[#FFFDF9] border border-[#E7DCC8] rounded-2xl p-8">
+          <h1 className="font-serif text-2xl font-semibold text-[#24201C] mb-2">
+            Undangan Tidak Ditemukan
+          </h1>
+          <p className="text-sm text-[#756B61] mb-6">
+            Tautan undangan <span className="font-mono">/i/{slug}</span> belum dipublikasikan atau tidak tersedia.
+          </p>
+          <button
+            type="button"
+            onClick={onBackToApp}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1E1B18] text-white text-sm font-medium hover:bg-[#322D28]"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Kembali ke Dasbor e-Moment</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const isMistyHighlandSplit = isMistyBotanicalVariant(template.layout.heroVariant);
+  const mistyPack = getMistyVisualPack(template.layout.heroVariant);
+  const rendererEl = (
+    <InvitationRenderer
+      invitation={invitation}
+      template={template}
+      guestName={guestName}
+      mode="public"
+      wishes={wishes}
+      onSubmitRsvp={async (payload) => {
+        if (isFallbackShowcase) return;
+        await submitPublicRsvp({
+          invitationId: invitation.id,
+          ownerId: invitation.ownerId,
+          ...payload,
+        });
+      }}
+      onSubmitWish={async (payload) => {
+        if (isFallbackShowcase) {
+          setWishes((prev) => [
+            {
+              id: `local-${Date.now()}`,
+              invitationId: invitation.id,
+              ownerId: invitation.ownerId,
+              isPublic: true,
+              ...payload,
+            },
+            ...prev,
+          ]);
+          return;
+        }
+        const created = await submitPublicWish({
+          invitationId: invitation.id,
+          ownerId: invitation.ownerId,
+          ...payload,
+        });
+        setWishes((prev) => [created, ...prev]);
+      }}
+    />
+  );
+
+  return (
+    <div className="min-h-[100dvh] w-full overflow-x-clip relative animate-curtain-bloom">
+      {/* Compact translucent return button for owners testing their public link */}
+      <div className="fixed top-3 left-3 z-40">
+        <button
+          type="button"
+          onClick={onBackToApp}
+          title="Kembali ke Dasbor e-Moment"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium bg-[#1E1B18]/65 text-white/95 backdrop-blur-md border border-white/15 hover:bg-[#1E1B18]/90 transition-all shadow-sm"
+        >
+          <ArrowLeft className="w-3 h-3" />
+          <img
+            src={GENERATED_ASSETS.brandIcon}
+            alt="e-Moment"
+            referrerPolicy="no-referrer"
+            className="w-4 h-4 rounded-full object-cover border border-[#DFBA74]/50"
+          />
+          <span className="hidden sm:inline">e-Moment</span>
+        </button>
+      </div>
+
+      {isMistyHighlandSplit ? (
+        <div className="lg:flex lg:min-h-screen">
+          {/* Desktop fixed full-bleed botanical couple panel matching misty botanical series */}
+          <aside
+            className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-center justify-center"
+            style={{ backgroundColor: mistyPack.desktopAsideBg }}
+          >
+            <img
+              src={invitation.content.coverPhoto || GENERATED_ASSETS.weddingCoupleHero}
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'radial-gradient(circle at center, rgba(16,24,20,0.18) 0%, rgba(16,24,20,0.48) 100%)',
+              }}
+            />
+            <img
+              src={mistyPack.floralSide}
+              alt=""
+              aria-hidden="true"
+              className={`absolute top-0 -left-8 w-52 h-auto pointer-events-none select-none z-10 open-stagger-floral floral-sway-left ${mistyPack.floralShadow}`}
+            />
+            <img
+              src={mistyPack.floralSide}
+              alt=""
+              aria-hidden="true"
+              className={`absolute top-0 -right-8 w-52 h-auto pointer-events-none select-none z-10 open-stagger-floral floral-sway-right ${mistyPack.floralShadow}`}
+            />
+            <img
+              src={mistyPack.floralBottom}
+              alt=""
+              aria-hidden="true"
+              className={`absolute -bottom-3 left-0 right-0 w-full h-auto pointer-events-none select-none z-10 open-stagger-floral floral-sway-bottom ${mistyPack.floralShadow}`}
+            />
+            <div className="relative z-20 text-center text-white px-8 drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">
+              <h1
+                className="text-5xl xl:text-6xl font-normal leading-tight open-stagger-2"
+                style={{ fontFamily: invitation.styleOverrides?.displayFont || template.typography.displayFont }}
+              >
+                {invitation.content.groomName}
+              </h1>
+              <p
+                className="text-2xl italic my-1 opacity-90 open-stagger-2"
+                style={{ fontFamily: invitation.styleOverrides?.displayFont || template.typography.displayFont }}
+              >
+                &amp;
+              </p>
+              <h1
+                className="text-5xl xl:text-6xl font-normal leading-tight open-stagger-3"
+                style={{ fontFamily: invitation.styleOverrides?.displayFont || template.typography.displayFont }}
+              >
+                {invitation.content.brideName}
+              </h1>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[42%] xl:w-[40%] min-h-screen">{rendererEl}</main>
+        </div>
+      ) : (
+        rendererEl
+      )}
+    </div>
+  );
+};

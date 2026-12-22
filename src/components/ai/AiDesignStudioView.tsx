@@ -1,0 +1,658 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  Loader2,
+  Palette,
+  RefreshCw,
+  Sliders,
+  Sparkles,
+  Wand2,
+} from 'lucide-react';
+import {
+  AiDesignResult,
+  InvitationDoc,
+  TemplateConfig,
+  UserProfile,
+} from '../../types';
+import {
+  AiStatusResponse,
+  fetchAiProviderStatus,
+  requestAiDesign,
+} from '../../services/apiClient';
+import { logAiUsage } from '../../services/firestoreService';
+import { resolveTemplateById } from '../../data/templateRegistry';
+import { InvitationRenderer } from '../invitation/InvitationRenderer';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+
+interface AiDesignStudioViewProps {
+  user: UserProfile;
+  initialPrompt?: string;
+  activeInvitation: InvitationDoc | null;
+  templates: TemplateConfig[];
+  onApplyAiStyle: (params: {
+    templateId: string;
+    styleOverrides: InvitationDoc['styleOverrides'];
+    applyWording: boolean;
+    wording?: AiDesignResult['wording'];
+    coverTagline?: string;
+  }) => Promise<void>;
+}
+
+const PROMPT_PRESETS = [
+  'Buat undangan pernikahan elegan dengan bunga mawar putih, ornamen emas sampanye, latar putih gading, tipografi mewah dan suasana romantis.',
+  'Rancang undangan pernikahan Islami mewah bernuansa hijau zamrud beludru dengan bingkai lengkung mihrab emas dan atmosfer sakral.',
+  'Undangan pernikahan rumah kaca botani minimalis dengan nuansa hijau sage zaitun, kanvas linen cerah, dan tata letak editorial modern.',
+  'Undangan pernikahan rustic terakota khas Ubud dengan tekstur kertas katun hangat, rangkaian daun kering, dan kehangatan senja.',
+];
+
+export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
+  user,
+  initialPrompt,
+  activeInvitation,
+  templates,
+  onApplyAiStyle,
+}) => {
+  const [prompt, setPrompt] = useState(
+    initialPrompt ||
+      'Buat undangan pernikahan elegan dengan bunga mawar putih, ornamen emas sampanye, latar putih gading, tipografi mewah dan suasana romantis.'
+  );
+  const [stylePreference, setStylePreference] = useState('Mewah Romantis');
+  const [mainColor, setMainColor] = useState('#B8894A');
+  const [secondaryColor, setSecondaryColor] = useState('#6B7A63');
+  const [typographyPreference, setTypographyPreference] = useState('Serif Mewah');
+  const [backgroundPreference, setBackgroundPreference] = useState('Kertas Linen Gading');
+  const [decorativePreference, setDecorativePreference] = useState('Mawar Putih & Emas');
+  const [layoutPreference, setLayoutPreference] = useState('Bingkai Lengkung');
+  const [animationPreference, setAnimationPreference] = useState('fade-up');
+
+  const [providerStatus, setProviderStatus] = useState<AiStatusResponse | null>(null);
+  const [useDemoMode, setUseDemoMode] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [regenTarget, setRegenTarget] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [result, setResult] = useState<AiDesignResult | null>(null);
+  const [includeWordingOnApply, setIncludeWordingOnApply] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [appliedSuccess, setAppliedSuccess] = useState(false);
+  const [confirmApplyOpen, setConfirmApplyOpen] = useState(false);
+
+  useEffect(() => {
+    if (initialPrompt) setPrompt(initialPrompt);
+  }, [initialPrompt]);
+
+  useEffect(() => {
+    fetchAiProviderStatus()
+      .then((status) => {
+        setProviderStatus(status);
+        if (!status.primaryProvider.configured) {
+          setUseDemoMode(false); // Never silently pretend API is connected
+        }
+      })
+      .catch(() => setProviderStatus(null));
+  }, []);
+
+  const runGeneration = async (
+    elementToRegenerate: 'all' | 'palette' | 'typography' | 'wording' | 'layout' | 'cover' = 'all',
+    forceDemo = useDemoMode
+  ) => {
+    setLoading(true);
+    setRegenTarget(elementToRegenerate);
+    setErrorMsg(null);
+    setAppliedSuccess(false);
+
+    try {
+      const data = await requestAiDesign({
+        prompt,
+        stylePreference,
+        mainColor,
+        secondaryColor,
+        typographyPreference,
+        backgroundPreference,
+        decorativePreference,
+        layoutPreference,
+        animationPreference,
+        elementToRegenerate,
+        demoMode: forceDemo,
+      });
+
+      if (elementToRegenerate !== 'all' && result) {
+        // Selective element regeneration preserving other manual edits
+        setResult({
+          ...result,
+          mode: data.mode,
+          provider: data.provider,
+          model: data.model,
+          ...(elementToRegenerate === 'palette' ? { palette: data.palette } : {}),
+          ...(elementToRegenerate === 'typography' ? { typography: data.typography } : {}),
+          ...(elementToRegenerate === 'wording' ? { wording: data.wording } : {}),
+          ...(elementToRegenerate === 'layout' ? { layout: data.layout } : {}),
+          ...(elementToRegenerate === 'cover' ? { coverDesign: data.coverDesign } : {}),
+        });
+      } else {
+        setResult(data);
+      }
+
+      logAiUsage({
+        userId: user.uid,
+        providerId: data.mode === 'live_api' ? 'provider-gemini-primary' : 'local-demo',
+        model: data.model,
+        promptSummary: prompt.slice(0, 220),
+        mode: data.mode,
+        status: 'success',
+        estimatedCostUsd: data.estimatedCostUsd,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Gagal menghasilkan desain.';
+      setErrorMsg(message);
+      logAiUsage({
+        userId: user.uid,
+        providerId: 'provider-gemini-primary',
+        model: providerStatus?.primaryProvider.model || 'gemini-helium',
+        promptSummary: prompt.slice(0, 220),
+        mode: forceDemo ? 'demo_mode' : 'live_api',
+        status: 'error',
+        estimatedCostUsd: 0,
+      });
+    } finally {
+      setLoading(false);
+      setRegenTarget(null);
+    }
+  };
+
+  const handleApply = async () => {
+    if (!result || !activeInvitation) return;
+    setApplying(true);
+    try {
+      const fontMap: Record<string, string> = {
+        'Playfair Display': '"Playfair Display", Georgia, serif',
+        'Cormorant Garamond': '"Cormorant Garamond", Georgia, serif',
+        'Plus Jakarta Sans': '"Plus Jakarta Sans", sans-serif',
+      };
+      await onApplyAiStyle({
+        templateId: result.recommendedTemplateId,
+        styleOverrides: {
+          primaryColor: result.palette.primary,
+          secondaryColor: result.palette.secondary,
+          backgroundColor: result.palette.background,
+          surfaceColor: result.palette.surface,
+          textColor: result.palette.text,
+          displayFont: fontMap[result.typography.displayFont] || '"Playfair Display", Georgia, serif',
+          bodyFont: fontMap[result.typography.bodyFont] || '"Plus Jakarta Sans", sans-serif',
+          spacing: result.layout.spacing,
+          ornamentMotif: result.decorative.ornament,
+          animationPreset: result.animation,
+        },
+        applyWording: includeWordingOnApply,
+        wording: result.wording,
+        coverTagline: result.coverDesign.tagline,
+      });
+      setAppliedSuccess(true);
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const previewTemplate = result
+    ? resolveTemplateById(templates, result.recommendedTemplateId)
+    : templates[0];
+
+  const previewInv: InvitationDoc | null = activeInvitation
+    ? {
+        ...activeInvitation,
+        templateId: previewTemplate.id,
+        styleOverrides: result
+          ? {
+              primaryColor: result.palette.primary,
+              secondaryColor: result.palette.secondary,
+              backgroundColor: result.palette.background,
+              surfaceColor: result.palette.surface,
+              textColor: result.palette.text,
+              spacing: result.layout.spacing,
+              ornamentMotif: result.decorative.ornament,
+              animationPreset: result.animation,
+            }
+          : activeInvitation.styleOverrides,
+        content:
+          result && includeWordingOnApply
+            ? {
+                ...activeInvitation.content,
+                openingQuote: result.wording.openingQuote,
+                invitationHeadline: result.wording.invitationHeadline,
+                closingMessage: result.wording.closingNote,
+                coverTagline: result.coverDesign.tagline,
+              }
+            : activeInvitation.content,
+      }
+    : null;
+
+  return (
+    <div className="space-y-6 min-w-0 overflow-x-clip">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#24201C]">
+            AI Desain Studio
+          </h1>
+          <p className="text-sm text-[#756B61] mt-1">
+            Hasilkan konsep desain, palet warna, tipografi, dan kata-kata undangan pernikahan lengkap — terpisah dari data pernikahan Anda.
+          </p>
+        </div>
+
+        {/* Honest Provider Connectivity Bar */}
+        <div className="flex items-center gap-3 bg-[#FFFDF9] border border-[#EAE1D3] rounded-xl px-4 py-2 text-xs">
+          <div>
+            <span className="text-[#756B61]">Penyedia: </span>
+            <strong className="text-[#24201C]">
+              {providerStatus?.primaryProvider.configured
+                ? `${providerStatus.primaryProvider.name} (${providerStatus.primaryProvider.model})`
+                : 'Belum Ada Kunci API Aktif'}
+            </strong>
+          </div>
+          <span aria-hidden="true" className="text-[#D4C8B4]">|</span>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer text-[#595047]">
+            <input
+              type="checkbox"
+              checked={useDemoMode}
+              onChange={(e) => setUseDemoMode(e.target.checked)}
+            />
+            <span>Mode Pratinjau Demo</span>
+          </label>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left: Prompt & Design Controls */}
+        <div className="xl:col-span-5 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-5">
+          <div>
+            <label className="block text-xs font-semibold text-[#24201C] mb-1.5">
+              Deskripsikan Konsep Undangan Pernikahan Anda
+            </label>
+            <textarea
+              rows={4}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="Ceritakan warna, ornamen bunga, suasana acara, gaya tempat, dan tipografi yang diinginkan..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E4D9C7] bg-white text-sm focus:outline-none focus:border-[#B8894A]"
+            />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {PROMPT_PRESETS.map((p, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setPrompt(p)}
+                  className="text-[11px] px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#EAE1D3] text-[#6B6156] hover:border-[#C69C5D] truncate max-w-[200px]"
+                >
+                  Contoh {idx + 1}: {p.slice(0, 26)}...
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-[#EFE7DA] space-y-3 text-xs">
+            <h3 className="font-semibold text-[#24201C] flex items-center gap-1.5">
+              <Sliders className="w-4 h-4 text-[#A67C3D]" /> Kontrol Arah Desain
+            </h3>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] text-[#756B61]">Gaya Desain</label>
+                <select
+                  value={stylePreference}
+                  onChange={(e) => setStylePreference(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-2 rounded-xl border border-[#E4D9C7] bg-white"
+                >
+                  <option>Mewah Romantis</option>
+                  <option>Klasik Elegan</option>
+                  <option>Editorial Minimalis</option>
+                  <option>Botani Rumah Kaca</option>
+                  <option>Islami Zamrud</option>
+                  <option>Adat Nusantara</option>
+                  <option>Rustic Hangat</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] text-[#756B61]">Tipografi</label>
+                <select
+                  value={typographyPreference}
+                  onChange={(e) => setTypographyPreference(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-2 rounded-xl border border-[#E4D9C7] bg-white"
+                >
+                  <option>Serif Mewah</option>
+                  <option>Kaligrafi Romantis (Great Vibes)</option>
+                  <option>Skrip Elegan (Alex Brush)</option>
+                  <option>Kerajaan Klasik (Cinzel)</option>
+                  <option>Editorial Vogue (Bodoni Moda)</option>
+                  <option>Klasik Editorial</option>
+                  <option value="Modern Sans">Sans Modern</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] text-[#756B61]">Warna Utama</label>
+                <div className="mt-1 flex items-center gap-2 border border-[#E4D9C7] rounded-xl px-2.5 py-1.5 bg-white">
+                  <input
+                    type="color"
+                    value={mainColor}
+                    onChange={(e) => setMainColor(e.target.value)}
+                    className="w-6 h-6 rounded cursor-pointer border-0"
+                  />
+                  <span className="font-mono text-[11px]">{mainColor}</span>
+                </div>
+              </div>
+              <div>
+                <label className="text-[11px] text-[#756B61]">Warna Sekunder</label>
+                <div className="mt-1 flex items-center gap-2 border border-[#E4D9C7] rounded-xl px-2.5 py-1.5 bg-white">
+                  <input
+                    type="color"
+                    value={secondaryColor}
+                    onChange={(e) => setSecondaryColor(e.target.value)}
+                    className="w-6 h-6 rounded cursor-pointer border-0"
+                  />
+                  <span className="font-mono text-[11px]">{secondaryColor}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] text-[#756B61]">Latar Belakang</label>
+                <select
+                  value={backgroundPreference}
+                  onChange={(e) => setBackgroundPreference(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-2 rounded-xl border border-[#E4D9C7] bg-white"
+                >
+                  <option>Kertas Linen Gading</option>
+                  <option>Sapuan Bunga Lembut</option>
+                  <option>Beludru Hitam Mewah</option>
+                  <option>Kabut Botani Sage</option>
+                  <option>Putih Minimalis Bersih</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] text-[#756B61]">Elemen Dekoratif</label>
+                <select
+                  value={decorativePreference}
+                  onChange={(e) => setDecorativePreference(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-2 rounded-xl border border-[#E4D9C7] bg-white"
+                >
+                  <option>Mawar Putih &amp; Emas</option>
+                  <option>Filigri Emas Sampanye</option>
+                  <option>Daun Zaitun &amp; Eucalyptus</option>
+                  <option>Geometri Mihrab Islami</option>
+                  <option>Bingkai Garis Minimalis</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] text-[#756B61]">Tata Letak</label>
+                <select
+                  value={layoutPreference}
+                  onChange={(e) => setLayoutPreference(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-2 rounded-xl border border-[#E4D9C7] bg-white"
+                >
+                  <option>Bingkai Lengkung</option>
+                  <option>Mahkota Royal</option>
+                  <option>Split Editorial</option>
+                  <option>Monogram Minimalis</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] text-[#756B61]">Animasi</label>
+                <select
+                  value={animationPreference}
+                  onChange={(e) => setAnimationPreference(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-2 rounded-xl border border-[#E4D9C7] bg-white"
+                >
+                  <option value="fade-up">Muncul Perlahan (Fade Up)</option>
+                  <option value="floral-drift">Aliran Kelopak (Floral Drift)</option>
+                  <option value="slide-right">Geser ke Kanan (Slide Right)</option>
+                  <option value="slide-left">Geser ke Kiri (Slide Left)</option>
+                  <option value="zoom-soft">Zoom Halus Sinematik</option>
+                  <option value="curtain-rise">Tirai Anggun (Curtain Rise)</option>
+                  <option value="royal-reveal">Transisi Mewah (Royal Reveal)</option>
+                  <option value="minimal-clean">Minimalis Bersih</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => runGeneration('all', useDemoMode)}
+            className="w-full py-3 px-5 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+          >
+            {loading && regenTarget === 'all' ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+            <span>{useDemoMode ? 'Hasilkan Konsep Demo Lokal' : 'Hasilkan dengan Penyedia AI'}</span>
+          </button>
+
+          {errorMsg && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <p>{errorMsg}</p>
+              </div>
+              {!useDemoMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseDemoMode(true);
+                    runGeneration('all', true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#1E1B18] text-white text-xs font-medium"
+                >
+                  Beralih ke Mode Pratinjau Demo
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Right: Generated Concept Details + Editable Tokens + Live Invitation Preview */}
+        <div className="xl:col-span-7 space-y-5">
+          {!result ? (
+            <div className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-10 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-[#FAF3E6] text-[#B8894A] flex items-center justify-center mx-auto mb-3">
+                <Wand2 className="w-6 h-6" />
+              </div>
+              <h3 className="font-serif text-xl font-semibold text-[#24201C]">
+                Siap Merancang Estetika Pernikahan Anda
+              </h3>
+              <p className="text-sm text-[#756B61] max-w-md mx-auto mt-1.5">
+                Masukkan inspirasi desain di panel kiri lalu klik Hasilkan. Anda akan mendapatkan palet warna yang dapat diedit, rekomendasi tipografi, konsep sampul, kalimat puitis, dan pratinjau langsung.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* Editable Generated Spec */}
+              <div className="lg:col-span-7 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-medium text-[#A67C3D]">
+                      {result.mode === 'live_api' ? `AI Langsung · ${result.provider}` : 'Pratinjau Demo Lokal'}
+                    </p>
+                    <h3 className="font-serif text-xl font-semibold text-[#24201C] mt-0.5">
+                      {result.conceptTitle}
+                    </h3>
+                  </div>
+                </div>
+                <p className="text-xs text-[#6B6156] leading-relaxed">{result.conceptSummary}</p>
+
+                {/* Palette + Selective Regenerate */}
+                <div className="pt-3 border-t border-[#EFE7DA]">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-semibold text-[#24201C] flex items-center gap-1.5">
+                      <Palette className="w-3.5 h-3.5 text-[#A67C3D]" /> Palet Warna Hasil AI (Dapat Diedit)
+                    </span>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => runGeneration('palette', useDemoMode)}
+                      className="text-[11px] text-[#A67C3D] hover:underline inline-flex items-center gap-1"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${regenTarget === 'palette' ? 'animate-spin' : ''}`} />
+                      Buat Ulang
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {(
+                      [
+                        { k: 'primary', label: 'Utama' },
+                        { k: 'secondary', label: 'Sekunder' },
+                        { k: 'background', label: 'Latar' },
+                        { k: 'surface', label: 'Kartu' },
+                        { k: 'text', label: 'Teks' },
+                      ] as const
+                    ).map(({ k, label }) => (
+                      <label key={k} className="flex flex-col items-center gap-1 cursor-pointer">
+                        <input
+                          type="color"
+                          value={result.palette[k]}
+                          onChange={(e) =>
+                            setResult({
+                              ...result,
+                              palette: { ...result.palette, [k]: e.target.value },
+                            })
+                          }
+                          className="w-full h-9 rounded-lg border border-[#E4D9C7] cursor-pointer"
+                        />
+                        <span className="text-[10px] text-[#756B61]">{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Typography & Template Recommendation */}
+                <div className="pt-3 border-t border-[#EFE7DA] text-xs space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[#24201C]">Tipografi &amp; Rekomendasi Template</span>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => runGeneration('typography', useDemoMode)}
+                      className="text-[11px] text-[#A67C3D] hover:underline inline-flex items-center gap-1"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${regenTarget === 'typography' ? 'animate-spin' : ''}`} />
+                      Buat Ulang
+                    </button>
+                  </div>
+                  <p className="text-[#595047]">
+                    Template Dasar: <strong>{previewTemplate.name}</strong>
+                  </p>
+                  <p className="text-[#595047]">
+                    Judul: <strong>{result.typography.displayFont}</strong> · Isi:{' '}
+                    <strong>{result.typography.bodyFont}</strong>
+                  </p>
+                  <p className="text-[#756B61]">{result.typography.styleNote}</p>
+                </div>
+
+                {/* Editable Wording */}
+                <div className="pt-3 border-t border-[#EFE7DA] text-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[#24201C]">Saran Kalimat Undangan (Dapat Diedit)</span>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => runGeneration('wording', useDemoMode)}
+                      className="text-[11px] text-[#A67C3D] hover:underline inline-flex items-center gap-1"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${regenTarget === 'wording' ? 'animate-spin' : ''}`} />
+                      Buat Ulang
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={result.wording.openingQuote}
+                    onChange={(e) =>
+                      setResult({
+                        ...result,
+                        wording: { ...result.wording, openingQuote: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white"
+                  />
+                  <input
+                    type="text"
+                    value={result.wording.invitationHeadline}
+                    onChange={(e) =>
+                      setResult({
+                        ...result,
+                        wording: { ...result.wording, invitationHeadline: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white"
+                  />
+                </div>
+
+                {/* Explicit Approval & Apply Controls */}
+                <div className="pt-3 border-t border-[#EFE7DA] space-y-3">
+                  <label className="flex items-start gap-2 text-xs text-[#595047] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeWordingOnApply}
+                      onChange={(e) => setIncludeWordingOnApply(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      Terapkan juga kutipan pembuka &amp; kata-kata hasil AI (nama mempelai, tanggal, dan lokasi tidak akan diubah).
+                    </span>
+                  </label>
+
+                  <button
+                    type="button"
+                    disabled={applying || !activeInvitation}
+                    onClick={() => setConfirmApplyOpen(true)}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#1E1B18] hover:bg-[#322D28] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {appliedSuccess ? <Check className="w-4 h-4 text-emerald-400" /> : <Sparkles className="w-4 h-4 text-[#DFBA74]" />}
+                    <span>
+                      {applying
+                        ? 'Menerapkan Gaya...'
+                        : appliedSuccess
+                          ? 'Berhasil Diterapkan ke Undangan Aktif!'
+                          : `Terapkan Gaya AI ke "${activeInvitation?.title || 'Undangan'}"`}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Phone Preview of AI Result */}
+              <div className="lg:col-span-5 flex justify-center">
+                <div className="w-full max-w-[300px] bg-[#1E1B18] rounded-[34px] p-2.5 border-4 border-[#322D27] shadow-lg">
+                  <div className="h-[520px] rounded-[24px] overflow-y-auto bg-[#FAF7F2]">
+                    {previewInv && (
+                      <InvitationRenderer
+                        invitation={previewInv}
+                        template={previewTemplate}
+                        guestName="Ahmad Fauzi"
+                        mode="preview"
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmApplyOpen}
+        title="Terapkan Gaya Desain AI?"
+        description={`Palet warna, tipografi, ornamen, dan animasi dari hasil AI akan diterapkan ke undangan "${activeInvitation?.title || 'Undangan Aktif'}"${includeWordingOnApply ? ' beserta kutipan & headline pembuka' : ''}.`}
+        confirmLabel="Ya, Terapkan"
+        tone="default"
+        busy={applying}
+        onConfirm={async () => {
+          await handleApply();
+          setConfirmApplyOpen(false);
+        }}
+        onCancel={() => {
+          if (!applying) setConfirmApplyOpen(false);
+        }}
+      />
+    </div>
+  );
+};

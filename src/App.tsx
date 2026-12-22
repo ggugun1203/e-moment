@@ -1,0 +1,866 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import {
+  BarChart3,
+  CheckCircle2,
+  CreditCard,
+  Crown,
+  Edit3,
+  Heart,
+  HelpCircle,
+  Image as ImageIcon,
+  Layers,
+  LayoutDashboard,
+  Menu,
+  PlusCircle,
+  Settings,
+  Shield,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  AiDesignResult,
+  CustomerNavSection,
+  GuestDoc,
+  InvitationDoc,
+  MediaAssetDoc,
+  PlatformSettingDoc,
+  RsvpDoc,
+  SubscriptionPlanDoc,
+  TemplateConfig,
+  UserProfile,
+  WishDoc,
+} from './types';
+import {
+  auth,
+  signOutUser,
+  testFirestoreConnection,
+} from './lib/firebase';
+import {
+  createInvitationProject,
+  deleteInvitationProject,
+  ensureUserProfile,
+  fetchInvitationGuests,
+  fetchInvitationRsvps,
+  fetchPublicPlatformSettings,
+  fetchPublicWishes,
+  fetchPublishedTemplates,
+  fetchSubscriptionPlans,
+  fetchUserInvitations,
+  fetchUserMedia,
+  updateInvitationProject,
+  updateOwnUserProfile,
+} from './services/firestoreService';
+import { validateSubscriptionAction } from './services/apiClient';
+import { INITIAL_TEMPLATES } from './data/templateRegistry';
+import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS } from './data/defaultData';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AuthScreen } from './components/auth/AuthScreen';
+import { LandingPage } from './pages/LandingPage';
+import { PublicInvitationPage } from './pages/PublicInvitationPage';
+import { DashboardOverview } from './components/dashboard/DashboardOverview';
+import { TemplateGalleryView } from './components/templates/TemplateGalleryView';
+import { InvitationEditorView } from './components/editor/InvitationEditorView';
+import { AiDesignStudioView } from './components/ai/AiDesignStudioView';
+import { MyInvitationsView } from './components/invitations/MyInvitationsView';
+import { GuestManagementView } from './components/guests/GuestManagementView';
+import { RsvpManagementView } from './components/guests/RsvpManagementView';
+import { PhotoGalleryView } from './components/gallery/PhotoGalleryView';
+import { AnalyticsView } from './components/analytics/AnalyticsView';
+import {
+  AccountSettingsView,
+  HelpCenterView,
+  SubscriptionBillingView,
+} from './components/billing/BillingAndAccountView';
+import { SuperAdminShell } from './components/admin/SuperAdminShell';
+import { ConfirmDialog } from './components/ui/ConfirmDialog';
+import { BrandLogo } from './components/ui/BrandLogo';
+import { GENERATED_ASSETS } from './lib/assets';
+
+const CUSTOMER_NAV: Array<{
+  id: CustomerNavSection;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'dashboard', label: 'Dasbor', icon: LayoutDashboard },
+  { id: 'my-invitations', label: 'Undangan Saya', icon: Heart },
+  { id: 'create-invitation', label: 'Buat Undangan', icon: PlusCircle },
+  { id: 'templates', label: 'Galeri Template', icon: Layers },
+  { id: 'ai-studio', label: 'AI Desain Studio', icon: Sparkles },
+  { id: 'digital-invitation', label: 'Undangan Digital', icon: Edit3 },
+  { id: 'guests', label: 'Manajemen Tamu', icon: Users },
+  { id: 'rsvp', label: 'Manajemen RSVP', icon: CheckCircle2 },
+  { id: 'gallery', label: 'Galeri Foto', icon: ImageIcon },
+  { id: 'analytics', label: 'Analitik', icon: BarChart3 },
+  { id: 'billing', label: 'Langganan & Tagihan', icon: CreditCard },
+  { id: 'settings', label: 'Pengaturan', icon: Settings },
+  { id: 'help', label: 'Pusat Bantuan', icon: HelpCircle },
+];
+
+function parsePublicRoute(): { slug: string; guestName?: string } | null {
+  if (typeof window === 'undefined') return null;
+  const match = window.location.pathname.match(/^\/i\/([a-z0-9-]+)\/?$/i);
+  if (!match) return null;
+  const params = new URLSearchParams(window.location.search);
+  return {
+    slug: match[1].toLowerCase(),
+    guestName: params.get('to') || undefined,
+  };
+}
+
+function AppInner() {
+  const [publicRoute, setPublicRoute] = useState<{ slug: string; guestName?: string } | null>(
+    parsePublicRoute
+  );
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [showAuthScreen, setShowAuthScreen] = useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState<'customer' | 'admin'>('customer');
+  const [activeNav, setActiveNav] = useState<CustomerNavSection>('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [templates, setTemplates] = useState<TemplateConfig[]>(INITIAL_TEMPLATES);
+  const [plans, setPlans] = useState<SubscriptionPlanDoc[]>(DEFAULT_SUBSCRIPTION_PLANS);
+  const [platformSettings, setPlatformSettings] = useState<PlatformSettingDoc>(DEFAULT_PLATFORM_SETTINGS);
+
+  const [invitations, setInvitations] = useState<InvitationDoc[]>([]);
+  const [activeInvitationId, setActiveInvitationId] = useState<string | null>(null);
+  const [guests, setGuests] = useState<GuestDoc[]>([]);
+  const [rsvps, setRsvps] = useState<RsvpDoc[]>([]);
+  const [wishes, setWishes] = useState<WishDoc[]>([]);
+  const [mediaItems, setMediaItems] = useState<MediaAssetDoc[]>([]);
+  const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
+  const [toast, setToast] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone?: 'default' | 'danger' | 'warning' | 'success';
+    onConfirm: () => void | Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3200);
+  };
+
+  const requestAppConfirm = (opts: {
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone?: 'default' | 'danger' | 'warning' | 'success';
+    onConfirm: () => void | Promise<void>;
+  }) => {
+    setConfirmState(opts);
+  };
+
+  const executeAppConfirm = async () => {
+    if (!confirmState) return;
+    setConfirmBusy(true);
+    try {
+      await confirmState.onConfirm();
+    } finally {
+      setConfirmBusy(false);
+      setConfirmState(null);
+    }
+  };
+
+  // Startup Firestore connectivity probe
+  useEffect(() => {
+    testFirestoreConnection();
+  }, []);
+
+  // Browser back/forward route sync
+  useEffect(() => {
+    const onPop = () => setPublicRoute(parsePublicRoute());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const navigateToPublicSlug = (slug: string, guestName?: string) => {
+    const queryStr = guestName ? `?to=${encodeURIComponent(guestName)}` : '';
+    window.history.pushState({}, '', `/i/${slug}${queryStr}`);
+    setPublicRoute({ slug, guestName });
+  };
+
+  const exitPublicRoute = () => {
+    window.history.pushState({}, '', '/');
+    setPublicRoute(null);
+  };
+
+  const refreshSharedCatalog = useCallback(async () => {
+    const [tpls, pl, st] = await Promise.all([
+      fetchPublishedTemplates(),
+      fetchSubscriptionPlans(),
+      fetchPublicPlatformSettings(),
+    ]);
+    setTemplates(tpls);
+    setPlans(pl);
+    setPlatformSettings(st);
+  }, []);
+
+  const loadInvitationSubdata = useCallback(async (inv: InvitationDoc | null, uid: string) => {
+    if (!inv) {
+      setGuests([]);
+      setRsvps([]);
+      setWishes([]);
+      return;
+    }
+    const [g, r, w] = await Promise.all([
+      fetchInvitationGuests(inv.id, uid),
+      fetchInvitationRsvps(inv.id, uid),
+      fetchPublicWishes(inv.id),
+    ]);
+    setGuests(g);
+    setRsvps(r);
+    setWishes(w);
+  }, []);
+
+  // Auth Readiness Gate
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setUser(null);
+        setInvitations([]);
+        setActiveInvitationId(null);
+        refreshSharedCatalog().catch(() => {});
+        setAuthReady(true);
+        return;
+      }
+
+      try {
+        const [profile] = await Promise.all([ensureUserProfile(fbUser), refreshSharedCatalog()]);
+        setUser(profile);
+
+        let userInvs = await fetchUserInvitations(profile.uid);
+        if (userInvs.length === 0) {
+          const starter = await createInvitationProject({
+            ownerId: profile.uid,
+            groomName: 'Rizky',
+            brideName: 'Sinta',
+            slug: `rizky-sinta-${profile.uid.slice(0, 4).toLowerCase()}`,
+            templateId: 'tpl-classic-ivory',
+            isPublished: true,
+          });
+          userInvs = [starter];
+        }
+        setInvitations(userInvs);
+        const initialInv = userInvs[0] || null;
+        setActiveInvitationId(initialInv?.id || null);
+        const [med] = await Promise.all([
+          fetchUserMedia(profile.uid),
+          loadInvitationSubdata(initialInv, profile.uid),
+        ]);
+        setMediaItems(med);
+      } finally {
+        setAuthReady(true);
+      }
+    });
+    return unsub;
+  }, [refreshSharedCatalog, loadInvitationSubdata]);
+
+  const activeInvitation =
+    invitations.find((i) => i.id === activeInvitationId) || invitations[0] || null;
+
+  useEffect(() => {
+    if (user && activeInvitation) {
+      loadInvitationSubdata(activeInvitation, user.uid).catch(() => {});
+    }
+  }, [activeInvitation?.id, user?.uid, loadInvitationSubdata]);
+
+  // 1. Standalone Public Digital Wedding Invitation Website (/i/:slug)
+  if (publicRoute) {
+    return (
+      <PublicInvitationPage
+        slug={publicRoute.slug}
+        guestName={publicRoute.guestName}
+        onBackToApp={exitPublicRoute}
+      />
+    );
+  }
+
+  // Loading Auth Gate
+  if (!authReady) {
+    return (
+      <div className="min-h-[100dvh] bg-gradient-to-b from-[#FAF7F2] via-[#F5EFE4] to-[#EDE4D4] flex flex-col items-center justify-center p-6 text-center">
+        <div className="relative w-16 h-16 flex items-center justify-center mb-4">
+          <div className="absolute inset-0 rounded-full border-2 border-[#C69C5D]/25" />
+          <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#B8894A] animate-spin" />
+          <img
+            src={GENERATED_ASSETS.brandIcon}
+            alt="Logo e-Moment"
+            referrerPolicy="no-referrer"
+            className="w-11 h-11 rounded-full object-cover shadow-md border border-[#DFBA74]/40"
+          />
+        </div>
+        <p className="font-serif text-lg font-semibold text-[#24201C] mb-3">
+          Membuka Studio e-Moment...
+        </p>
+        <div className="w-40 h-1 rounded-full bg-[#DFD3BF] overflow-hidden">
+          <div className="w-2/5 h-full rounded-full bg-[#B8894A] animate-loader-sweep" />
+        </div>
+      </div>
+    );
+  }
+
+  // Unauthenticated Landing Page / Sign-In Screen
+  if (!user) {
+    if (showAuthScreen) {
+      return (
+        <AuthScreen
+          onOpenSamplePublic={() => navigateToPublicSlug('rizky-sinta', 'Ahmad Fauzi')}
+          onBackToLanding={() => setShowAuthScreen(false)}
+        />
+      );
+    }
+    return (
+      <LandingPage
+        templates={templates}
+        plans={plans}
+        platformSettings={platformSettings}
+        onOpenAuth={() => setShowAuthScreen(true)}
+        onOpenDemo={() => navigateToPublicSlug('rizky-sinta', 'Ahmad Fauzi')}
+      />
+    );
+  }
+
+  // 2. Super Admin Panel (Strictly RBAC protected)
+  if (workspaceMode === 'admin' && (user.role === 'admin' || user.role === 'super_admin')) {
+    return (
+      <SuperAdminShell
+        user={user}
+        onExitAdmin={() => setWorkspaceMode('customer')}
+        onOpenPublicSlug={(slug) => navigateToPublicSlug(slug)}
+        onTemplatesChanged={refreshSharedCatalog}
+      />
+    );
+  }
+
+  // ==================== CUSTOMER HANDLERS ====================
+
+  const handleSaveInvitation = async (updated: InvitationDoc) => {
+    await updateInvitationProject(updated.id, {
+      slug: updated.slug,
+      title: updated.title,
+      templateId: updated.templateId,
+      isPublished: updated.isPublished,
+      content: updated.content,
+      styleOverrides: updated.styleOverrides,
+      sections: updated.sections,
+      music: updated.music,
+      seo: updated.seo,
+    });
+    setInvitations((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+  };
+
+  const handleSelectTemplate = async (tpl: TemplateConfig) => {
+    const check = await validateSubscriptionAction({
+      tier: user.subscriptionTier,
+      action: 'use_template',
+      templateIsPremium: tpl.isPremium,
+    });
+    if (!check.allowed) {
+      throw new Error(check.reason || 'Upgrade ke paket Premium untuk menggunakan template ini.');
+    }
+    if (!activeInvitation) return;
+    const updated: InvitationDoc = { ...activeInvitation, templateId: tpl.id };
+    await handleSaveInvitation(updated);
+    showToast(`Template diubah ke ${tpl.name}`);
+  };
+
+  const handleCreateInvitation = async (params: {
+    groomName: string;
+    brideName: string;
+    slug: string;
+    templateId: string;
+  }) => {
+    const tpl = templates.find((t) => t.id === params.templateId);
+    const checkCount = await validateSubscriptionAction({
+      tier: user.subscriptionTier,
+      action: 'create_invitation',
+      currentInvitationCount: invitations.length,
+    });
+    if (!checkCount.allowed) {
+      throw new Error(checkCount.reason || 'Batas jumlah undangan untuk paket Anda telah tercapai.');
+    }
+    if (tpl?.isPremium) {
+      const checkTpl = await validateSubscriptionAction({
+        tier: user.subscriptionTier,
+        action: 'use_template',
+        templateIsPremium: true,
+      });
+      if (!checkTpl.allowed) {
+        throw new Error(checkTpl.reason || 'Template yang dipilih memerlukan paket Premium.');
+      }
+    }
+
+    const created = await createInvitationProject({
+      ownerId: user.uid,
+      ...params,
+      isPublished: true,
+    });
+    setInvitations((prev) => [created, ...prev]);
+    setActiveInvitationId(created.id);
+    setActiveNav('digital-invitation');
+    showToast(`Undangan "${created.title}" berhasil dibuat`);
+  };
+
+  const handleToggleFavoriteTemplate = async (templateId: string) => {
+    const current = user.favoriteTemplates || [];
+    const next = current.includes(templateId)
+      ? current.filter((id) => id !== templateId)
+      : [...current, templateId];
+    await updateOwnUserProfile(user.uid, { favoriteTemplates: next });
+    setUser((prev) => (prev ? { ...prev, favoriteTemplates: next } : prev));
+  };
+
+  const handleApplyAiStyle = async (params: {
+    templateId: string;
+    styleOverrides: InvitationDoc['styleOverrides'];
+    applyWording: boolean;
+    wording?: AiDesignResult['wording'];
+    coverTagline?: string;
+  }) => {
+    if (!activeInvitation) return;
+    const updated: InvitationDoc = {
+      ...activeInvitation,
+      templateId: params.templateId,
+      styleOverrides: params.styleOverrides,
+      content:
+        params.applyWording && params.wording
+          ? {
+              ...activeInvitation.content,
+              openingQuote: params.wording.openingQuote,
+              invitationHeadline: params.wording.invitationHeadline,
+              closingMessage: params.wording.closingNote,
+              coverTagline: params.coverTagline || activeInvitation.content.coverTagline,
+            }
+          : activeInvitation.content,
+    };
+    await handleSaveInvitation(updated);
+    showToast('Gaya AI berhasil diterapkan ke undangan Anda!');
+  };
+
+  const isAdminUser = user.role === 'admin' || user.role === 'super_admin';
+
+  // 3. Customer SaaS Dashboard Shell
+  return (
+    <div className="min-h-screen w-full overflow-x-clip flex bg-[#FAF7F2] text-[#24201C]">
+      {/* Dark Charcoal Navigation Sidebar (Reference Visual Direction) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#1E1B18] text-[#EAE2D6] flex flex-col border-r border-[#302B26] transition-transform lg:translate-x-0 lg:static ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="px-5 py-5 flex items-center justify-between border-b border-[#2D2823]">
+          <BrandLogo size="md" variant="light" subtitle="Undangan Pernikahan" />
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="lg:hidden text-[#A89E92]"
+            aria-label="Tutup navigasi"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* 13 Navigation Links */}
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
+          {CUSTOMER_NAV.map((item) => {
+            const Icon = item.icon;
+            const active = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveNav(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-3 transition-colors text-left ${
+                  active
+                    ? 'bg-gradient-to-r from-[#B8894A] to-[#9E7339] text-white shadow-xs'
+                    : 'text-[#C8BEB2] hover:bg-[#2A2520] hover:text-white'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Bottom Upgrade & Role Switcher */}
+        <div className="p-3.5 space-y-3 border-t border-[#2D2823]">
+          {user.subscriptionTier === 'free' && (
+            <div className="p-3.5 rounded-xl bg-[#27231F] border border-[#3E352B] text-center space-y-2">
+              <Crown className="w-5 h-5 text-[#DFBA74] mx-auto" />
+              <p className="text-xs font-semibold text-[#F7EFE2]">Paket Premium</p>
+              <p className="text-[11px] text-[#A89E92]">Buka 10+ template &amp; 500 tamu mulai Rp 99.000</p>
+              <button
+                type="button"
+                onClick={() => setActiveNav('billing')}
+                className="w-full py-2 rounded-lg bg-[#DFBA74] hover:bg-[#CFA75E] text-[#1E1B18] text-xs font-semibold transition-colors"
+              >
+                Upgrade Sekarang
+              </button>
+            </div>
+          )}
+
+          {isAdminUser && (
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode('admin')}
+              className="w-full py-2.5 px-3 rounded-xl bg-[#2D2721] hover:bg-[#3A322A] border border-[#493E32] text-[#DFBA74] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+            >
+              <Shield className="w-4 h-4" />
+              <span>Buka Panel Super Admin</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setActiveNav('settings')}
+            className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-[#2A2520] transition-colors text-left"
+          >
+            <div className="w-8 h-8 rounded-full bg-[#B8894A] text-white text-xs font-semibold flex items-center justify-center shrink-0">
+              {user.displayName.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[#F7EFE2] truncate">{user.displayName}</p>
+              <p className="text-[11px] text-[#9E9386] capitalize truncate">
+                Paket {user.subscriptionTier === 'free' ? 'Gratis' : user.subscriptionTier}
+              </p>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Workspace Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Clean Contextual Top Bar */}
+        <header className="h-14 px-5 bg-[#FFFDF9] border-b border-[#EAE1D3] flex items-center justify-between gap-4 sticky top-0 z-30">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 rounded-lg border border-[#E4D9C7]"
+              aria-label="Buka menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <span className="text-xs text-[#756B61] truncate">
+              e-Moment /{' '}
+              <strong className="text-[#24201C]">
+                {CUSTOMER_NAV.find((n) => n.id === activeNav)?.label}
+              </strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            {invitations.length > 0 && (
+              <select
+                value={activeInvitation?.id || ''}
+                onChange={(e) => setActiveInvitationId(e.target.value)}
+                aria-label="Pilih proyek undangan aktif"
+                className="hidden sm:block px-3 py-1.5 rounded-xl border border-[#E4D9C7] bg-[#FAF7F2] text-xs font-medium text-[#24201C]"
+              >
+                {invitations.map((inv) => (
+                  <option key={inv.id} value={inv.id}>
+                    {inv.title}
+                  </option>
+                ))}
+              </select>
+            )}
+            {isAdminUser && (
+              <button
+                type="button"
+                onClick={() => setWorkspaceMode('admin')}
+                className="px-3 py-1.5 rounded-xl bg-[#1E1B18] text-[#DFBA74] text-xs font-semibold whitespace-nowrap hidden md:inline-flex items-center gap-1.5"
+              >
+                <Shield className="w-3.5 h-3.5" /> Super Admin
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Active View Content */}
+        <main className="flex-1 min-w-0 overflow-x-clip p-4 sm:p-7 max-w-[1440px] w-full mx-auto">
+          {activeNav === 'dashboard' && (
+            <DashboardOverview
+              user={user}
+              invitations={invitations}
+              activeInvitation={activeInvitation}
+              templates={templates}
+              guests={guests}
+              rsvps={rsvps}
+              baseDomain={platformSettings.baseDomain}
+              onSelectInvitation={(inv) => setActiveInvitationId(inv.id)}
+              onQuickSwitchTemplate={async (tplId) => {
+                const tpl = templates.find((t) => t.id === tplId);
+                if (!tpl) return;
+                requestAppConfirm({
+                  title: `Ganti Template ke "${tpl.name}"?`,
+                  description:
+                    'Desain undangan aktif akan diperbarui mengikuti template ini. Data mempelai, jadwal acara, dan tamu tetap tersimpan aman.',
+                  confirmLabel: 'Ya, Ganti',
+                  tone: 'default',
+                  onConfirm: async () => {
+                    try {
+                      await handleSelectTemplate(tpl);
+                    } catch (err) {
+                      showToast(
+                        err instanceof Error ? err.message : 'Perlu upgrade untuk template ini.'
+                      );
+                    }
+                  },
+                });
+              }}
+              onToggleSectionQuick={async (secId) => {
+                if (!activeInvitation) return;
+                const sec = activeInvitation.sections.find((s) => s.id === secId);
+                if (!sec) return;
+                const nextEnabled = !sec.enabled;
+                requestAppConfirm({
+                  title: nextEnabled
+                    ? `Tampilkan Bagian "${sec.label}"?`
+                    : `Sembunyikan Bagian "${sec.label}"?`,
+                  description: nextEnabled
+                    ? 'Bagian ini akan kembali ditampilkan di halaman undangan publik Anda.'
+                    : 'Bagian ini tidak akan muncul di undangan publik sampai diaktifkan kembali.',
+                  confirmLabel: nextEnabled ? 'Ya, Tampilkan' : 'Ya, Sembunyikan',
+                  tone: nextEnabled ? 'default' : 'warning',
+                  onConfirm: async () => {
+                    const updated: InvitationDoc = {
+                      ...activeInvitation,
+                      sections: activeInvitation.sections.map((s) =>
+                        s.id === secId ? { ...s, enabled: nextEnabled } : s
+                      ),
+                    };
+                    await handleSaveInvitation(updated);
+                  },
+                });
+              }}
+              onNavigate={(sec) => setActiveNav(sec)}
+              onOpenAiWithPrompt={(p) => {
+                setAiInitialPrompt(p);
+                setActiveNav('ai-studio');
+              }}
+              onOpenPublicSlug={(slug) => navigateToPublicSlug(slug)}
+            />
+          )}
+
+          {(activeNav === 'my-invitations' || activeNav === 'create-invitation') && (
+            <MyInvitationsView
+              user={user}
+              invitations={invitations}
+              activeInvitation={activeInvitation}
+              templates={templates}
+              baseDomain={platformSettings.baseDomain}
+              initialCreateOpen={activeNav === 'create-invitation'}
+              onSelectAndEdit={(inv) => {
+                setActiveInvitationId(inv.id);
+                setActiveNav('digital-invitation');
+              }}
+              onCreateInvitation={handleCreateInvitation}
+              onDeleteInvitation={async (invId) => {
+                const target = invitations.find((i) => i.id === invId);
+                requestAppConfirm({
+                  title: 'Hapus Proyek Undangan?',
+                  description: `Undangan "${target?.title || 'ini'}" akan dihapus permanen beserta tampilannya. Tindakan ini tidak dapat dibatalkan.`,
+                  confirmLabel: 'Ya, Hapus',
+                  tone: 'danger',
+                  onConfirm: async () => {
+                    await deleteInvitationProject(invId);
+                    setInvitations((prev) => prev.filter((i) => i.id !== invId));
+                    showToast('Proyek undangan telah dihapus.');
+                  },
+                });
+              }}
+              onTogglePublish={async (inv) => {
+                const nextPublished = !inv.isPublished;
+                requestAppConfirm({
+                  title: nextPublished ? 'Publikasikan Undangan?' : 'Pindahkan ke Draf?',
+                  description: nextPublished
+                    ? `Undangan "${inv.title}" akan tampil publik melalui /i/${inv.slug}.`
+                    : `Undangan "${inv.title}" akan disembunyikan sementara dari tautan publik.`,
+                  confirmLabel: nextPublished ? 'Ya, Publikasikan' : 'Ya, Jadikan Draf',
+                  tone: nextPublished ? 'success' : 'warning',
+                  onConfirm: async () => {
+                    await handleSaveInvitation({ ...inv, isPublished: nextPublished });
+                    showToast(
+                      inv.isPublished ? 'Dipindahkan ke Draf.' : 'Undangan berhasil dipublikasikan!'
+                    );
+                  },
+                });
+              }}
+              onOpenPublicSlug={(slug) => navigateToPublicSlug(slug)}
+            />
+          )}
+
+          {activeNav === 'templates' && (
+            <TemplateGalleryView
+              templates={templates}
+              user={user}
+              activeInvitation={activeInvitation}
+              onToggleFavorite={handleToggleFavoriteTemplate}
+              onSelectTemplate={handleSelectTemplate}
+            />
+          )}
+
+          {activeNav === 'ai-studio' && (
+            <AiDesignStudioView
+              user={user}
+              initialPrompt={aiInitialPrompt}
+              activeInvitation={activeInvitation}
+              templates={templates}
+              onApplyAiStyle={handleApplyAiStyle}
+            />
+          )}
+
+          {activeNav === 'digital-invitation' && (
+            <InvitationEditorView
+              invitation={activeInvitation}
+              templates={templates}
+              onSaveInvitation={handleSaveInvitation}
+              onOpenPublicSlug={(slug) => navigateToPublicSlug(slug)}
+              onCreateNew={() => setActiveNav('create-invitation')}
+            />
+          )}
+
+          {activeNav === 'guests' && (
+            <GuestManagementView
+              user={user}
+              activeInvitation={activeInvitation}
+              guests={guests}
+              onRefreshGuests={async () => {
+                if (activeInvitation) {
+                  const list = await fetchInvitationGuests(activeInvitation.id, user.uid);
+                  setGuests(list);
+                }
+              }}
+            />
+          )}
+
+          {activeNav === 'rsvp' && (
+            <RsvpManagementView
+              activeInvitation={activeInvitation}
+              rsvps={rsvps}
+              wishes={wishes}
+              onRefresh={async () => {
+                await loadInvitationSubdata(activeInvitation, user.uid);
+              }}
+            />
+          )}
+
+          {activeNav === 'gallery' && (
+            <PhotoGalleryView
+              user={user}
+              activeInvitation={activeInvitation}
+              mediaItems={mediaItems}
+              onRefreshMedia={async () => {
+                const m = await fetchUserMedia(user.uid);
+                setMediaItems(m);
+              }}
+              onAttachPhotoToInvitation={async (url) => {
+                if (!activeInvitation) return;
+                const photos = Array.from(new Set([...(activeInvitation.content.galleryPhotos || []), url]));
+                await handleSaveInvitation({
+                  ...activeInvitation,
+                  content: { ...activeInvitation.content, galleryPhotos: photos },
+                });
+                showToast('Foto ditambahkan ke galeri undangan.');
+              }}
+              onRemovePhotoFromInvitation={async (url) => {
+                if (!activeInvitation) return;
+                requestAppConfirm({
+                  title: 'Lepas Foto dari Undangan?',
+                  description:
+                    'Foto ini akan dihapus dari galeri undangan aktif, namun tetap tersimpan di pustaka media Anda.',
+                  confirmLabel: 'Ya, Lepas',
+                  tone: 'warning',
+                  onConfirm: async () => {
+                    const photos = (activeInvitation.content.galleryPhotos || []).filter(
+                      (p) => p !== url
+                    );
+                    await handleSaveInvitation({
+                      ...activeInvitation,
+                      content: { ...activeInvitation.content, galleryPhotos: photos },
+                    });
+                    showToast('Foto dilepas dari galeri undangan.');
+                  },
+                });
+              }}
+            />
+          )}
+
+          {activeNav === 'analytics' && (
+            <AnalyticsView
+              invitations={invitations}
+              guests={guests}
+              rsvps={rsvps}
+              wishes={wishes}
+            />
+          )}
+
+          {activeNav === 'billing' && (
+            <SubscriptionBillingView
+              user={user}
+              plans={plans}
+              platformSettings={platformSettings}
+            />
+          )}
+
+          {activeNav === 'settings' && (
+            <AccountSettingsView
+              user={user}
+              onProfileUpdated={(name) => setUser((prev) => (prev ? { ...prev, displayName: name } : prev))}
+              onSignOut={() =>
+                requestAppConfirm({
+                  title: 'Keluar dari Akun?',
+                  description: 'Pastikan seluruh perubahan yang sedang diedit sudah disimpan.',
+                  confirmLabel: 'Ya, Keluar',
+                  tone: 'warning',
+                  onConfirm: () => signOutUser(),
+                })
+              }
+            />
+          )}
+
+          {activeNav === 'help' && <HelpCenterView user={user} />}
+        </main>
+      </div>
+
+      {/* Subtle Floating Toast Feedback */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-[calc(100vw-2.5rem)] px-4 py-2.5 rounded-xl bg-[#1E1B18] text-white text-xs font-medium shadow-lg border border-[#3E352B]">
+          {toast}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        description={confirmState?.description || ''}
+        confirmLabel={confirmState?.confirmLabel || 'Ya, Lanjutkan'}
+        tone={confirmState?.tone || 'default'}
+        busy={confirmBusy}
+        onConfirm={executeAppConfirm}
+        onCancel={() => {
+          if (!confirmBusy) setConfirmState(null);
+        }}
+      />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppInner />
+    </ErrorBoundary>
+  );
+}

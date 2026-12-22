@@ -1,0 +1,656 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cinzel", "Playfair Display", Georgia, serif;
+  --font-editorial: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Poppins", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-cream: #FAF7F2;
+  --color-ivory: #FFFDF9;
+  --color-parchment: #F3ECE1;
+  --color-champagne: #C69C5D;
+  --color-champagne-dark: #A67C3D;
+  --color-charcoal: #1E1B18;
+  --color-charcoal-soft: #2B2723;
+  --color-espresso: #3A322A;
+  --color-muted: #756B61;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: #24201C;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, .font-display {
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== SILKY AESTHETIC INVITATION ANIMATIONS ==================== */
+/* Compositor-only (transform, opacity, subtle filter) for buttery 60fps transitions */
+
+@keyframes silkFadeUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes silkFloralDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.975);
+    filter: blur(2.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes silkRoyalReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+    filter: blur(1.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes silkMinimalGlide {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes silkCurtainBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.975) translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes softFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes botanicalSway {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(2.4deg) scale(1.025);
+  }
+}
+
+@keyframes botanicalSwayReverse {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(-2.4deg) scale(1.025);
+  }
+}
+
+/* Gentle breeze-swaying animations for transparent PNG floral sprays */
+@keyframes floralBreezeLeft {
+  0%, 100% {
+    transform: scaleX(-1) rotate(0deg) translate3d(0, 0, 0);
+  }
+  35% {
+    transform: scaleX(-1) rotate(2.8deg) translate3d(2px, 1px, 0);
+  }
+  70% {
+    transform: scaleX(-1) rotate(-2.1deg) translate3d(-1px, 2px, 0);
+  }
+}
+
+@keyframes floralBreezeRight {
+  0%, 100% {
+    transform: rotate(0deg) translate3d(0, 0, 0);
+  }
+  38% {
+    transform: rotate(-2.8deg) translate3d(-2px, 1px, 0);
+  }
+  72% {
+    transform: rotate(2.2deg) translate3d(1px, 2px, 0);
+  }
+}
+
+@keyframes floralBreezeBottom {
+  0%, 100% {
+    transform: rotate(0deg) translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: rotate(1.15deg) translate3d(3px, -2px, 0) scale(1.012);
+  }
+  66% {
+    transform: rotate(-1.15deg) translate3d(-3px, -1px, 0) scale(1.008);
+  }
+}
+
+@keyframes goldShimmerPulse {
+  0%, 100% {
+    opacity: 0.58;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes petalFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) rotate(0deg);
+  }
+  15% {
+    opacity: 0.5;
+  }
+  80% {
+    opacity: 0.32;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(26px, 260px, 0) rotate(135deg);
+  }
+}
+
+@keyframes sparkleFloat {
+  0%, 100% {
+    opacity: 0.16;
+    transform: translate3d(0, 0, 0) scale(0.84);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translate3d(0, -10px, 0) scale(1.14);
+  }
+}
+
+@keyframes slowOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes silkSlideRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(-44px, 0, 0);
+    filter: blur(2.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes silkSlideLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(44px, 0, 0);
+    filter: blur(2.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes silkZoomSoft {
+  0% {
+    opacity: 0;
+    transform: scale(0.91);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes silkCurtainRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 44px, 0) scale(0.97);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+/* Primary entrance classes (slowed luxury editorial deceleration curve) */
+.animate-fade-up {
+  animation: silkFadeUp 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-floral-drift {
+  animation: silkFloralDrift 1.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-royal-reveal {
+  animation: silkRoyalReveal 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slide-right {
+  animation: silkSlideRight 1.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slide-left {
+  animation: silkSlideLeft 1.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-zoom-soft {
+  animation: silkZoomSoft 1.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-curtain-rise {
+  animation: silkCurtainRise 1.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-minimal-clean {
+  animation: silkMinimalGlide 1.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-curtain-bloom {
+  animation: silkCurtainBloom 1.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Section wrapper stays completely stationary; only individual inner elements animate */
+.reveal-block,
+.reveal-block-pending,
+.reveal-block-visible,
+.reveal-block-hidden-fade-up,
+.reveal-block-hidden-floral-drift,
+.reveal-block-hidden-royal-reveal,
+.reveal-block-hidden-slide-right,
+.reveal-block-hidden-slide-left,
+.reveal-block-hidden-zoom-soft,
+.reveal-block-hidden-curtain-rise,
+.reveal-block-hidden-minimal-clean {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition: none;
+}
+
+.reveal-stagger-1 {
+  animation-delay: 180ms;
+}
+
+.reveal-stagger-2 {
+  animation-delay: 360ms;
+}
+
+.reveal-stagger-3 {
+  animation-delay: 540ms;
+}
+
+/* ==================== CHOREOGRAPHED OPENING ELEMENT ANIMATIONS ==================== */
+
+@keyframes openBloomFloral {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, -18px, 0) scale(0.9);
+    filter: blur(3.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes openBloomText {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+    filter: blur(2.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes openBloomPhoto {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.925);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes openBloomButton {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.open-stagger-floral {
+  animation: openBloomFloral 1.8s cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
+}
+
+.open-stagger-1 {
+  animation: openBloomText 1.45s cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+}
+
+.open-stagger-2 {
+  animation: openBloomText 1.55s cubic-bezier(0.16, 1, 0.3, 1) 440ms both;
+}
+
+.open-stagger-3 {
+  animation: openBloomText 1.55s cubic-bezier(0.16, 1, 0.3, 1) 640ms both;
+}
+
+.open-stagger-photo {
+  animation: openBloomPhoto 1.75s cubic-bezier(0.16, 1, 0.3, 1) 820ms both;
+}
+
+.open-stagger-4 {
+  animation: openBloomText 1.45s cubic-bezier(0.16, 1, 0.3, 1) 1040ms both;
+}
+
+.open-stagger-5 {
+  animation: openBloomButton 1.45s cubic-bezier(0.16, 1, 0.3, 1) 1240ms both;
+}
+
+.open-stagger-6 {
+  animation: openBloomText 1.35s cubic-bezier(0.16, 1, 0.3, 1) 1420ms both;
+}
+
+.animate-soft-float {
+  animation: softFloat 5.8s ease-in-out infinite;
+}
+
+.animate-botanical-sway {
+  animation: botanicalSway 8.4s ease-in-out infinite;
+}
+
+.animate-botanical-sway-rev {
+  animation: botanicalSwayReverse 9s ease-in-out infinite;
+}
+
+.floral-sway-left {
+  transform-origin: 50% 18%;
+  animation: floralBreezeLeft 7.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.floral-sway-right {
+  transform-origin: 50% 18%;
+  animation: floralBreezeRight 7.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.floral-sway-bottom {
+  transform-origin: 50% 96%;
+  animation: floralBreezeBottom 8.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Per-element varied entrance animations triggered when parent section enters viewport */
+.reveal-child,
+.reveal-stagger-group > * {
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 1.2s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-child-left {
+  transform: translate3d(-36px, 0, 0);
+  filter: blur(2px);
+}
+
+.reveal-child-right {
+  transform: translate3d(36px, 0, 0);
+  filter: blur(2px);
+}
+
+.reveal-child-up {
+  transform: translate3d(0, 28px, 0);
+  filter: blur(1.5px);
+}
+
+.reveal-child-down {
+  transform: translate3d(0, -24px, 0);
+  filter: blur(1.5px);
+}
+
+.reveal-child-zoom {
+  transform: scale(0.9);
+  filter: blur(2px);
+}
+
+/* Automatic varied choreography for grid/list children (left, right, zoom, up alternating) */
+.reveal-stagger-group > *:nth-child(4n + 1) {
+  transform: translate3d(-28px, 8px, 0);
+  filter: blur(1.5px);
+  transition-delay: 80ms;
+}
+
+.reveal-stagger-group > *:nth-child(4n + 2) {
+  transform: translate3d(28px, 8px, 0);
+  filter: blur(1.5px);
+  transition-delay: 190ms;
+}
+
+.reveal-stagger-group > *:nth-child(4n + 3) {
+  transform: scale(0.91) translate3d(0, 16px, 0);
+  filter: blur(1.5px);
+  transition-delay: 300ms;
+}
+
+.reveal-stagger-group > *:nth-child(4n + 4) {
+  transform: translate3d(0, 26px, 0);
+  filter: blur(1.5px);
+  transition-delay: 410ms;
+}
+
+.reveal-block-visible .reveal-child,
+.reveal-block-visible .reveal-stagger-group > * {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0px);
+}
+
+/* Minimal-clean preset overrides to crisp subtle fade-up on inner elements */
+.reveal-mode-minimal-clean .reveal-child,
+.reveal-mode-minimal-clean .reveal-stagger-group > * {
+  transform: translate3d(0, 14px, 0);
+  filter: none;
+}
+
+.reveal-mode-minimal-clean.reveal-block-visible .reveal-child,
+.reveal-mode-minimal-clean.reveal-block-visible .reveal-stagger-group > * {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.reveal-delay-1 {
+  transition-delay: 110ms;
+}
+
+.reveal-delay-2 {
+  transition-delay: 230ms;
+}
+
+.reveal-delay-3 {
+  transition-delay: 350ms;
+}
+
+.reveal-delay-4 {
+  transition-delay: 470ms;
+}
+
+.reveal-delay-5 {
+  transition-delay: 590ms;
+}
+
+.animate-gold-shimmer {
+  animation: goldShimmerPulse 5.2s ease-in-out infinite;
+}
+
+.animate-petal-fall {
+  animation: petalFall 13s ease-in-out infinite;
+}
+
+.animate-sparkle-float {
+  animation: sparkleFloat 5.4s ease-in-out infinite;
+}
+
+.animate-slow-orbit {
+  animation: slowOrbit 44s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-floral-drift,
+  .animate-royal-reveal,
+  .animate-slide-right,
+  .animate-slide-left,
+  .animate-zoom-soft,
+  .animate-curtain-rise,
+  .animate-minimal-clean,
+  .animate-curtain-bloom,
+  .open-stagger-floral,
+  .open-stagger-1,
+  .open-stagger-2,
+  .open-stagger-3,
+  .open-stagger-photo,
+  .open-stagger-4,
+  .open-stagger-5,
+  .open-stagger-6,
+  .animate-soft-float,
+  .animate-botanical-sway,
+  .animate-botanical-sway-rev,
+  .floral-sway-left,
+  .floral-sway-right,
+  .floral-sway-bottom,
+  .animate-gold-shimmer,
+  .animate-petal-fall,
+  .animate-sparkle-float,
+  .animate-slow-orbit {
+    animation: none !important;
+    transition: none !important;
+  }
+  .reveal-block,
+  .reveal-child,
+  .reveal-stagger-group > * {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(166, 124, 61, 0.3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(166, 124, 61, 0.52);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* User-adjustable typography thickness overrides inside invitations */
+.inv-has-heading-weight :is(h1, h2, h3) {
+  font-weight: var(--inv-heading-weight) !important;
+}
+.inv-has-body-weight {
+  font-weight: var(--inv-body-weight);
+}
+.inv-has-body-weight :is(p, li, label, span:not(.font-mono)) {
+  font-weight: var(--inv-body-weight);
+}
+
+@keyframes loaderSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-loader-sweep {
+  animation: loaderSweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+

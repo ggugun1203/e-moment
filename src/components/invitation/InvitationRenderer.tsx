@@ -1,0 +1,4102 @@
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Calendar,
+  Check,
+  ChevronDown,
+  Clock,
+  Copy,
+  Download,
+  ExternalLink,
+  Gift,
+  Heart,
+  Home,
+  Image as ImageIcon,
+  MapPin,
+  Maximize2,
+  MessageCircle,
+  Minimize2,
+  Music,
+  Pause,
+  Play,
+  QrCode,
+  Send,
+  Share2,
+  Sparkles,
+  Volume2,
+  X,
+} from 'lucide-react';
+import {
+  AnimationPreset,
+  FontWeightPreset,
+  InvitationDoc,
+  InvitationSectionConfig,
+  SectionBackgroundConfig,
+  SectionType,
+  TemplateConfig,
+  WishDoc,
+} from '../../types';
+import {
+  buildInvitationUrl,
+  buildWhatsAppShareUrl,
+  generateQrDataUrl,
+} from '../../services/apiClient';
+import {
+  BotanicalHeaderCrown,
+  CornerOrnament,
+  FloatingAmbientParticles,
+  MonogramWreathCrest,
+  SafeImage,
+  SectionDivider,
+} from './TemplateOrnaments';
+import { resolveTemplateBlockDesign } from './TemplateBlockStyles';
+import { GENERATED_ASSETS } from '../../lib/assets';
+import {
+  MISTY_FRAME_GEOMETRY,
+  MistyFrameShape,
+  getMistyVisualPack,
+  isMistyBotanicalVariant,
+} from '../../lib/mistyThemes';
+import { WeddingAudioController } from '../../lib/musicLibrary';
+
+interface InvitationRendererProps {
+  invitation: InvitationDoc;
+  template: TemplateConfig;
+  guestName?: string;
+  mode?: 'preview' | 'public';
+  wishes?: WishDoc[];
+  onSubmitRsvp?: (payload: {
+    guestName: string;
+    phone: string;
+    status: 'attending' | 'not_attending' | 'pending';
+    attendeesCount: number;
+    session: string;
+    message: string;
+  }) => Promise<void>;
+  onSubmitWish?: (payload: {
+    authorName: string;
+    relation: string;
+    message: string;
+    attendanceBadge: 'attending' | 'not_attending' | 'pending';
+  }) => Promise<void>;
+  startOpened?: boolean;
+  onOpenedChange?: (opened: boolean) => void;
+}
+
+/** Unified wedding background music hook supporting curated library tracks and custom uploaded/URL audio */
+function useWeddingAudio(music?: InvitationDoc['music']) {
+  const controllerRef = useRef<WeddingAudioController | null>(null);
+  const [playing, setPlaying] = useState(false);
+
+  if (!controllerRef.current) {
+    controllerRef.current = new WeddingAudioController((next) => setPlaying(next));
+  }
+
+  const musicConfigRef = useRef(music);
+  musicConfigRef.current = music;
+
+  const stop = () => {
+    controllerRef.current?.stop();
+  };
+
+  const start = () => {
+    const cfg = musicConfigRef.current;
+    controllerRef.current?.start({
+      trackId: cfg?.trackId,
+      trackTitle: cfg?.trackTitle,
+      sourceType: cfg?.sourceType,
+      audioUrl: cfg?.audioUrl,
+    });
+  };
+
+  // Switch live track seamlessly if user changes track/source while playing
+  const trackKey = `${music?.sourceType || 'library'}|${music?.trackId || ''}|${music?.trackTitle || ''}|${music?.audioUrl || ''}`;
+  useEffect(() => {
+    if (controllerRef.current?.isPlaying()) {
+      start();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trackKey]);
+
+  useEffect(() => () => controllerRef.current?.stop(), []);
+
+  return {
+    playing,
+    toggle: () => (playing ? stop() : start()),
+    start,
+    stop,
+  };
+}
+
+const FONT_WEIGHT_MAP: Record<FontWeightPreset, number> = {
+  light: 300,
+  normal: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700,
+};
+
+function useCountdown(isoDate: string) {
+  const compute = () => {
+    const target = new Date(isoDate).getTime();
+    const diff = Math.max(0, target - Date.now());
+    return {
+      days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+      hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+      minutes: Math.floor((diff / (1000 * 60)) % 60),
+      seconds: Math.floor((diff / 1000) % 60),
+    };
+  };
+  const [timeLeft, setTimeLeft] = useState(compute);
+  useEffect(() => {
+    const id = window.setInterval(() => setTimeLeft(compute()), 1000);
+    return () => window.clearInterval(id);
+  }, [isoDate]);
+  return timeLeft;
+}
+
+/**
+ * Polymorphic botanical frame supporting 4 distinct architectural silhouettes:
+ * - ogee (Misty Sage Highland): pointed Moorish-botanical scalloped ogee
+ * - sakura-arch (Sakura Mist Garden): soft cathedral blossom dome arch with petal finials
+ * - azure-chamfer (Azure Hydrangea Mist): Regency concave-corner octagon with corner diamonds
+ * - lavender-oval (Lavender Valley Mist): French Provence château oval cartouche with beaded outer rim
+ */
+const OgeeMedallionFrame: React.FC<{
+  className?: string;
+  strokeColor?: string;
+  doubleLine?: boolean;
+  frameShape?: MistyFrameShape;
+  children: React.ReactNode;
+}> = ({
+  className = '',
+  strokeColor = 'rgba(255,255,255,0.88)',
+  doubleLine = true,
+  frameShape = 'ogee',
+  children,
+}) => {
+  const rawId = useId();
+  const clipId = `botanical-frame-${rawId.replace(/:/g, '')}`;
+  const geom = MISTY_FRAME_GEOMETRY[frameShape] || MISTY_FRAME_GEOMETRY.ogee;
+  return (
+    <div className={`relative ${className}`}>
+      <svg className="absolute w-0 h-0 pointer-events-none" aria-hidden="true">
+        <defs>
+          <clipPath id={clipId} clipPathUnits="objectBoundingBox">
+            <path d={geom.unitPath} />
+          </clipPath>
+        </defs>
+      </svg>
+      <div
+        className="relative w-full h-full overflow-hidden"
+        style={{ clipPath: `url(#${clipId})`, WebkitClipPath: `url(#${clipId})` }}
+      >
+        {children}
+      </div>
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="absolute inset-0 w-full h-full pointer-events-none select-none z-20"
+        aria-hidden="true"
+      >
+        <path
+          d={geom.svgPath}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={geom.dashedOuter ? '1' : '0.95'}
+          strokeDasharray={geom.dashedOuter ? '2.2 1.8' : undefined}
+          vectorEffect="non-scaling-stroke"
+        />
+        {doubleLine && (
+          <g
+            transform={`translate(50 50) scale(${geom.innerScaleX} ${geom.innerScaleY}) translate(-50 -50)`}
+          >
+            <path
+              d={geom.svgPath}
+              fill="none"
+              stroke={strokeColor}
+              strokeOpacity="0.68"
+              strokeWidth="0.7"
+              vectorEffect="non-scaling-stroke"
+            />
+          </g>
+        )}
+        {geom.accentStyle === 'sakura-apex' && (
+          <>
+            <path d="M50 4.2 L52.4 7 L50 9.8 L47.6 7 Z" fill={strokeColor} fillOpacity="0.92" />
+            <path d="M50 90.2 L52.4 93 L50 95.8 L47.6 93 Z" fill={strokeColor} fillOpacity="0.92" />
+          </>
+        )}
+        {geom.accentStyle === 'azure-diamonds' && (
+          <>
+            <path d="M13 10.5 L15.4 13 L13 15.4 L10.6 13 Z" fill={strokeColor} fillOpacity="0.92" />
+            <path d="M87 10.5 L89.4 13 L87 15.4 L84.6 13 Z" fill={strokeColor} fillOpacity="0.92" />
+            <path d="M13 84.6 L15.4 87 L13 89.4 L10.6 87 Z" fill={strokeColor} fillOpacity="0.92" />
+            <path d="M87 84.6 L89.4 87 L87 89.4 L84.6 87 Z" fill={strokeColor} fillOpacity="0.92" />
+          </>
+        )}
+        {geom.accentStyle === 'lavender-beads' && (
+          <>
+            <circle cx="50" cy="6.2" r="1.4" fill={strokeColor} fillOpacity="0.9" />
+            <circle cx="50" cy="93.8" r="1.4" fill={strokeColor} fillOpacity="0.9" />
+            <circle cx="9.2" cy="50" r="1.1" fill={strokeColor} fillOpacity="0.7" />
+            <circle cx="90.8" cy="50" r="1.1" fill={strokeColor} fillOpacity="0.7" />
+          </>
+        )}
+      </svg>
+    </div>
+  );
+};
+
+/** Detect nearest vertical scroll container (for preview phone/desktop frames) or fallback to window */
+function findScrollParent(el: HTMLElement | null): HTMLElement | null {
+  let node = el?.parentElement || null;
+  while (node && node !== document.body && node !== document.documentElement) {
+    const { overflowY } = window.getComputedStyle(node);
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll') &&
+      node.scrollHeight > node.clientHeight + 4
+    ) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return null;
+}
+
+/** Silky center-triggered scroll reveal wrapper with optional full-bleed photo backdrop */
+const ScrollRevealSection: React.FC<{
+  preset: AnimationPreset;
+  sectionId?: string;
+  className?: string;
+  style?: React.CSSProperties;
+  backdrop?: SectionBackgroundConfig;
+  themeBgColor?: string;
+  children: React.ReactNode;
+}> = ({ preset, sectionId, className = '', style, backdrop, themeBgColor, children }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    setVisible(false);
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+
+    const scrollRoot = findScrollParent(el);
+
+    const checkPosition = () => {
+      const rect = el.getBoundingClientRect();
+      if (scrollRoot) {
+        const rootRect = scrollRoot.getBoundingClientRect();
+        const triggerLine = rootRect.top + rootRect.height * 0.84;
+        const nearBottom =
+          scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 72;
+        if (rect.top <= triggerLine || nearBottom) {
+          setVisible(true);
+          return true;
+        }
+      } else {
+        const triggerLine = window.innerHeight * 0.84;
+        const nearBottom =
+          window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 72;
+        if (rect.top <= triggerLine || nearBottom) {
+          setVisible(true);
+          return true;
+        }
+      }
+      return false;
+    };
+
+    // Viewport observer triggers per-element entrances while section wrapper stays completely stationary
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setVisible(true);
+            observer.disconnect();
+          }
+        });
+      },
+      {
+        root: scrollRoot,
+        rootMargin: '-12% 0px -12% 0px',
+        threshold: 0.01,
+      }
+    );
+
+    observer.observe(el);
+
+    const onScroll = () => {
+      if (checkPosition()) {
+        observer.disconnect();
+        scrollTarget.removeEventListener('scroll', onScroll);
+      }
+    };
+    const scrollTarget: HTMLElement | Window = scrollRoot || window;
+    scrollTarget.addEventListener('scroll', onScroll, { passive: true });
+
+    const initTimer = window.setTimeout(() => {
+      if (checkPosition()) {
+        observer.disconnect();
+        scrollTarget.removeEventListener('scroll', onScroll);
+      }
+    }, 100);
+
+    return () => {
+      observer.disconnect();
+      scrollTarget.removeEventListener('scroll', onScroll);
+      window.clearTimeout(initTimer);
+    };
+  }, [preset]);
+
+  const hasPhotoBackdrop = Boolean(backdrop?.imageUrl?.trim());
+  const overlayOpacity = Math.min(0.92, Math.max(0.1, backdrop?.overlayOpacity ?? 0.55));
+  const blurPx = backdrop?.blurPx ?? 0;
+
+  const scrimStyle: React.CSSProperties | undefined = hasPhotoBackdrop
+    ? backdrop?.overlayTone === 'light'
+      ? {
+          background: `linear-gradient(180deg, rgba(255,252,247,${Math.max(0.12, overlayOpacity - 0.14)}) 0%, rgba(255,252,247,${overlayOpacity}) 55%, rgba(255,252,247,${Math.min(0.95, overlayOpacity + 0.1)}) 100%)`,
+        }
+      : backdrop?.overlayTone === 'theme'
+        ? {
+            backgroundColor: themeBgColor || '#1C1815',
+            opacity: overlayOpacity,
+          }
+        : {
+            background: `linear-gradient(180deg, rgba(16,13,11,${Math.max(0.1, overlayOpacity - 0.22)}) 0%, rgba(16,13,11,${overlayOpacity}) 58%, rgba(16,13,11,${Math.min(0.92, overlayOpacity + 0.12)}) 100%)`,
+          }
+    : undefined;
+
+  return (
+    <div
+      ref={ref}
+      data-section-id={sectionId}
+      style={style}
+      className={`reveal-block reveal-mode-${preset} overflow-x-clip ${
+        visible ? 'reveal-block-visible' : 'reveal-block-pending'
+      } ${hasPhotoBackdrop ? 'relative overflow-hidden' : ''} ${className}`}
+    >
+      {hasPhotoBackdrop && backdrop?.imageUrl && (
+        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+          <SafeImage
+            src={backdrop.imageUrl}
+            alt="Latar foto bagian undangan"
+            className="w-full h-full object-cover object-top scale-105"
+            style={blurPx > 0 ? { filter: `blur(${blurPx}px)` } : undefined}
+          />
+          <div className="absolute inset-0" style={scrimStyle} />
+        </div>
+      )}
+      {hasPhotoBackdrop ? <div className="relative z-10">{children}</div> : children}
+    </div>
+  );
+};
+
+const EMPTY_WISHES: WishDoc[] = [];
+
+export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
+  invitation,
+  template,
+  guestName,
+  mode = 'preview',
+  wishes = EMPTY_WISHES,
+  onSubmitRsvp,
+  onSubmitWish,
+  startOpened = false,
+  onOpenedChange,
+}) => {
+  const overrides = invitation.styleOverrides || {};
+  const mergedTheme = {
+    ...template.theme,
+    primary: overrides.primaryColor || template.theme.primary,
+    secondary: overrides.secondaryColor || template.theme.secondary,
+    background: overrides.backgroundColor || template.theme.background,
+    surface: overrides.surfaceColor || template.theme.surface,
+    text: overrides.textColor || template.theme.text,
+  };
+
+  const displayFont = overrides.displayFont || template.typography.displayFont;
+  const bodyFont = overrides.bodyFont || template.typography.bodyFont;
+  const headingWeightCss = overrides.headingWeight ? FONT_WEIGHT_MAP[overrides.headingWeight] : undefined;
+  const bodyWeightCss = overrides.bodyWeight ? FONT_WEIGHT_MAP[overrides.bodyWeight] : undefined;
+  const typographyWeightClasses = `${headingWeightCss ? 'inv-has-heading-weight' : ''} ${
+    bodyWeightCss ? 'inv-has-body-weight' : ''
+  }`.trim();
+  const typographyWeightStyle = {
+    ...(headingWeightCss ? { '--inv-heading-weight': headingWeightCss } : {}),
+    ...(bodyWeightCss ? { '--inv-body-weight': bodyWeightCss } : {}),
+  } as React.CSSProperties;
+  const ornamentMotif = overrides.ornamentMotif || template.decorations.motif;
+  const animationPreset = overrides.animationPreset || template.animation.preset;
+  const animClass =
+    animationPreset === 'floral-drift'
+      ? 'animate-floral-drift'
+      : animationPreset === 'royal-reveal'
+        ? 'animate-royal-reveal'
+        : animationPreset === 'slide-right'
+          ? 'animate-slide-right'
+          : animationPreset === 'slide-left'
+            ? 'animate-slide-left'
+            : animationPreset === 'zoom-soft'
+              ? 'animate-zoom-soft'
+              : animationPreset === 'curtain-rise'
+                ? 'animate-curtain-rise'
+                : animationPreset === 'minimal-clean'
+                  ? 'animate-minimal-clean'
+                  : 'animate-fade-up';
+  const splashViewportClass = mode === 'public' ? 'min-h-[100dvh]' : 'min-h-full';
+  const heroViewportClass = mode === 'public' ? 'min-h-[100dvh]' : 'min-h-[650px]';
+  const spacing = overrides.spacing || template.layout.spacing;
+  const sectionPad = spacing === 'airy' ? 'py-10 px-6' : spacing === 'compact' ? 'py-6 px-5' : 'py-8 px-6';
+  const blockDesign = useMemo(
+    () => resolveTemplateBlockDesign(template.layout.heroVariant, invitation.styleOverrides),
+    [template.layout.heroVariant, invitation.styleOverrides]
+  );
+
+  const getSectionBackdrop = (sectionId: SectionType): SectionBackgroundConfig | undefined => {
+    const customMap = overrides.sectionBackgrounds;
+    if (customMap && sectionId in customMap) {
+      const custom = customMap[sectionId];
+      return custom && custom.imageUrl.trim() ? custom : undefined;
+    }
+    const def = blockDesign.defaultSectionBackgrounds?.[sectionId];
+    return def && def.imageUrl.trim() ? def : undefined;
+  };
+
+  const getSectionTheme = (sectionId: SectionType) => {
+    const bg = getSectionBackdrop(sectionId);
+    if (!bg) return mergedTheme;
+    if (bg.overlayTone === 'dark') {
+      return {
+        ...mergedTheme,
+        primary: mergedTheme.isDark ? mergedTheme.primary : '#E8C688',
+        secondary: '#D9BA82',
+        text: '#FAF6EE',
+        mutedText: 'rgba(248, 242, 232, 0.84)',
+        surface: 'rgba(18, 15, 12, 0.56)',
+        border: 'rgba(232, 198, 136, 0.42)',
+        isDark: true,
+      };
+    }
+    if (bg.overlayTone === 'light') {
+      return {
+        ...mergedTheme,
+        text: '#231E1A',
+        mutedText: '#4F453B',
+        surface: 'rgba(255, 253, 249, 0.82)',
+        border: 'rgba(184, 137, 74, 0.34)',
+        isDark: false,
+      };
+    }
+    return {
+      ...mergedTheme,
+      surface: mergedTheme.isDark ? 'rgba(20, 17, 14, 0.62)' : 'rgba(255, 253, 249, 0.82)',
+    };
+  };
+
+  const enabledSections = useMemo(() => {
+    const list = (invitation.sections || []).filter((s) => s.enabled);
+    return [...list].sort((a, b) => a.order - b.order);
+  }, [invitation.sections]);
+
+  const hasSection = (id: SectionType) => enabledSections.some((s) => s.id === id);
+  const splashEnabled = hasSection('splash');
+
+  const [isOpened, setIsOpened] = useState(startOpened || !splashEnabled);
+  const [lightboxImg, setLightboxImg] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+
+  // RSVP form state
+  const [rsvpName, setRsvpName] = useState(guestName || '');
+  const [rsvpPhone, setRsvpPhone] = useState('');
+  const [rsvpStatus, setRsvpStatus] = useState<'attending' | 'not_attending' | 'pending'>('attending');
+  const [rsvpCount, setRsvpCount] = useState(2);
+  const [rsvpSession, setRsvpSession] = useState('Akad & Resepsi');
+  const [rsvpMessage, setRsvpMessage] = useState('');
+  const [rsvpBusy, setRsvpBusy] = useState(false);
+  const [rsvpFeedback, setRsvpFeedback] = useState<string | null>(null);
+
+  // Guestbook / Wish form state
+  const [wishName, setWishName] = useState(guestName || '');
+  const [wishRelation, setWishRelation] = useState('');
+  const [wishText, setWishText] = useState('');
+  const [wishBusy, setWishBusy] = useState(false);
+  const [localWishes, setLocalWishes] = useState<WishDoc[]>(wishes);
+
+  useEffect(() => {
+    setLocalWishes((prev) => {
+      if (prev === wishes) return prev;
+      if (prev.length === 0 && wishes.length === 0) return prev;
+      return wishes;
+    });
+  }, [wishes]);
+
+  useEffect(() => {
+    if (mode === 'preview') {
+      setIsOpened(startOpened || !splashEnabled);
+    } else if (startOpened) {
+      setIsOpened(true);
+    }
+  }, [startOpened, mode, splashEnabled]);
+
+  const audio = useWeddingAudio(invitation.music);
+  const countdown = useCountdown(invitation.content.weddingDateIso);
+  const rootContainerRef = useRef<HTMLDivElement | null>(null);
+  const [activeNavId, setActiveNavId] = useState<string>('splash');
+
+  const navTargets = useMemo(() => {
+    const items: Array<{ id: SectionType; label: string; icon: React.ComponentType<{ className?: string }> }> = [];
+    const has = (id: SectionType) => enabledSections.some((s) => s.id === id);
+    if (has('splash')) items.push({ id: 'splash', label: 'Beranda', icon: Home });
+    if (has('profiles')) items.push({ id: 'profiles', label: 'Mempelai', icon: Heart });
+    else if (has('couple_intro')) items.push({ id: 'couple_intro', label: 'Mempelai', icon: Heart });
+    if (has('ceremony')) items.push({ id: 'ceremony', label: 'Acara', icon: Calendar });
+    else if (has('reception')) items.push({ id: 'reception', label: 'Acara', icon: Calendar });
+    else if (has('wedding_date')) items.push({ id: 'wedding_date', label: 'Acara', icon: Calendar });
+    if (has('love_story')) items.push({ id: 'love_story', label: 'Cerita', icon: BookOpen });
+    if (has('gallery')) items.push({ id: 'gallery', label: 'Galeri', icon: ImageIcon });
+    if (has('rsvp')) items.push({ id: 'rsvp', label: 'RSVP', icon: MessageCircle });
+    else if (has('guestbook')) items.push({ id: 'guestbook', label: 'Ucapan', icon: MessageCircle });
+    if (has('gift')) items.push({ id: 'gift', label: 'Hadiah', icon: Gift });
+    if (has('closing')) items.push({ id: 'closing', label: 'Penutup', icon: Sparkles });
+    return items;
+  }, [enabledSections]);
+
+  // Track currently visible section for bottom navigation highlight
+  useEffect(() => {
+    if (!isOpened || navTargets.length === 0) return;
+    const rootEl = rootContainerRef.current;
+    if (!rootEl) return;
+    const scrollRoot = findScrollParent(rootEl);
+    const scrollTarget: HTMLElement | Window = scrollRoot || window;
+
+    const updateActiveSection = () => {
+      const refLine = scrollRoot
+        ? scrollRoot.getBoundingClientRect().top + scrollRoot.getBoundingClientRect().height * 0.42
+        : window.innerHeight * 0.42;
+
+      let current: string = navTargets[0].id;
+      for (const item of navTargets) {
+        const el = rootEl.querySelector(`[data-section-id="${item.id}"]`) as HTMLElement | null;
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= refLine) {
+          current = item.id;
+        }
+      }
+      setActiveNavId((prev) => (prev === current ? prev : current));
+    };
+
+    updateActiveSection();
+    scrollTarget.addEventListener('scroll', updateActiveSection, { passive: true });
+    return () => {
+      scrollTarget.removeEventListener('scroll', updateActiveSection);
+    };
+  }, [isOpened, navTargets]);
+
+  const scrollToInvitationSection = (sectionId: SectionType) => {
+    const rootEl = rootContainerRef.current;
+    if (!rootEl) return;
+    const el = rootEl.querySelector(`[data-section-id="${sectionId}"]`) as HTMLElement | null;
+    if (!el) return;
+    setActiveNavId(sectionId);
+    const scrollRoot = findScrollParent(rootEl);
+    if (scrollRoot) {
+      const containerRect = scrollRoot.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const nextTop = scrollRoot.scrollTop + (elRect.top - containerRect.top);
+      scrollRoot.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' });
+    } else {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const shareUrl = buildInvitationUrl(invitation.slug, guestName);
+
+  useEffect(() => {
+    generateQrDataUrl(shareUrl)
+      .then(setQrDataUrl)
+      .catch(() => {});
+  }, [shareUrl]);
+
+  const copyText = (key: string, value: string) => {
+    navigator.clipboard?.writeText(value).catch(() => {});
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey(null), 1800);
+  };
+
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const syncFs = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    syncFs();
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFs);
+      document.removeEventListener('webkitfullscreenchange', syncFs);
+    };
+  }, []);
+
+  const enterFullscreen = () => {
+    try {
+      const el = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void> | void;
+      };
+      if (el.requestFullscreen) {
+        const res = el.requestFullscreen();
+        if (res && typeof (res as Promise<void>).catch === 'function') {
+          (res as Promise<void>).catch(() => {});
+        }
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen restriction inside sandboxed iframes or unsupported browsers
+    }
+  };
+
+  const toggleFullscreen = () => {
+    try {
+      const doc = document as Document & {
+        webkitFullscreenElement?: Element | null;
+        webkitExitFullscreen?: () => Promise<void> | void;
+      };
+      if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+        if (doc.exitFullscreen) {
+          doc.exitFullscreen().catch(() => {});
+        } else if (doc.webkitExitFullscreen) {
+          doc.webkitExitFullscreen();
+        }
+      } else {
+        enterFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen toggle errors
+    }
+  };
+
+  const handleOpenInvitation = () => {
+    if (mode === 'public') {
+      enterFullscreen();
+    }
+    setIsOpened(true);
+    onOpenedChange?.(true);
+    if (invitation.music?.enabled && invitation.music?.autoplayOnOpen && hasSection('music')) {
+      audio.start();
+    }
+  };
+
+  const handleRsvpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rsvpName.trim()) return;
+    setRsvpBusy(true);
+    setRsvpFeedback(null);
+    try {
+      if (onSubmitRsvp) {
+        await onSubmitRsvp({
+          guestName: rsvpName.trim(),
+          phone: rsvpPhone.trim(),
+          status: rsvpStatus,
+          attendeesCount: rsvpStatus === 'not_attending' ? 0 : rsvpCount,
+          session: rsvpSession,
+          message: rsvpMessage.trim(),
+        });
+      }
+      setRsvpFeedback('Terima kasih! Konfirmasi kehadiran Anda telah tercatat.');
+      setRsvpMessage('');
+    } catch (err) {
+      setRsvpFeedback(err instanceof Error ? err.message : 'Gagal mengirim RSVP saat ini.');
+    } finally {
+      setRsvpBusy(false);
+    }
+  };
+
+  const handleWishSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wishName.trim() || !wishText.trim()) return;
+    setWishBusy(true);
+    try {
+      if (onSubmitWish) {
+        await onSubmitWish({
+          authorName: wishName.trim(),
+          relation: wishRelation.trim() || 'Tamu Undangan',
+          message: wishText.trim(),
+          attendanceBadge: rsvpStatus,
+        });
+      } else {
+        setLocalWishes((prev) => [
+          {
+            id: `preview-${Date.now()}`,
+            invitationId: invitation.id,
+            ownerId: invitation.ownerId,
+            isPublic: true,
+            authorName: wishName.trim(),
+            relation: wishRelation.trim() || 'Tamu',
+            message: wishText.trim(),
+            attendanceBadge: rsvpStatus,
+          },
+          ...prev,
+        ]);
+      }
+      setWishText('');
+    } finally {
+      setWishBusy(false);
+    }
+  };
+
+  const c = invitation.content;
+  const heroBgImage = overrides.backgroundImage || template.background.imageUrl;
+  const coupleMonogram = `${(c.groomName || 'R')[0]} & ${(c.brideName || 'S')[0]}`;
+
+  const isMistyTheme = isMistyBotanicalVariant(template.layout.heroVariant);
+  const mistyPack = getMistyVisualPack(template.layout.heroVariant);
+
+  // ==================== OPENING SPLASH SCREEN ====================
+  if (!isOpened && splashEnabled) {
+    const isSandBotanical = template.layout.heroVariant === 'sand-botanical';
+
+    if (isMistyTheme) {
+      return (
+        <div
+          key={`splash-misty-${template.id}-${animationPreset}`}
+          className={`relative w-full ${splashViewportClass} flex flex-col items-center justify-center py-8 px-5 overflow-hidden text-center ${typographyWeightClasses}`}
+          style={{
+            backgroundColor: mistyPack.baseBg,
+            color: mistyPack.textColor,
+            fontFamily: bodyFont,
+            ...typographyWeightStyle,
+          }}
+        >
+          {/* Ethereal misty mountain watercolor backdrop */}
+          <SafeImage
+            src={mistyPack.bgImage}
+            alt={mistyPack.bgAlt}
+            eager
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-82"
+          />
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{ background: mistyPack.splashScrim }}
+          />
+
+          {/* True transparent PNG32 botanical side & bottom swaying floral sprays */}
+          <img
+            src={mistyPack.floralSide}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            className={`absolute -top-6 -left-10 w-36 sm:w-44 h-auto pointer-events-none select-none z-20 open-stagger-floral floral-sway-left ${mistyPack.floralShadow}`}
+          />
+          <img
+            src={mistyPack.floralSide}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            className={`absolute -top-6 -right-10 w-36 sm:w-44 h-auto pointer-events-none select-none z-20 open-stagger-floral floral-sway-right ${mistyPack.floralShadow}`}
+          />
+          <img
+            src={mistyPack.floralBottom}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            className={`absolute -bottom-3 left-0 right-0 w-full h-auto pointer-events-none select-none z-20 open-stagger-floral floral-sway-bottom ${mistyPack.floralShadow}`}
+          />
+
+          {/* Centered frosted architectural medallion */}
+          <OgeeMedallionFrame
+            frameShape={mistyPack.frameShape}
+            className="relative z-10 w-full max-w-[330px] min-h-[430px] mx-auto open-stagger-1"
+            strokeColor={mistyPack.medallionStroke}
+          >
+            <div
+              className="w-full h-full min-h-[430px] flex flex-col items-center justify-center px-8 py-12 backdrop-blur-[2px]"
+              style={{ background: mistyPack.medallionGradient }}
+            >
+              <p
+                className="text-[10px] font-semibold tracking-[0.26em] uppercase mb-2 open-stagger-1"
+                style={{ color: mistyPack.mutedColor }}
+              >
+                {c.coverTagline || 'The Wedding Of'}
+              </p>
+              <h1
+                className="text-4xl sm:text-[44px] font-semibold leading-[1.08] open-stagger-2"
+                style={{ fontFamily: displayFont, color: mistyPack.textColor }}
+              >
+                {c.groomName}
+              </h1>
+              <span
+                className="text-xl italic font-medium my-0.5 open-stagger-2"
+                style={{ fontFamily: displayFont, color: mistyPack.mutedColor }}
+              >
+                &amp;
+              </span>
+              <h1
+                className="text-4xl sm:text-[44px] font-semibold leading-[1.08] open-stagger-3"
+                style={{ fontFamily: displayFont, color: mistyPack.textColor }}
+              >
+                {c.brideName}
+              </h1>
+
+              <p
+                className="text-xs font-medium tracking-[0.16em] mt-3 open-stagger-4"
+                style={{ color: mistyPack.kickerColor }}
+              >
+                Our Wedding Day
+              </p>
+
+              {/* Signature stacked triple chevron */}
+              <div
+                className="flex flex-col items-center -space-y-2.5 my-2.5 opacity-80 open-stagger-4 animate-bounce"
+                style={{ color: mistyPack.mutedColor }}
+              >
+                <ChevronDown className="w-4 h-4" />
+                <ChevronDown className="w-4 h-4" />
+                <ChevronDown className="w-4 h-4" />
+              </div>
+
+              {guestName && (
+                <div className="mb-3 px-3 py-1.5 rounded-xl bg-white/70 border border-white/85 open-stagger-4">
+                  <p className="text-[10px]" style={{ color: mistyPack.mutedColor }}>
+                    Kepada Yth.
+                  </p>
+                  <p className="text-xs font-semibold" style={{ color: mistyPack.textColor }}>
+                    {guestName}
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleOpenInvitation}
+                className="inline-flex items-center justify-center gap-2 px-7 py-2.5 rounded-full text-xs tracking-[0.14em] font-medium text-white shadow-md transition-all hover:scale-[1.03] active:scale-[0.98] open-stagger-5"
+                style={{ backgroundColor: mergedTheme.primary || mistyPack.dockActiveBg }}
+              >
+                <span>Buka Undangan</span>
+              </button>
+
+              {invitation.music?.enabled && hasSection('music') && (
+                <button
+                  type="button"
+                  onClick={audio.toggle}
+                  className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] hover:opacity-80 open-stagger-6"
+                  style={{ color: mistyPack.kickerColor }}
+                >
+                  {audio.playing ? <Pause className="w-3 h-3" /> : <Music className="w-3 h-3" />}
+                  <span>{audio.playing ? 'Jeda Musik' : 'Putar Musik'}</span>
+                </button>
+              )}
+            </div>
+          </OgeeMedallionFrame>
+        </div>
+      );
+    }
+
+    if (isSandBotanical) {
+      return (
+        <div
+          key={`splash-sand-${animationPreset}`}
+          className={`relative w-full ${splashViewportClass} flex flex-col items-center justify-center py-10 px-6 overflow-hidden text-center ${typographyWeightClasses}`}
+          style={{
+            backgroundColor: mergedTheme.background,
+            color: mergedTheme.text,
+            fontFamily: bodyFont,
+            ...typographyWeightStyle,
+          }}
+        >
+          {/* Top-right seamless watercolor rose & eucalyptus spray */}
+          <div className="absolute -top-3 -right-4 w-48 sm:w-56 pointer-events-none select-none open-stagger-floral">
+            <img
+              src={GENERATED_ASSETS.watercolorCornerRose}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              className="w-full h-auto drop-shadow-[0_4px_10px_rgba(42,36,32,0.08)] animate-botanical-sway"
+            />
+          </div>
+
+          <div className="relative z-10 w-full max-w-[320px] mx-auto flex flex-col items-center">
+            {/* Stacked romantic serif couple names */}
+            <div className="mb-5">
+              <h1
+                className="text-4xl sm:text-[42px] font-medium leading-[1.08] tracking-tight open-stagger-2"
+                style={{ fontFamily: displayFont, color: mergedTheme.text }}
+              >
+                {c.groomName} <span className="italic font-normal">&amp;</span>
+              </h1>
+              <h1
+                className="text-4xl sm:text-[42px] font-medium leading-[1.08] tracking-tight open-stagger-3"
+                style={{ fontFamily: displayFont, color: mergedTheme.text }}
+              >
+                {c.brideName}
+              </h1>
+            </div>
+
+            {/* Central rounded-rectangle romantic couple portrait */}
+            <div className="w-56 sm:w-60 aspect-[4/5] rounded-2xl overflow-hidden shadow-[0_14px_34px_rgba(62,48,34,0.12)] mb-5 open-stagger-photo">
+              <SafeImage
+                src={c.coverPhoto}
+                alt={`${c.groomName} & ${c.brideName}`}
+                eager
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            {/* Tagline & guest personalization */}
+            <div className="open-stagger-4 mb-5 space-y-1">
+              <p className="text-xs font-medium tracking-wide" style={{ color: mergedTheme.text }}>
+                {c.coverTagline || 'Our Wedding Day'}
+              </p>
+              <p className="text-[11px]" style={{ color: mergedTheme.mutedText }}>
+                Kepada Yth. <strong style={{ color: mergedTheme.text }}>{guestName || 'Tamu Undangan'}</strong>
+              </p>
+            </div>
+
+            {/* Crisp minimalist outline pill button matching reference */}
+            <button
+              type="button"
+              onClick={handleOpenInvitation}
+              className="open-stagger-5 px-7 py-2.5 rounded-full text-xs font-medium border transition-all duration-300 hover:bg-[#EFE6D8] active:scale-[0.98] cursor-pointer"
+              style={{
+                borderColor: '#CBBBA7',
+                backgroundColor: '#FBF9F5',
+                color: mergedTheme.text,
+              }}
+            >
+              Buka Undangan
+            </button>
+
+            {invitation.music?.enabled && hasSection('music') && (
+              <button
+                type="button"
+                onClick={audio.toggle}
+                className="open-stagger-6 mt-3.5 inline-flex items-center gap-1.5 text-[11px] px-3 py-1 rounded-full border transition-colors"
+                style={{ borderColor: mergedTheme.border, color: mergedTheme.mutedText }}
+              >
+                {audio.playing ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                <span>{audio.playing ? 'Jeda Musik' : 'Putar Musik'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    const isArch =
+      template.layout.heroVariant === 'framed-arch' ||
+      template.layout.heroVariant === 'islamic-mihrab' ||
+      template.layout.heroVariant === 'botanical-split';
+    const isEditorial =
+      template.layout.heroVariant === 'editorial-magazine' ||
+      template.layout.heroVariant === 'minimal-monogram';
+
+    return (
+      <div
+        className={`relative w-full ${splashViewportClass} flex flex-col items-center justify-center py-8 px-5 overflow-x-clip text-center ${typographyWeightClasses}`}
+        style={{
+          backgroundColor: mergedTheme.background,
+          color: mergedTheme.text,
+          fontFamily: bodyFont,
+          ...typographyWeightStyle,
+        }}
+      >
+        {heroBgImage && (
+          <div className="absolute inset-0 pointer-events-none">
+            <SafeImage
+              src={heroBgImage}
+              alt="Latar sampul undangan pernikahan"
+              eager
+              className="w-full h-full object-cover"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundColor: mergedTheme.background,
+                opacity: mergedTheme.isDark ? 0.62 : 0.65,
+              }}
+            />
+          </div>
+        )}
+
+        <FloatingAmbientParticles color={mergedTheme.primary} preset={animationPreset} motif={ornamentMotif} />
+        <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-left" />
+        <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-right" />
+        <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-left" />
+        <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-right" />
+
+        <div
+          key={`splash-${animationPreset}`}
+          className={`relative z-10 w-full max-w-sm mx-auto p-6 sm:p-7 flex flex-col items-center ${animClass}`}
+          style={{
+            backgroundColor: mergedTheme.isDark ? 'rgba(20,20,18,0.74)' : 'rgba(255,253,249,0.88)',
+            border: `1px solid ${mergedTheme.border}`,
+            borderRadius: isArch ? '180px 180px 24px 24px' : template.layout.cardRadius,
+            backdropFilter: 'blur(6px)',
+          }}
+        >
+          <div className="open-stagger-1">
+            <BotanicalHeaderCrown motif={ornamentMotif} color={mergedTheme.primary} />
+          </div>
+
+          <span
+            className="text-[11px] tracking-[0.22em] font-medium mb-3 open-stagger-1"
+            style={{ color: mergedTheme.mutedText }}
+          >
+            {c.coverTagline || 'UNDANGAN PERNIKAHAN'}
+          </span>
+
+          {!isEditorial && (
+            <div
+              className="w-28 h-36 mb-4 overflow-hidden border-2 shadow-sm open-stagger-photo"
+              style={{
+                borderColor: mergedTheme.primary,
+                borderRadius: isArch ? '999px 999px 14px 14px' : '12px',
+              }}
+            >
+              <SafeImage
+                src={c.coverPhoto}
+                alt={`${c.groomName} & ${c.brideName}`}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
+
+          {isEditorial && (
+            <div className="mb-4 open-stagger-photo">
+              <MonogramWreathCrest
+                initials={coupleMonogram}
+                color={mergedTheme.primary}
+                displayFont={displayFont}
+                compact
+              />
+            </div>
+          )}
+
+          <h1
+            className="text-4xl font-semibold leading-tight mb-2 open-stagger-2"
+            style={{ fontFamily: displayFont, color: mergedTheme.primary }}
+          >
+            {c.groomName} <span className="italic font-normal">&amp;</span> {c.brideName}
+          </h1>
+
+          <div className="w-full open-stagger-3">
+            <SectionDivider style={template.decorations.dividerStyle} color={mergedTheme.primary} />
+          </div>
+
+          <div className="space-y-1 text-xs mb-5 open-stagger-3" style={{ color: mergedTheme.mutedText }}>
+            <p className="font-medium" style={{ color: mergedTheme.text }}>
+              {c.ceremonyDate}
+            </p>
+            <p>{c.ceremonyVenue}</p>
+          </div>
+
+          <div
+            className="w-full py-3 px-4 mb-5 border text-center open-stagger-4"
+            style={{
+              borderColor: mergedTheme.border,
+              backgroundColor: mergedTheme.background,
+              borderRadius: '12px',
+            }}
+          >
+            <p className="text-[11px] mb-0.5" style={{ color: mergedTheme.mutedText }}>
+              Kepada Yth. Bapak/Ibu/Saudara/i
+            </p>
+            <p className="text-sm font-semibold" style={{ color: mergedTheme.text }}>
+              {guestName || 'Tamu Undangan Tercinta'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleOpenInvitation}
+            className="open-stagger-5 w-full py-3 px-6 rounded-full text-sm font-medium inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98] cursor-pointer shadow-sm"
+            style={{
+              backgroundColor: mergedTheme.primary,
+              color: mergedTheme.isDark ? '#141210' : '#FFFFFF',
+            }}
+          >
+            <span>Buka Undangan</span>
+            <Sparkles className="w-4 h-4" />
+          </button>
+
+          {invitation.music?.enabled && hasSection('music') && (
+            <button
+              type="button"
+              onClick={audio.toggle}
+              className="open-stagger-6 mt-3 inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors"
+              style={{ borderColor: mergedTheme.border, color: mergedTheme.mutedText }}
+            >
+              {audio.playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              <span>{audio.playing ? 'Jeda Musik' : 'Putar Musik'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== FULL SCROLLABLE INVITATION EXPERIENCE ====================
+  const renderSection = (section: InvitationSectionConfig) => {
+    switch (section.id) {
+      case 'splash': {
+        const isMistyHighlandCover = blockDesign.heroStyle === 'misty-sage-highland-cover';
+        const isSandCover = blockDesign.heroStyle === 'sand-botanical-cover';
+        const isEditorialHero = blockDesign.heroStyle === 'editorial-masthead';
+        const isRoyalHero = blockDesign.heroStyle === 'royal-frame';
+        const isFloralOvalHero = blockDesign.heroStyle === 'floral-oval';
+        const isPostcardHero = blockDesign.heroStyle === 'postcard-hero';
+
+        if (isMistyHighlandCover) {
+          return (
+            <header
+              key={`splash-hero-${template.id}-${animationPreset}`}
+              data-section-id="splash"
+              className={`relative w-full ${heroViewportClass} flex flex-col items-center justify-center overflow-hidden px-5 py-12 text-center`}
+              style={{ backgroundColor: mistyPack.baseBg }}
+            >
+              <SafeImage
+                src={mistyPack.bgImage}
+                alt={mistyPack.bgAlt}
+                eager
+                className="absolute inset-0 w-full h-full object-cover object-center opacity-82"
+              />
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{ background: mistyPack.splashScrim }}
+              />
+              <img
+                src={mistyPack.floralSide}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                className={`absolute -top-6 -left-10 w-36 h-auto pointer-events-none select-none z-20 open-stagger-floral floral-sway-left ${mistyPack.floralShadow}`}
+              />
+              <img
+                src={mistyPack.floralSide}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                className={`absolute -top-6 -right-10 w-36 h-auto pointer-events-none select-none z-20 open-stagger-floral floral-sway-right ${mistyPack.floralShadow}`}
+              />
+              <img
+                src={mistyPack.floralBottom}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                className={`absolute -bottom-2 left-0 right-0 w-full h-auto pointer-events-none select-none z-20 open-stagger-floral floral-sway-bottom ${mistyPack.floralShadow}`}
+              />
+
+              <OgeeMedallionFrame
+                frameShape={mistyPack.frameShape}
+                className="relative z-10 w-full max-w-[320px] min-h-[380px] mx-auto open-stagger-1"
+                strokeColor={mistyPack.medallionStroke}
+              >
+                <div
+                  className="w-full h-full min-h-[380px] flex flex-col items-center justify-center px-7 py-10 backdrop-blur-[2px]"
+                  style={{ background: mistyPack.medallionGradient }}
+                >
+                  <h1
+                    className="text-4xl sm:text-[44px] font-semibold leading-[1.08] open-stagger-2"
+                    style={{ fontFamily: displayFont, color: mistyPack.textColor }}
+                  >
+                    {c.groomName}
+                  </h1>
+                  <span
+                    className="text-xl italic font-medium my-0.5 open-stagger-2"
+                    style={{ fontFamily: displayFont, color: mistyPack.mutedColor }}
+                  >
+                    &amp;
+                  </span>
+                  <h1
+                    className="text-4xl sm:text-[44px] font-semibold leading-[1.08] open-stagger-3"
+                    style={{ fontFamily: displayFont, color: mistyPack.textColor }}
+                  >
+                    {c.brideName}
+                  </h1>
+                  <p
+                    className="text-xs font-medium tracking-[0.16em] mt-3 open-stagger-4"
+                    style={{ color: mistyPack.kickerColor }}
+                  >
+                    Our Wedding Day
+                  </p>
+                  <p
+                    className="text-[11px] font-semibold mt-1 open-stagger-4"
+                    style={{ color: mistyPack.mutedColor }}
+                  >
+                    {c.ceremonyDate}
+                  </p>
+                  <div
+                    className="flex flex-col items-center -space-y-2.5 mt-3 opacity-75 open-stagger-5"
+                    style={{ color: mistyPack.mutedColor }}
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                    <ChevronDown className="w-4 h-4" />
+                    <ChevronDown className="w-4 h-4" />
+                  </div>
+                </div>
+              </OgeeMedallionFrame>
+            </header>
+          );
+        }
+
+        if (isSandCover) {
+          return (
+            <header
+              key={`splash-hero-${template.id}-${animationPreset}`}
+              data-section-id="splash"
+              className={`relative w-full ${heroViewportClass} flex flex-col items-center justify-center overflow-hidden px-6 py-12 text-center`}
+              style={{ backgroundColor: mergedTheme.background }}
+            >
+              <div className="absolute -top-3 -right-4 w-48 sm:w-56 pointer-events-none select-none open-stagger-floral">
+                <img
+                  src={GENERATED_ASSETS.watercolorCornerRose}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-full h-auto drop-shadow-[0_4px_10px_rgba(42,36,32,0.08)] animate-botanical-sway"
+                />
+              </div>
+              <div className="relative z-10 max-w-[320px] mx-auto">
+                <div className="mb-5">
+                  <h1
+                    className="text-4xl sm:text-[42px] font-normal leading-[1.08] open-stagger-2"
+                    style={{ fontFamily: displayFont, color: mergedTheme.text }}
+                  >
+                    {c.groomName} <span className="italic font-normal">&amp;</span>
+                  </h1>
+                  <h1
+                    className="text-4xl sm:text-[42px] font-normal leading-[1.08] open-stagger-3"
+                    style={{ fontFamily: displayFont, color: mergedTheme.text }}
+                  >
+                    {c.brideName}
+                  </h1>
+                </div>
+                <div className="w-56 sm:w-60 aspect-[4/5] mx-auto rounded-2xl overflow-hidden shadow-[0_14px_34px_rgba(62,48,34,0.12)] mb-5 open-stagger-photo">
+                  <SafeImage
+                    src={c.coverPhoto}
+                    alt={`${c.groomName} dan ${c.brideName}`}
+                    className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
+                  />
+                </div>
+                <p className="text-xs font-medium tracking-wide open-stagger-4" style={{ color: mergedTheme.text }}>
+                  {c.coverTagline || 'Our Wedding Day'}
+                </p>
+                <p className="text-xs mt-1 open-stagger-4" style={{ color: mergedTheme.mutedText }}>
+                  {c.ceremonyDate} · {c.ceremonyVenue}
+                </p>
+              </div>
+            </header>
+          );
+        }
+
+        return (
+          <header
+            key={`splash-hero-${template.id}-${animationPreset}`}
+            data-section-id="splash"
+            className={`relative w-full ${heroViewportClass} flex flex-col items-center justify-center overflow-hidden px-6 py-12 ${animClass} ${
+              isEditorialHero ? 'text-left' : 'text-center'
+            }`}
+            style={{ borderBottom: `1px solid ${mergedTheme.border}` }}
+          >
+            {heroBgImage && (
+              <div className="absolute inset-0 pointer-events-none">
+                <SafeImage
+                  src={heroBgImage}
+                  alt="Latar ornamen undangan"
+                  className="w-full h-full object-cover"
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    backgroundColor: mergedTheme.background,
+                    opacity: mergedTheme.isDark ? 0.68 : 0.72,
+                  }}
+                />
+              </div>
+            )}
+            <FloatingAmbientParticles color={mergedTheme.primary} preset={animationPreset} motif={ornamentMotif} />
+            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-left" />
+            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-right" />
+            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-left" />
+            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-right" />
+
+            <div className="relative z-10">
+              {isEditorialHero ? (
+                <div className="space-y-4">
+                  <div
+                    className="flex items-center justify-between text-[10px] tracking-[0.24em] pb-2 border-b"
+                    style={{ borderColor: mergedTheme.border, color: mergedTheme.mutedText }}
+                  >
+                    <span>{c.coverTagline || 'UNDANGAN PERNIKAHAN'}</span>
+                    <span>{blockDesign.sectionKicker}</span>
+                  </div>
+                  <h1
+                    className="text-4xl sm:text-5xl font-semibold leading-[1.06]"
+                    style={{ fontFamily: displayFont, color: mergedTheme.primary }}
+                  >
+                    {c.groomName} <span className="italic font-normal">&amp;</span> {c.brideName}
+                  </h1>
+                  <div className="aspect-[16/11] w-full overflow-hidden border" style={{ borderColor: mergedTheme.border }}>
+                    <SafeImage
+                      src={c.coverPhoto}
+                      alt={`${c.groomName} dan ${c.brideName}`}
+                      className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
+                    />
+                  </div>
+                  <div
+                    className="flex items-center justify-between gap-3 pt-2 border-t text-xs"
+                    style={{ borderColor: mergedTheme.border }}
+                  >
+                    <div>
+                      <p className="font-semibold" style={{ color: mergedTheme.text }}>
+                        {c.ceremonyDate}
+                      </p>
+                      <p style={{ color: mergedTheme.mutedText }}>{c.ceremonyVenue}</p>
+                    </div>
+                    {guestName && (
+                      <div className="text-right">
+                        <span className="text-[10px] block" style={{ color: mergedTheme.mutedText }}>
+                          Tamu Kehormatan
+                        </span>
+                        <span className="font-semibold" style={{ color: mergedTheme.primary }}>
+                          {guestName}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : isRoyalHero ? (
+                <div
+                  className="p-5 border"
+                  style={{
+                    borderColor: mergedTheme.primary,
+                    backgroundColor: mergedTheme.isDark ? 'rgba(18,15,12,0.52)' : 'rgba(255,253,249,0.72)',
+                    borderRadius: template.layout.cardRadius,
+                  }}
+                >
+                  <div
+                    className="p-5 border"
+                    style={{
+                      borderColor: mergedTheme.border,
+                      borderRadius: '10px',
+                    }}
+                  >
+                    <MonogramWreathCrest
+                      initials={coupleMonogram}
+                      color={mergedTheme.primary}
+                      displayFont={displayFont}
+                      compact
+                    />
+                    <p className="text-[10px] tracking-[0.26em] mt-3 mb-1.5" style={{ color: mergedTheme.mutedText }}>
+                      {c.coverTagline}
+                    </p>
+                    <h1
+                      className="text-4xl font-semibold leading-tight mb-3"
+                      style={{ fontFamily: displayFont, color: mergedTheme.primary }}
+                    >
+                      {c.groomName} &amp; {c.brideName}
+                    </h1>
+                    <div
+                      className="mx-auto max-w-[230px] aspect-[4/5] overflow-hidden border-2 my-4 shadow-md"
+                      style={{ borderColor: mergedTheme.primary, borderRadius: '12px' }}
+                    >
+                      <SafeImage
+                        src={c.coverPhoto}
+                        alt={`${c.groomName} dan ${c.brideName}`}
+                        className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
+                      />
+                    </div>
+                    <p className="text-sm font-medium" style={{ color: mergedTheme.text }}>
+                      {c.ceremonyDate}
+                    </p>
+                    <p className="text-xs mt-1" style={{ color: mergedTheme.mutedText }}>
+                      {c.ceremonyVenue}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <BotanicalHeaderCrown motif={ornamentMotif} color={mergedTheme.primary} />
+                  <p className="text-[11px] tracking-[0.24em] mb-2" style={{ color: mergedTheme.mutedText }}>
+                    {c.coverTagline}
+                  </p>
+                  <h1
+                    className="text-4xl sm:text-5xl font-semibold leading-tight mb-3"
+                    style={{ fontFamily: displayFont, color: mergedTheme.primary }}
+                  >
+                    {c.groomName} &amp; {c.brideName}
+                  </h1>
+                  {guestName && (
+                    <p className="text-xs mb-4" style={{ color: mergedTheme.mutedText }}>
+                      Undangan Khusus untuk <strong style={{ color: mergedTheme.text }}>{guestName}</strong>
+                    </p>
+                  )}
+                  <div
+                    className={`mx-auto max-w-[240px] overflow-hidden shadow-sm my-4 ${
+                      isPostcardHero ? 'p-2.5 bg-white border border-dashed' : 'border-2'
+                    }`}
+                    style={{
+                      borderColor: mergedTheme.primary,
+                      borderRadius: isFloralOvalHero
+                        ? '999px'
+                        : isPostcardHero
+                          ? '14px'
+                          : '160px 160px 18px 18px',
+                    }}
+                  >
+                    <div
+                      className="aspect-[3/4] overflow-hidden"
+                      style={{
+                        borderRadius: isFloralOvalHero
+                          ? '999px'
+                          : isPostcardHero
+                            ? '8px'
+                            : '152px 152px 12px 12px',
+                      }}
+                    >
+                      <SafeImage
+                        src={c.coverPhoto}
+                        alt={`${c.groomName} dan ${c.brideName}`}
+                        className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-sm font-medium mt-3" style={{ color: mergedTheme.text }}>
+                    {c.ceremonyDate}
+                  </p>
+                  <p className="text-xs mt-1" style={{ color: mergedTheme.mutedText }}>
+                    {c.ceremonyVenue}
+                  </p>
+                </>
+              )}
+            </div>
+          </header>
+        );
+      }
+
+      case 'couple_intro': {
+        const st = getSectionTheme('couple_intro');
+        const bg = getSectionBackdrop('couple_intro');
+        const isHighland = isMistyTheme && !bg;
+        const isSand = template.layout.heroVariant === 'sand-botanical' && !bg;
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="couple_intro"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={`${
+              isHighland
+                ? 'relative overflow-hidden py-10 px-5'
+                : isSand
+                  ? 'py-10 px-6 rounded-t-[32px] -mt-3 relative z-10'
+                  : bg
+                    ? 'py-14 px-6'
+                    : sectionPad
+            } text-center`}
+            style={{
+              color: isHighland ? '#FFFFFF' : st.text,
+              backgroundColor: isHighland
+                ? mistyPack.bandBg
+                : isSand
+                  ? mergedTheme.background
+                  : undefined,
+            }}
+          >
+            {isHighland ? (
+              <div className="relative">
+                {/* Screen 02: Couple Portrait inside Ornate White Ogee Medallion framed by swaying PNG florals */}
+                <div className="relative max-w-[340px] mx-auto mb-6 reveal-child reveal-child-zoom">
+                  <OgeeMedallionFrame
+                    frameShape={mistyPack.frameShape}
+                    className="w-full aspect-[4/5] mx-auto drop-shadow-[0_14px_28px_rgba(32,50,38,0.22)]"
+                    strokeColor={mistyPack.medallionStroke}
+                  >
+                    <SafeImage
+                      src={c.coverPhoto}
+                      alt={`${c.groomName} dan ${c.brideName}`}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </OgeeMedallionFrame>
+                  <img
+                    src={mistyPack.floralBottom}
+                    alt=""
+                    aria-hidden="true"
+                    className={`absolute pointer-events-none select-none z-30 floral-sway-bottom ${mistyPack.floralShadow} ${
+                      mistyPack.frameShape === 'ogee'
+                        ? '-bottom-5 inset-x-0 w-full h-auto'
+                        : '-bottom-5 -left-4 w-[calc(100%+32px)] max-w-none h-auto'
+                    }`}
+                  />
+                </div>
+                <div className="relative z-10 pt-4 max-w-sm mx-auto reveal-child reveal-child-up reveal-delay-2">
+                  <p
+                    className="text-sm italic leading-relaxed text-white/95"
+                    style={{ fontFamily: template.typography.accentFont }}
+                  >
+                    {c.openingQuote}
+                  </p>
+                  {c.openingQuoteSource && (
+                    <p className="text-[11px] tracking-widest mt-2 text-white/85">
+                      — {c.openingQuoteSource}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : isSand ? (
+              <>
+                <div className="inline-flex items-center justify-center w-9 h-9 rounded-t-full border mb-3 reveal-child reveal-child-zoom" style={{ borderColor: st.border, color: st.primary }}>
+                  <Heart className="w-4 h-4" />
+                </div>
+                <h2 className="text-2xl font-medium mb-1 reveal-child reveal-child-down reveal-delay-1" style={{ fontFamily: displayFont, color: st.text }}>
+                  Bride &amp; Groom
+                </h2>
+                <div className="max-w-[230px] mx-auto my-2.5 pointer-events-none select-none reveal-child reveal-child-zoom reveal-delay-1">
+                  <img
+                    src={GENERATED_ASSETS.watercolorBouquetDivider}
+                    alt=""
+                    aria-hidden="true"
+                    className="w-full h-auto drop-shadow-[0_3px_8px_rgba(42,36,32,0.07)]"
+                  />
+                </div>
+                <p
+                  className="text-sm italic leading-relaxed max-w-sm mx-auto mt-1 reveal-child reveal-child-up reveal-delay-2"
+                  style={{ fontFamily: template.typography.accentFont, color: st.text }}
+                >
+                  {c.openingQuote}
+                </p>
+                {c.openingQuoteSource && (
+                  <p className="text-xs font-medium mt-2 reveal-child reveal-child-up reveal-delay-3" style={{ color: st.primary }}>
+                    — {c.openingQuoteSource}
+                  </p>
+                )}
+                <p className="text-xs leading-relaxed max-w-sm mx-auto mt-3 reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
+                  {c.invitationHeadline}
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="reveal-child reveal-child-zoom">
+                  <MonogramWreathCrest
+                    initials={coupleMonogram}
+                    color={st.primary}
+                    displayFont={displayFont}
+                    compact
+                  />
+                </div>
+                <p
+                  className="text-base italic leading-relaxed max-w-md mx-auto mt-4 reveal-child reveal-child-up reveal-delay-1"
+                  style={{ fontFamily: template.typography.accentFont, color: st.text }}
+                >
+                  {c.openingQuote}
+                </p>
+                {c.openingQuoteSource && (
+                  <p className="text-xs font-medium mt-2 reveal-child reveal-child-up reveal-delay-2" style={{ color: st.primary }}>
+                    — {c.openingQuoteSource}
+                  </p>
+                )}
+                <div className="reveal-child reveal-child-zoom reveal-delay-2">
+                  <SectionDivider style={template.decorations.dividerStyle} color={st.primary} />
+                </div>
+                <p className="text-sm leading-relaxed max-w-md mx-auto reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
+                  {c.invitationHeadline}
+                </p>
+              </>
+            )}
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'profiles': {
+        const st = getSectionTheme('profiles');
+        const bg = getSectionBackdrop('profiles');
+        const people = [
+          {
+            label: 'Mempelai Pria',
+            short: c.groomName,
+            full: c.groomFullName,
+            bio: c.groomBio,
+            ig: c.groomInstagram,
+            photo: c.groomPhoto?.trim() || GENERATED_ASSETS.avatarGroom,
+          },
+          {
+            label: 'Mempelai Wanita',
+            short: c.brideName,
+            full: c.brideFullName,
+            bio: c.brideBio,
+            ig: c.brideInstagram,
+            photo: c.bridePhoto?.trim() || GENERATED_ASSETS.avatarBride,
+          },
+        ];
+
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}-${blockDesign.profileStyle}`}
+            preset={animationPreset}
+            sectionId="profiles"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={
+              blockDesign.profileStyle === 'ogee-medallion' && !bg
+                ? 'relative overflow-hidden py-12 px-5'
+                : blockDesign.profileStyle === 'sand-botanical-cards' && !bg
+                  ? 'py-10 px-6'
+                  : bg
+                    ? 'pt-32 pb-10 px-6'
+                    : sectionPad
+            }
+            style={{
+              color: blockDesign.profileStyle === 'ogee-medallion' && !bg ? '#FFFFFF' : st.text,
+              backgroundColor:
+                blockDesign.profileStyle === 'ogee-medallion' && !bg
+                  ? mistyPack.bandBg
+                  : blockDesign.profileStyle === 'sand-botanical-cards' && !bg
+                    ? mergedTheme.accent || '#E3D6C4'
+                    : undefined,
+            }}
+          >
+            {blockDesign.profileStyle !== 'sand-botanical-cards' &&
+              blockDesign.profileStyle !== 'ogee-medallion' && (
+              <div
+                className={`${
+                  blockDesign.profileStyle === 'editorial-split'
+                    ? 'text-left mb-6 pb-3 border-b'
+                    : 'text-center mb-6'
+                } reveal-child reveal-child-down`}
+                style={{ borderColor: st.border }}
+              >
+                <p className="text-xs tracking-widest mb-1" style={{ color: st.primary }}>
+                  {blockDesign.sectionKicker}
+                </p>
+                <h2 className="text-2xl font-semibold" style={{ fontFamily: displayFont, color: st.text }}>
+                  Pasangan Berbahagia
+                </h2>
+              </div>
+            )}
+
+            {/* 0A. OGEE MEDALLION (Misty Botanical Series): Seamless full-bleed misty valley wash + swaying hugging floral garlands */}
+            {blockDesign.profileStyle === 'ogee-medallion' ? (
+              <>
+                {!bg && (
+                  <div
+                    className="absolute inset-x-0 top-0 h-72 pointer-events-none opacity-28"
+                    style={{
+                      backgroundImage: `url(${mistyPack.bgImage})`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'top center',
+                      maskImage: 'linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+                      WebkitMaskImage:
+                        'linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+                    }}
+                  />
+                )}
+                <div className="relative z-10 text-center max-w-sm mx-auto mb-9 reveal-child reveal-child-up">
+                  <p className="text-[10px] font-semibold tracking-[0.26em] uppercase text-white/85 mb-1.5">
+                    Pasangan Mempelai
+                  </p>
+                  <h2
+                    className="text-3xl sm:text-[34px] font-semibold mb-2.5 text-white drop-shadow-[0_1px_6px_rgba(28,46,35,0.22)]"
+                    style={{ fontFamily: displayFont }}
+                  >
+                    Bride &amp; Groom
+                  </h2>
+                  <p className="text-[13px] font-medium leading-relaxed text-white/95">
+                    {c.invitationHeadline}
+                  </p>
+                </div>
+                <div className="relative z-10 space-y-12 max-w-sm mx-auto">
+                  {people.map((person, idx) => {
+                    const lineage =
+                      idx === 0
+                        ? `Putra dari ${c.groomFather} & ${c.groomMother}`
+                        : `Putri dari ${c.brideFather} & ${c.brideMother}`;
+                    return (
+                      <div
+                        key={person.label}
+                        className={`text-center reveal-child ${
+                          idx === 0 ? 'reveal-child-left reveal-delay-1' : 'reveal-child-right reveal-delay-2'
+                        }`}
+                      >
+                        <div className="relative mx-auto w-64 sm:w-72 aspect-[4/5] mb-7">
+                          <OgeeMedallionFrame
+                            frameShape={mistyPack.frameShape}
+                            className="relative z-10 w-full h-full drop-shadow-[0_14px_28px_rgba(32,50,38,0.24)]"
+                            strokeColor={mistyPack.medallionStroke}
+                          >
+                            <SafeImage
+                              src={person.photo}
+                              alt={person.full}
+                              className="w-full h-full object-cover object-top"
+                            />
+                          </OgeeMedallionFrame>
+                          {mistyPack.frameShape === 'ogee' ? (
+                            <>
+                              {/* Misty Sage Highland: snug side sprays + flat pine floral base */}
+                              <img
+                                src={mistyPack.floralSide}
+                                alt=""
+                                aria-hidden="true"
+                                decoding="async"
+                                className={`absolute bottom-2 -left-4 w-20 sm:w-24 h-auto pointer-events-none select-none z-20 floral-sway-left ${mistyPack.floralShadow}`}
+                              />
+                              <img
+                                src={mistyPack.floralSide}
+                                alt=""
+                                aria-hidden="true"
+                                decoding="async"
+                                className={`absolute bottom-2 -right-4 w-20 sm:w-24 h-auto pointer-events-none select-none z-20 floral-sway-right ${mistyPack.floralShadow}`}
+                              />
+                              <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 w-[108%] pointer-events-none select-none z-20">
+                                <img
+                                  src={mistyPack.floralBottom}
+                                  alt=""
+                                  aria-hidden="true"
+                                  decoding="async"
+                                  className={`w-full h-auto floral-sway-bottom ${mistyPack.floralShadow}`}
+                                />
+                              </div>
+                            </>
+                          ) : (
+                            /* Sakura, Azure & Lavender: full symmetric U-wreath cradling the lower sides and base cleanly */
+                            <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 w-[114%] pointer-events-none select-none z-20">
+                              <img
+                                src={mistyPack.floralBottom}
+                                alt=""
+                                aria-hidden="true"
+                                decoding="async"
+                                className={`w-full h-auto floral-sway-bottom ${mistyPack.floralShadow}`}
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-[10px] font-semibold tracking-[0.24em] uppercase text-white/85 mb-1">
+                          {person.label}
+                        </p>
+                        <h3
+                          className="text-2xl sm:text-[28px] font-semibold text-white mb-1.5 drop-shadow-[0_1px_6px_rgba(28,46,35,0.22)]"
+                          style={{ fontFamily: displayFont }}
+                        >
+                          {person.full}
+                        </h3>
+                        <p className="text-[13px] font-medium text-white/95 mb-1.5">{lineage}</p>
+                        <p className="text-xs leading-relaxed text-white/88 max-w-xs mx-auto mb-3">
+                          {person.bio}
+                        </p>
+                        {person.ig && (
+                          <span className="inline-block text-xs font-medium px-3.5 py-1 rounded-full bg-white/18 border border-white/35 text-white backdrop-blur-[2px]">
+                            {person.ig}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : blockDesign.profileStyle === 'sand-botanical-cards' ? (
+              <div className="space-y-4 max-w-sm mx-auto reveal-stagger-group">
+                {people.map((person, idx) => {
+                  const lineage =
+                    idx === 0
+                      ? `Putra dari ${c.groomFather} & ${c.groomMother}`
+                      : `Putri dari ${c.brideFather} & ${c.brideMother}`;
+                  return (
+                    <React.Fragment key={person.label}>
+                      {idx === 1 && (
+                        <div
+                          className="text-center text-3xl py-1"
+                          style={{ fontFamily: displayFont, color: st.text }}
+                        >
+                          &amp;
+                        </div>
+                      )}
+                      <div
+                        className={`relative rounded-2xl px-6 pb-6 pt-8 text-center shadow-[0_6px_22px_rgba(74,58,40,0.06)] overflow-hidden ${
+                          bg ? 'backdrop-blur-md' : ''
+                        }`}
+                        style={{ backgroundColor: bg ? 'rgba(251,249,245,0.84)' : '#FBF9F5' }}
+                      >
+                        <div className="relative mx-auto w-32 h-32 mb-4">
+                          <img
+                            src={GENERATED_ASSETS.watercolorCornerRose}
+                            alt=""
+                            aria-hidden="true"
+                            className={`absolute -top-4 w-24 h-24 object-contain drop-shadow-[0_3px_8px_rgba(42,36,32,0.08)] pointer-events-none select-none ${
+                              idx === 0 ? '-left-10 -scale-x-100' : '-right-10'
+                            }`}
+                          />
+                          <div className="relative z-10 w-full h-full rounded-xl overflow-hidden shadow-sm border border-[#EDE5D9]">
+                            <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                          </div>
+                        </div>
+                        <h3
+                          className="text-xl font-medium mb-1"
+                          style={{ fontFamily: displayFont, color: '#2A2420' }}
+                        >
+                          {person.full}
+                        </h3>
+                        <p className="text-[11px] leading-relaxed text-[#6F655B] mb-1.5">
+                          {lineage}
+                        </p>
+                        <p className="text-[11px] leading-relaxed text-[#7B7066] mb-2">
+                          {person.bio}
+                        </p>
+                        {person.ig && (
+                          <span className="inline-block text-[11px] font-medium text-[#8F775E]">
+                            {person.ig}
+                          </span>
+                        )}
+                      </div>
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            ) : blockDesign.profileStyle === 'full-photo-card' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 reveal-stagger-group">
+                {people.map((person, idx) => (
+                  <div
+                    key={person.label}
+                    className="group relative min-h-[420px] sm:min-h-[450px] overflow-hidden border flex flex-col justify-end text-left"
+                    style={{
+                      borderColor: st.primary,
+                      borderRadius: template.layout.cardRadius,
+                    }}
+                  >
+                    <SafeImage
+                      src={person.photo}
+                      alt={person.full}
+                      className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-1000 group-hover:scale-105"
+                    />
+                    {/* Upper 56% stays completely clear so the couple portrait & faces remain crisp and unobstructed */}
+                    <div
+                      className="absolute inset-0 pointer-events-none"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, rgba(16,13,11,0) 0%, rgba(16,13,11,0) 56%, rgba(16,13,11,0.52) 76%, rgba(16,13,11,0.88) 100%)',
+                      }}
+                    />
+                    <div
+                      className="absolute inset-2 border pointer-events-none"
+                      style={{
+                        borderColor: 'rgba(232,198,136,0.28)',
+                        borderRadius: '10px',
+                      }}
+                    />
+                    <div className="relative z-10 px-4 pb-3.5 pt-10 text-[#FAF6EE]">
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <p className="text-[10px] tracking-[0.2em] text-[#E8C688] drop-shadow-sm">
+                          0{idx + 1} · {person.label}
+                        </p>
+                        {person.ig && (
+                          <span className="text-[10px] font-medium text-[#E8C688]/95 truncate">
+                            {person.ig}
+                          </span>
+                        )}
+                      </div>
+                      <h3
+                        className="text-lg font-semibold leading-snug text-white drop-shadow-sm"
+                        style={{ fontFamily: displayFont }}
+                      >
+                        {person.full}
+                      </h3>
+                      <p className="text-[11px] leading-relaxed text-white/85 mt-0.5 line-clamp-2">
+                        {person.bio}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : blockDesign.profileStyle === 'editorial-split' ? (
+              /* 2. EDITORIAL SPLIT: Majalah asimetris kanan-kiri dengan potret persegi panjang tajam */
+              <div className="space-y-5 reveal-stagger-group">
+                {people.map((person, idx) => (
+                  <div
+                    key={person.label}
+                    className={`flex items-stretch gap-4 pb-5 border-b ${
+                      idx === 1 ? 'flex-row-reverse text-right' : 'text-left'
+                    }`}
+                    style={{ borderColor: st.border }}
+                  >
+                    <div
+                      className="w-28 sm:w-32 aspect-[3/4] shrink-0 overflow-hidden border"
+                      style={{ borderColor: st.border }}
+                    >
+                      <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                    </div>
+                    <div className="min-w-0 flex-1 flex flex-col justify-center">
+                      <p className="text-[10px] tracking-[0.2em]" style={{ color: st.mutedText }}>
+                        0{idx + 1} · {person.label}
+                      </p>
+                      <h3
+                        className="text-2xl font-semibold mt-1 mb-1.5 leading-snug"
+                        style={{ fontFamily: displayFont, color: st.primary }}
+                      >
+                        {person.full}
+                      </h3>
+                      <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                        {person.bio}
+                      </p>
+                      {person.ig && (
+                        <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
+                          {person.ig}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : blockDesign.profileStyle === 'polaroid-tilt' ? (
+              /* 3. POLAROID TILT: Bingkai cetak foto polaroid miring artistik dengan selotip dekoratif */
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2 reveal-stagger-group">
+                {people.map((person, idx) => (
+                  <div key={person.label} className="text-center">
+                    <div
+                      className={`relative mx-auto max-w-[230px] bg-[#FFFDF9] p-2.5 pb-6 shadow-md border border-[#E5DBC9] transition-transform duration-500 hover:rotate-0 ${
+                        idx === 0 ? '-rotate-2' : 'rotate-2'
+                      }`}
+                    >
+                      <span
+                        className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 opacity-70"
+                        style={{
+                          backgroundColor: st.primary,
+                          transform: idx === 0 ? 'translateX(-50%) rotate(-3deg)' : 'translateX(-50%) rotate(3deg)',
+                        }}
+                      />
+                      <div className="aspect-square overflow-hidden bg-[#F1EAE0]">
+                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                      </div>
+                      <p
+                        className="text-lg font-semibold mt-3 text-[#2A241E]"
+                        style={{ fontFamily: displayFont }}
+                      >
+                        {person.short}
+                      </p>
+                    </div>
+                    <div className="mt-4 px-2">
+                      <p className="text-[11px] tracking-widest mb-0.5" style={{ color: st.primary }}>
+                        {person.label}
+                      </p>
+                      <h3 className="text-base font-semibold mb-1" style={{ fontFamily: displayFont, color: st.text }}>
+                        {person.full}
+                      </h3>
+                      <p className="text-xs leading-relaxed mb-1.5" style={{ color: st.mutedText }}>
+                        {person.bio}
+                      </p>
+                      {person.ig && (
+                        <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
+                          {person.ig}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : blockDesign.profileStyle === 'diamond-crest' ? (
+              /* 4. DIAMOND CREST: Bingkai potongan segi delapan mewah khas keraton & songket */
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 reveal-stagger-group">
+                {people.map((person) => (
+                  <div
+                    key={person.label}
+                    className="p-5 text-center border relative"
+                    style={{
+                      backgroundColor: st.surface,
+                      borderColor: st.primary,
+                      borderRadius: '8px',
+                      boxShadow: `inset 0 0 0 3px ${mergedTheme.background}, inset 0 0 0 4px ${st.border}`,
+                    }}
+                  >
+                    <div
+                      className="w-32 h-36 mx-auto mb-3 p-1"
+                      style={{
+                        backgroundColor: st.primary,
+                        clipPath:
+                          'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)',
+                      }}
+                    >
+                      <div
+                        className="w-full h-full overflow-hidden"
+                        style={{
+                          clipPath:
+                            'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)',
+                        }}
+                      >
+                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                      </div>
+                    </div>
+                    <p className="text-[10px] tracking-[0.22em] mb-1" style={{ color: st.mutedText }}>
+                      ✦ {person.label} ✦
+                    </p>
+                    <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                      {person.full}
+                    </h3>
+                    <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                      {person.bio}
+                    </p>
+                    {person.ig && (
+                      <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                        {person.ig}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : blockDesign.profileStyle === 'overlap-showcase' ? (
+              /* 5. OVERLAP SHOWCASE: Foto besar berlapis bingkai offset + kartu nama melayang */
+              <div className="space-y-6 reveal-stagger-group">
+                {people.map((person, idx) => (
+                  <div key={person.label} className="relative max-w-sm mx-auto">
+                    <div className="relative mx-2">
+                      <div
+                        className={`absolute inset-0 border pointer-events-none ${
+                          idx === 0 ? 'translate-x-2 translate-y-2' : '-translate-x-2 translate-y-2'
+                        }`}
+                        style={{ borderColor: st.primary, borderRadius: '14px' }}
+                      />
+                      <div
+                        className="relative aspect-[4/3] overflow-hidden border"
+                        style={{ borderColor: st.border, borderRadius: '14px' }}
+                      >
+                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                      </div>
+                    </div>
+                    <div
+                      className="relative z-10 -mt-7 mx-5 p-4 border text-center shadow-sm backdrop-blur-sm"
+                      style={{
+                        backgroundColor: st.surface,
+                        borderColor: st.border,
+                        borderRadius: '14px',
+                      }}
+                    >
+                      <p className="text-[10px] tracking-[0.2em] mb-0.5" style={{ color: st.primary }}>
+                        {person.label}
+                      </p>
+                      <h3 className="text-lg font-semibold mb-1" style={{ fontFamily: displayFont, color: st.text }}>
+                        {person.full}
+                      </h3>
+                      <p className="text-xs leading-relaxed mb-1.5" style={{ color: st.mutedText }}>
+                        {person.bio}
+                      </p>
+                      {person.ig && (
+                        <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
+                          {person.ig}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : blockDesign.profileStyle === 'arch-sanctuary' ? (
+              /* 6. ARCH SANCTUARY: Jendela kubah tinggi berbingkai arsitektural */
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 reveal-stagger-group">
+                {people.map((person) => (
+                  <div
+                    key={person.label}
+                    className="p-5 pt-6 text-center border relative"
+                    style={{
+                      backgroundColor: st.surface,
+                      borderColor: st.border,
+                      borderRadius: '140px 140px 20px 20px',
+                    }}
+                  >
+                    <div
+                      className="w-28 h-36 mx-auto mb-3.5 overflow-hidden border-2 p-1"
+                      style={{
+                        borderColor: st.primary,
+                        borderRadius: '999px 999px 14px 14px',
+                      }}
+                    >
+                      <div
+                        className="w-full h-full overflow-hidden"
+                        style={{ borderRadius: '999px 999px 10px 10px' }}
+                      >
+                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                      </div>
+                    </div>
+                    <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
+                      {person.label}
+                    </p>
+                    <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                      {person.full}
+                    </h3>
+                    <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                      {person.bio}
+                    </p>
+                    {person.ig && (
+                      <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                        {person.ig}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : blockDesign.profileStyle === 'botanical-oval' ? (
+              /* 7. BOTANICAL OVAL: Potret oval vertikal tinggi ala cameo taman botani */
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 reveal-stagger-group">
+                {people.map((person) => (
+                  <div key={person.label} className="text-center px-2">
+                    <div
+                      className="w-32 h-44 mx-auto mb-3.5 rounded-full p-1.5 border"
+                      style={{ borderColor: st.primary }}
+                    >
+                      <div
+                        className="w-full h-full rounded-full overflow-hidden border"
+                        style={{ borderColor: st.border }}
+                      >
+                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                      </div>
+                    </div>
+                    <p className="text-[11px] tracking-widest mb-1" style={{ color: st.primary }}>
+                      {person.label}
+                    </p>
+                    <h3 className="text-xl font-semibold mb-1" style={{ fontFamily: displayFont, color: st.text }}>
+                      {person.full}
+                    </h3>
+                    <p className="text-xs leading-relaxed mb-1.5" style={{ color: st.mutedText }}>
+                      {person.bio}
+                    </p>
+                    {person.ig && (
+                      <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                        {person.ig}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              /* 8. CLASSIC CIRCLE: Medali lingkaran klasik yang halus */
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 reveal-stagger-group">
+                {people.map((person) => (
+                  <div
+                    key={person.label}
+                    className="p-5 text-center border"
+                    style={{
+                      backgroundColor: st.surface,
+                      borderColor: st.border,
+                      borderRadius: template.layout.cardRadius,
+                    }}
+                  >
+                    <div
+                      className="w-24 h-24 rounded-full mx-auto mb-3 overflow-hidden border-2 p-1"
+                      style={{ borderColor: st.primary }}
+                    >
+                      <SafeImage
+                        src={person.photo}
+                        alt={person.full}
+                        className="w-full h-full rounded-full object-cover"
+                      />
+                    </div>
+                    <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
+                      {person.label}
+                    </p>
+                    <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                      {person.full}
+                    </h3>
+                    <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                      {person.bio}
+                    </p>
+                    {person.ig && (
+                      <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                        {person.ig}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'parents': {
+        const st = getSectionTheme('parents');
+        const bg = getSectionBackdrop('parents');
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="parents"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={`${bg ? 'py-12 px-6' : sectionPad} text-center`}
+            style={{ color: st.text }}
+          >
+            <div
+              className={`p-6 border ${blockDesign.eventStyle === 'postcard-stamp' ? 'border-dashed' : ''}`}
+              style={{
+                backgroundColor: blockDesign.eventStyle === 'editorial-ledger' && !bg ? 'transparent' : st.surface,
+                borderColor: st.border,
+                borderRadius: template.layout.cardRadius,
+              }}
+            >
+              <p className="text-xs tracking-widest mb-3 reveal-child reveal-child-down" style={{ color: st.primary }}>
+                Dengan Doa Restu Kedua Orang Tua
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div className="reveal-child reveal-child-left reveal-delay-1">
+                  <p className="text-xs mb-1" style={{ color: st.mutedText }}>
+                    Putra dari Pasangan
+                  </p>
+                  <p className="font-medium">{c.groomFather}</p>
+                  <p className="font-medium">{c.groomMother}</p>
+                </div>
+                <div className="reveal-child reveal-child-right reveal-delay-2">
+                  <p className="text-xs mb-1" style={{ color: st.mutedText }}>
+                    Putri dari Pasangan
+                  </p>
+                  <p className="font-medium">{c.brideFather}</p>
+                  <p className="font-medium">{c.brideMother}</p>
+                </div>
+              </div>
+            </div>
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'wedding_date': {
+        const st = getSectionTheme('wedding_date');
+        const bg = getSectionBackdrop('wedding_date');
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="wedding_date"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={`${bg ? 'py-14 px-6' : sectionPad} text-center`}
+            style={{ color: st.text }}
+          >
+            <p
+              className="text-xs tracking-widest mb-1 reveal-child reveal-child-down"
+              style={{ color: st.primary }}
+            >
+              Simpan Tanggalnya
+            </p>
+            <h2
+              className="text-3xl font-semibold reveal-child reveal-child-zoom reveal-delay-1"
+              style={{ fontFamily: displayFont, color: st.text }}
+            >
+              {c.ceremonyDate}
+            </h2>
+            <p
+              className="text-xs mt-1.5 reveal-child reveal-child-up reveal-delay-2"
+              style={{ color: st.mutedText }}
+            >
+              {c.ceremonyVenue}
+            </p>
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'countdown': {
+        const st = getSectionTheme('countdown');
+        const bg = getSectionBackdrop('countdown');
+        const units = [
+          { label: 'Hari', value: countdown.days },
+          { label: 'Jam', value: countdown.hours },
+          { label: 'Menit', value: countdown.minutes },
+          { label: 'Detik', value: countdown.seconds },
+        ];
+
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}-${blockDesign.countdownStyle}`}
+            preset={animationPreset}
+            sectionId="countdown"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={
+              blockDesign.countdownStyle === 'sand-colon-bar' && !bg
+                ? 'px-6 py-9 text-center'
+                : bg
+                  ? 'py-10 px-6'
+                  : 'px-6 pb-8'
+            }
+            style={{
+              color: st.text,
+              backgroundColor:
+                blockDesign.countdownStyle === 'sand-colon-bar' && !bg
+                  ? mergedTheme.accent || '#E3D6C4'
+                  : undefined,
+            }}
+          >
+            {blockDesign.countdownStyle === 'sand-colon-bar' ? (
+              <div className="max-w-sm mx-auto text-center">
+                <div className="flex items-start justify-center gap-2 sm:gap-3 reveal-stagger-group">
+                  {units.map((unit, idx) => (
+                    <React.Fragment key={unit.label}>
+                      {idx > 0 && (
+                        <span
+                          className="text-2xl sm:text-3xl leading-none pt-0.5 opacity-60"
+                          style={{ fontFamily: displayFont, color: st.text }}
+                        >
+                          :
+                        </span>
+                      )}
+                      <div className="min-w-[52px]">
+                        <div
+                          className="text-2xl sm:text-3xl font-normal tabular-nums leading-none"
+                          style={{ fontFamily: displayFont, color: st.text }}
+                        >
+                          {String(unit.value).padStart(2, '0')}
+                        </div>
+                        <div className="text-[10px] mt-1.5" style={{ color: st.mutedText }}>
+                          {unit.label}
+                        </div>
+                      </div>
+                    </React.Fragment>
+                  ))}
+                </div>
+                <div className="mt-5 reveal-child reveal-child-up reveal-delay-2">
+                  <span
+                    className="inline-block px-5 py-1.5 rounded-md text-xs font-medium text-white shadow-xs"
+                    style={{ backgroundColor: st.primary }}
+                  >
+                    Simpan Tanggal
+                  </span>
+                </div>
+              </div>
+            ) : blockDesign.countdownStyle === 'photo-banner' ? (
+              <div
+                className="relative overflow-hidden border px-4 py-8 text-center"
+                style={{ borderColor: st.primary, borderRadius: template.layout.cardRadius }}
+              >
+                <SafeImage
+                  src={c.coverPhoto || c.galleryPhotos?.[0]}
+                  alt="Latar hitung mundur"
+                  className="absolute inset-0 w-full h-full object-cover scale-105"
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(16,13,11,0.58) 0%, rgba(16,13,11,0.78) 100%)',
+                  }}
+                />
+                <div className="relative z-10">
+                  <p className="text-[11px] tracking-[0.22em] text-[#E8C688] mb-3 reveal-child reveal-child-down">
+                    Menuju Hari Bahagia
+                  </p>
+                  <div className="grid grid-cols-4 gap-2 max-w-md mx-auto reveal-stagger-group">
+                    {units.map((unit) => (
+                      <div
+                        key={unit.label}
+                        className="py-3 px-1.5 rounded-xl border border-white/25 bg-black/35 backdrop-blur-sm"
+                      >
+                        <div
+                          className="text-2xl font-semibold tabular-nums text-white"
+                          style={{ fontFamily: displayFont }}
+                        >
+                          {String(unit.value).padStart(2, '0')}
+                        </div>
+                        <div className="text-[10px] tracking-wider text-white/75 mt-0.5">
+                          {unit.label}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : blockDesign.countdownStyle === 'editorial-strip' ? (
+              <div
+                className="grid grid-cols-4 border-y py-4 max-w-md mx-auto divide-x reveal-stagger-group"
+                style={{ borderColor: st.border }}
+              >
+                {units.map((unit) => (
+                  <div key={unit.label} className="text-center px-2" style={{ borderColor: st.border }}>
+                    <div
+                      className="text-3xl font-semibold tabular-nums"
+                      style={{ fontFamily: displayFont, color: st.primary }}
+                    >
+                      {String(unit.value).padStart(2, '0')}
+                    </div>
+                    <div className="text-[10px] tracking-[0.18em] mt-1" style={{ color: st.mutedText }}>
+                      {unit.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 gap-2.5 max-w-md mx-auto reveal-stagger-group">
+                {units.map((unit) => {
+                  const isArchCapsule = blockDesign.countdownStyle === 'arch-capsule';
+                  const isRoyalGrid = blockDesign.countdownStyle === 'royal-grid';
+                  return (
+                    <div
+                      key={unit.label}
+                      className="py-4 px-2 text-center border"
+                      style={{
+                        backgroundColor: st.surface,
+                        borderColor: isRoyalGrid ? st.primary : st.border,
+                        borderRadius: isArchCapsule
+                          ? '999px 999px 14px 14px'
+                          : isRoyalGrid
+                            ? '6px'
+                            : '16px',
+                      }}
+                    >
+                      <div
+                        className="text-2xl font-semibold tabular-nums"
+                        style={{ fontFamily: displayFont, color: st.primary }}
+                      >
+                        {String(unit.value).padStart(2, '0')}
+                      </div>
+                      <div className="text-[11px] mt-0.5" style={{ color: st.mutedText }}>
+                        {unit.label}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'ceremony':
+      case 'reception': {
+        const isCeremony = section.id === 'ceremony';
+        const st = getSectionTheme(section.id);
+        const bg = getSectionBackdrop(section.id);
+        const title = isCeremony ? c.ceremonyTitle : c.receptionTitle;
+        const date = isCeremony ? c.ceremonyDate : c.receptionDate;
+        const time = isCeremony ? c.ceremonyTime : c.receptionTime;
+        const venue = isCeremony ? c.ceremonyVenue : c.receptionVenue;
+        const address = isCeremony ? c.ceremonyAddress : c.receptionAddress;
+        const Icon = isCeremony ? Calendar : Heart;
+        const eventPhoto = isCeremony
+          ? c.galleryPhotos?.[0] || c.coverPhoto
+          : c.galleryPhotos?.[1] || c.coverPhoto;
+
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}-${blockDesign.eventStyle}`}
+            preset={animationPreset}
+            sectionId={section.id}
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={
+              blockDesign.eventStyle === 'highland-chapel-card' && !bg
+                ? isCeremony
+                  ? 'relative overflow-hidden px-5 pt-10 pb-5'
+                  : 'relative overflow-hidden px-5 pt-2 pb-10'
+                : bg
+                  ? 'py-10 px-6'
+                  : isCeremony
+                    ? 'px-6 pb-5'
+                    : 'px-6 pb-8'
+            }
+            style={{
+              color: blockDesign.eventStyle === 'highland-chapel-card' && !bg ? '#FFFFFF' : st.text,
+              backgroundColor:
+                blockDesign.eventStyle === 'highland-chapel-card' && !bg ? mistyPack.bandBg : undefined,
+            }}
+          >
+            {blockDesign.eventStyle === 'highland-chapel-card' ? (
+              <div className="relative max-w-sm mx-auto">
+                {/* Screen 05 Lokasi header band shown above Ceremony */}
+                {isCeremony && (
+                  <div className="relative text-center mb-6 px-2 reveal-child reveal-child-up">
+                    <img
+                      src={mistyPack.floralSide}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute -top-8 -left-10 w-24 h-auto pointer-events-none select-none opacity-90 floral-sway-left"
+                    />
+                    <img
+                      src={mistyPack.floralSide}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute -top-8 -right-10 w-24 h-auto pointer-events-none select-none opacity-90 floral-sway-right"
+                    />
+                    <h2
+                      className="relative z-10 text-3xl font-normal text-white mb-2"
+                      style={{ fontFamily: displayFont }}
+                    >
+                      Lokasi
+                    </h2>
+                    <p className="relative z-10 text-[11px] leading-relaxed text-white/90">
+                      Dengan penuh rasa hormat kami mengharapkan kehadiran Bapak/Ibu/Saudara sekalian pada Acara Pernikahan kami yang akan kami laksanakan pada:
+                    </p>
+                    <p className="relative z-10 text-sm font-semibold text-white mt-2">
+                      {date}
+                    </p>
+                  </div>
+                )}
+
+                {/* Mountain Chapel Card with Translucent Ogee Arch inside */}
+                {(() => {
+                  const parsedDate = new Date(c.weddingDateIso);
+                  const validDate = !Number.isNaN(parsedDate.getTime());
+                  const dayNum = validDate
+                    ? String(parsedDate.getDate()).padStart(2, '0')
+                    : '08';
+                  const dayName = validDate
+                    ? parsedDate.toLocaleDateString('id-ID', { weekday: 'long' })
+                    : '';
+                  const monthYear = validDate
+                    ? parsedDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+                    : date;
+                  return (
+                    <div
+                      className={`relative overflow-hidden shadow-[0_12px_28px_rgba(32,50,38,0.2)] pt-6 pb-8 px-4 reveal-child ${
+                        mistyPack.cardOuterClass
+                      } ${
+                        isCeremony ? 'reveal-child-right reveal-delay-1' : 'reveal-child-left reveal-delay-1'
+                      }`}
+                    >
+                      <SafeImage
+                        src={mistyPack.bgImage}
+                        alt={title}
+                        className="absolute inset-0 w-full h-full object-cover object-bottom"
+                      />
+                      <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{ background: mistyPack.splashScrim }}
+                      />
+                      <OgeeMedallionFrame
+                        frameShape={mistyPack.frameShape}
+                        className="relative z-10 w-full min-h-[300px] mx-auto"
+                        strokeColor={mistyPack.medallionStroke}
+                      >
+                        <div
+                          className="w-full min-h-[300px] flex flex-col items-center justify-center text-center px-7 py-10 backdrop-blur-[2px]"
+                          style={{
+                            background: mistyPack.medallionGradient,
+                            color: mistyPack.textColor,
+                          }}
+                        >
+                          <h3
+                            className="text-2xl font-normal mb-2"
+                            style={{ fontFamily: displayFont, color: mistyPack.textColor }}
+                          >
+                            {title}
+                          </h3>
+                          {dayName && (
+                            <p className="text-xs" style={{ color: mistyPack.mutedColor }}>
+                              {dayName},
+                            </p>
+                          )}
+                          <div
+                            className="text-4xl font-normal leading-none my-1 tabular-nums"
+                            style={{ fontFamily: displayFont, color: mistyPack.textColor }}
+                          >
+                            {dayNum}
+                          </div>
+                          <p className="text-xs font-medium" style={{ color: mistyPack.kickerColor }}>
+                            {monthYear}
+                          </p>
+                          <p
+                            className="text-[11px] mt-1.5 inline-flex items-center gap-1"
+                            style={{ color: mistyPack.mutedColor }}
+                          >
+                            <Clock className="w-3 h-3" /> {time}
+                          </p>
+                          <div
+                            className="w-10 h-px my-3 opacity-60"
+                            style={{ backgroundColor: mistyPack.bandBg }}
+                          />
+                          <p className="text-xs font-semibold" style={{ color: mistyPack.textColor }}>
+                            {venue}
+                          </p>
+                          <p
+                            className="text-[11px] mt-0.5 leading-relaxed max-w-[210px]"
+                            style={{ color: mistyPack.mutedColor }}
+                          >
+                            {address}
+                          </p>
+                        </div>
+                      </OgeeMedallionFrame>
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : blockDesign.eventStyle === 'photo-backdrop-card' ? (
+              <div
+                className={`relative overflow-hidden border p-7 text-center text-[#FAF6EE] reveal-child ${
+                  isCeremony ? 'reveal-child-right' : 'reveal-child-left'
+                }`}
+                style={{
+                  borderColor: st.primary,
+                  borderRadius: template.layout.cardRadius,
+                }}
+              >
+                <SafeImage
+                  src={eventPhoto}
+                  alt={title}
+                  className="absolute inset-0 w-full h-full object-cover scale-105"
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(16,13,11,0.52) 0%, rgba(16,13,11,0.78) 60%, rgba(16,13,11,0.88) 100%)',
+                  }}
+                />
+                <div
+                  className="absolute inset-2.5 border pointer-events-none"
+                  style={{ borderColor: 'rgba(232,198,136,0.38)', borderRadius: '10px' }}
+                />
+                <div className="relative z-10">
+                  <Icon className="w-5 h-5 mx-auto mb-2 text-[#E8C688] reveal-child reveal-child-zoom reveal-delay-1" />
+                  <h3 className="text-2xl font-semibold mb-2 text-white reveal-child reveal-child-up reveal-delay-1" style={{ fontFamily: displayFont }}>
+                    {title}
+                  </h3>
+                  <p className="text-sm font-medium text-white/95 reveal-child reveal-child-up reveal-delay-2">{date}</p>
+                  <p className="text-xs mt-1 inline-flex items-center gap-1 text-[#E8C688] reveal-child reveal-child-up reveal-delay-2">
+                    <Clock className="w-3.5 h-3.5" /> {time}
+                  </p>
+                  <SectionDivider style={template.decorations.dividerStyle} color="#E8C688" />
+                  <p className="text-sm font-semibold text-white reveal-child reveal-child-up reveal-delay-3">{venue}</p>
+                  <p className="text-xs mt-1 max-w-xs mx-auto text-white/80 leading-relaxed reveal-child reveal-child-up reveal-delay-3">
+                    {address}
+                  </p>
+                </div>
+              </div>
+            ) : blockDesign.eventStyle === 'editorial-ledger' ? (
+              <div className="py-5 border-t text-left" style={{ borderColor: st.border }}>
+                <div className="flex items-baseline justify-between gap-3 mb-2 reveal-child reveal-child-left">
+                  <h3 className="text-2xl font-semibold" style={{ fontFamily: displayFont, color: st.primary }}>
+                    {title}
+                  </h3>
+                  <span className="font-mono text-xs tabular-nums" style={{ color: st.mutedText }}>
+                    {isCeremony ? '01' : '02'}
+                  </span>
+                </div>
+                <p className="text-sm font-medium reveal-child reveal-child-up reveal-delay-1">{date} · {time}</p>
+                <p className="text-sm font-medium mt-2 reveal-child reveal-child-up reveal-delay-2">{venue}</p>
+                <p className="text-xs mt-1 leading-relaxed reveal-child reveal-child-up reveal-delay-2" style={{ color: st.mutedText }}>
+                  {address}
+                </p>
+              </div>
+            ) : (
+              <div
+                className={`p-6 border text-center relative overflow-hidden reveal-child ${
+                  isCeremony ? 'reveal-child-right' : 'reveal-child-left'
+                } ${
+                  blockDesign.eventStyle === 'postcard-stamp' ? 'border-dashed' : ''
+                }`}
+                style={{
+                  backgroundColor: st.surface,
+                  borderColor: blockDesign.eventStyle === 'gilded-plaque' ? st.primary : st.border,
+                  borderRadius:
+                    blockDesign.eventStyle === 'arched-sanctuary'
+                      ? '140px 140px 20px 20px'
+                      : template.layout.cardRadius,
+                  boxShadow:
+                    blockDesign.eventStyle === 'gilded-plaque'
+                      ? `inset 0 0 0 4px ${mergedTheme.background}, inset 0 0 0 5px ${st.border}`
+                      : undefined,
+                }}
+              >
+                {blockDesign.eventStyle === 'arched-sanctuary' && (
+                  <BotanicalHeaderCrown motif={ornamentMotif} color={st.primary} />
+                )}
+                <Icon className="w-5 h-5 mx-auto mb-2 reveal-child reveal-child-zoom reveal-delay-1" style={{ color: st.primary }} />
+                <h3 className="text-xl font-semibold mb-2 reveal-child reveal-child-up reveal-delay-1" style={{ fontFamily: displayFont }}>
+                  {title}
+                </h3>
+                <p className="text-sm font-medium reveal-child reveal-child-up reveal-delay-2">{date}</p>
+                <p className="text-xs mt-1 inline-flex items-center gap-1 reveal-child reveal-child-up reveal-delay-2" style={{ color: st.mutedText }}>
+                  <Clock className="w-3.5 h-3.5" /> {time}
+                </p>
+                <SectionDivider style={template.decorations.dividerStyle} color={st.primary} />
+                <p className="text-sm font-medium reveal-child reveal-child-up reveal-delay-3">{venue}</p>
+                <p className="text-xs mt-1 max-w-xs mx-auto reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
+                  {address}
+                </p>
+              </div>
+            )}
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'love_story': {
+        const st = getSectionTheme('love_story');
+        const bg = getSectionBackdrop('love_story');
+        const storyPhotoMode =
+          c.storyPhotoMode ||
+          (blockDesign.storyStyle === 'sand-story-spray' ||
+          blockDesign.storyStyle === 'highland-dome-story'
+            ? 'single-cover'
+            : blockDesign.storyStyle === 'photo-magazine' ||
+                (c.loveStory || []).some((it) => Boolean(it.photoUrl?.trim()))
+              ? 'per-story'
+              : 'none');
+        const storyCoverSrc =
+          c.storyCoverPhoto?.trim() || c.galleryPhotos?.[0] || c.coverPhoto;
+        const resolveStoryItemPhoto = (
+          itemPhoto: string | undefined,
+          idx: number,
+          fallbackToGallery: boolean
+        ) => {
+          if (itemPhoto?.trim()) return itemPhoto.trim();
+          if (!fallbackToGallery) return '';
+          return c.galleryPhotos && c.galleryPhotos.length > 0
+            ? c.galleryPhotos[idx % c.galleryPhotos.length]
+            : c.coverPhoto;
+        };
+
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}-${blockDesign.storyStyle}-${storyPhotoMode}`}
+            preset={animationPreset}
+            sectionId="love_story"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={
+              blockDesign.storyStyle === 'highland-dome-story' && !bg
+                ? 'relative overflow-hidden pb-12 px-6 pt-0'
+                : bg
+                  ? 'py-12 px-6'
+                  : sectionPad
+            }
+            style={{
+              color: st.text,
+              backgroundColor:
+                blockDesign.storyStyle === 'highland-dome-story' && !bg ? mistyPack.baseBg : undefined,
+            }}
+          >
+            {blockDesign.storyStyle === 'highland-dome-story' && !bg && (
+              <>
+                <SafeImage
+                  src={mistyPack.bgImage}
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-cover object-center opacity-35 pointer-events-none"
+                />
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{ background: mistyPack.storyScrim }}
+                />
+              </>
+            )}
+
+            {/* Screen 04: Misty hanging semi-circular dome photo emerging from top edge */}
+            {blockDesign.storyStyle === 'highland-dome-story' ? (
+              <div className="relative z-10 max-w-sm mx-auto text-center">
+                {storyPhotoMode === 'single-cover' && storyCoverSrc && (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImg(storyCoverSrc)}
+                      className={`group block w-72 sm:w-80 h-56 mx-auto mb-7 overflow-hidden shadow-[0_12px_28px_rgba(43,59,50,0.18)] focus:outline-none reveal-child reveal-child-zoom ${mistyPack.storyDomeClass}`}
+                    >
+                    <SafeImage
+                      src={storyCoverSrc}
+                      alt="Foto kisah cinta"
+                      className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </button>
+                )}
+
+                <div className={`${storyPhotoMode === 'single-cover' ? 'mb-5' : 'pt-10 mb-5'} reveal-child reveal-child-down`}>
+                  <h2
+                    className="text-3xl font-normal"
+                    style={{ fontFamily: displayFont, color: mistyPack.textColor }}
+                  >
+                    Our Story
+                  </h2>
+                </div>
+
+                <div className="space-y-5 text-center">
+                  {(c.loveStory || []).map((item, idx) => {
+                    const itemImg =
+                      storyPhotoMode === 'per-story'
+                        ? resolveStoryItemPhoto(item.photoUrl, idx, false)
+                        : '';
+                    const dirClass = idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right';
+                    const delayClass = `reveal-delay-${Math.min(4, idx + 1)}`;
+                    return (
+                      <div key={item.id} className={`space-y-2.5 reveal-child ${dirClass} ${delayClass}`}>
+                        {itemImg && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImg(itemImg)}
+                            className="group block w-full aspect-[16/10] rounded-2xl overflow-hidden shadow-sm border border-white/80 focus:outline-none"
+                          >
+                            <SafeImage
+                              src={itemImg}
+                              alt={item.title}
+                              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                            />
+                          </button>
+                        )}
+                        <div className="space-y-1">
+                          <p
+                            className="text-[11px] font-medium tracking-widest tabular-nums"
+                            style={{ color: mergedTheme.primary || mistyPack.mutedColor }}
+                          >
+                            {item.year} · {item.title}
+                          </p>
+                          <p
+                            className="text-xs italic leading-relaxed"
+                            style={{ color: mistyPack.kickerColor }}
+                          >
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className={`${blockDesign.storyStyle === 'editorial-chapters' ? 'text-left mb-5' : 'text-center mb-6'} reveal-child reveal-child-down`}>
+                  <p className="text-xs tracking-widest mb-1" style={{ color: st.primary }}>
+                    Perjalanan Kami
+                  </p>
+                  <h2 className="text-2xl font-semibold" style={{ fontFamily: displayFont }}>
+                    Kisah Cinta
+                  </h2>
+                </div>
+
+                {/* Cover Foto Keseluruhan Cerita untuk gaya non-sand-story-spray saat mode single-cover */}
+                {storyPhotoMode === 'single-cover' &&
+                  blockDesign.storyStyle !== 'sand-story-spray' &&
+                  storyCoverSrc && (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImg(storyCoverSrc)}
+                      className="group block w-full mb-5 overflow-hidden border shadow-sm focus:outline-none reveal-child reveal-child-zoom reveal-delay-1"
+                      style={{
+                        borderColor: st.border,
+                        borderRadius: template.layout.cardRadius,
+                      }}
+                    >
+                      <div className="aspect-[16/10] w-full overflow-hidden">
+                        <SafeImage
+                          src={storyCoverSrc}
+                          alt="Foto cover kisah cinta"
+                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                      </div>
+                    </button>
+                  )}
+
+            {blockDesign.storyStyle === 'sand-story-spray' ? (
+              <div className="max-w-sm mx-auto text-center">
+                {storyPhotoMode === 'single-cover' && storyCoverSrc && (
+                  <div className="relative mb-6 reveal-child reveal-child-zoom reveal-delay-1">
+                    <img
+                      src={GENERATED_ASSETS.watercolorCornerRose}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute -bottom-8 -left-7 w-28 h-28 object-contain drop-shadow-[0_3px_8px_rgba(42,36,32,0.08)] -scale-x-100 pointer-events-none select-none"
+                    />
+                    <img
+                      src={GENERATED_ASSETS.watercolorCornerRose}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute -bottom-8 -right-7 w-28 h-28 object-contain drop-shadow-[0_3px_8px_rgba(42,36,32,0.08)] pointer-events-none select-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImg(storyCoverSrc)}
+                      className="relative z-10 block w-full aspect-[16/10] rounded-2xl overflow-hidden shadow-sm border border-[#EAE0D2] focus:outline-none group"
+                    >
+                      <SafeImage
+                        src={storyCoverSrc}
+                        alt="Kisah cinta mempelai"
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    </button>
+                  </div>
+                )}
+                {storyPhotoMode === 'none' && (
+                  <div className="max-w-[180px] mx-auto mb-4 pointer-events-none select-none reveal-child reveal-child-zoom">
+                    <img
+                      src={GENERATED_ASSETS.watercolorBouquetDivider}
+                      alt=""
+                      aria-hidden="true"
+                      className="w-full h-auto drop-shadow-[0_3px_8px_rgba(42,36,32,0.07)]"
+                    />
+                  </div>
+                )}
+                <div className="relative z-10 space-y-5 pt-2 text-center reveal-stagger-group">
+                  {(c.loveStory || []).map((item, idx) => {
+                    const itemImg =
+                      storyPhotoMode === 'per-story'
+                        ? resolveStoryItemPhoto(item.photoUrl, idx, false)
+                        : '';
+                    return (
+                      <div key={item.id} className="space-y-2">
+                        {itemImg && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImg(itemImg)}
+                            className="block w-full aspect-[16/10] rounded-2xl overflow-hidden shadow-sm border border-[#EAE0D2] focus:outline-none group"
+                          >
+                            <SafeImage
+                              src={itemImg}
+                              alt={item.title}
+                              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                            />
+                          </button>
+                        )}
+                        <div className="space-y-1">
+                          <p className="text-[11px] font-medium tracking-widest tabular-nums" style={{ color: st.primary }}>
+                            {item.year} · {item.title}
+                          </p>
+                          <p className="text-xs leading-relaxed" style={{ color: st.mutedText }}>
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : blockDesign.storyStyle === 'photo-magazine' ? (
+              <div className="space-y-4 reveal-stagger-group">
+                {(c.loveStory || []).map((item, idx) => {
+                  const storyImg =
+                    storyPhotoMode === 'per-story'
+                      ? resolveStoryItemPhoto(item.photoUrl, idx, true)
+                      : '';
+                  return (
+                    <div
+                      key={item.id}
+                      className="relative overflow-hidden border"
+                      style={{
+                        borderColor: st.border,
+                        borderRadius: template.layout.cardRadius,
+                        backgroundColor: st.surface,
+                      }}
+                    >
+                      {storyImg ? (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImg(storyImg)}
+                          className="relative block w-full h-36 overflow-hidden text-left focus:outline-none group"
+                        >
+                          <SafeImage
+                            src={storyImg}
+                            alt={item.title}
+                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                          <div
+                            className="absolute inset-0"
+                            style={{
+                              background:
+                                'linear-gradient(180deg, rgba(16,13,11,0.04) 0%, rgba(16,13,11,0.18) 45%, rgba(16,13,11,0.78) 100%)',
+                            }}
+                          />
+                          <div className="absolute bottom-2.5 left-4 right-4 flex items-baseline justify-between text-white">
+                            <h4 className="text-base font-semibold" style={{ fontFamily: displayFont }}>
+                              {item.title}
+                            </h4>
+                            <span className="font-mono text-xs tabular-nums text-[#E8C688]">
+                              {item.year}
+                            </span>
+                          </div>
+                        </button>
+                      ) : (
+                        <div className="px-4 pt-4 pb-1 flex items-baseline justify-between gap-2">
+                          <h4 className="text-base font-semibold" style={{ fontFamily: displayFont }}>
+                            {item.title}
+                          </h4>
+                          <span className="font-mono text-xs tabular-nums" style={{ color: st.primary }}>
+                            {item.year}
+                          </span>
+                        </div>
+                      )}
+                      <p className="p-4 pt-3 text-xs leading-relaxed" style={{ color: st.mutedText }}>
+                        {item.description}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : blockDesign.storyStyle === 'editorial-chapters' ? (
+              <div className="divide-y border-y reveal-stagger-group" style={{ borderColor: st.border }}>
+                {(c.loveStory || []).map((item, idx) => {
+                  const itemImg =
+                    storyPhotoMode === 'per-story'
+                      ? resolveStoryItemPhoto(item.photoUrl, idx, false)
+                      : '';
+                  return (
+                    <div key={item.id} className="py-4 text-left space-y-2.5" style={{ borderColor: st.border }}>
+                      {itemImg && (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImg(itemImg)}
+                          className="block w-full aspect-[16/9] overflow-hidden border focus:outline-none group"
+                          style={{ borderColor: st.border, borderRadius: '4px' }}
+                        >
+                          <SafeImage
+                            src={itemImg}
+                            alt={item.title}
+                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                        </button>
+                      )}
+                      <div>
+                        <div className="flex items-baseline justify-between gap-2 mb-1">
+                          <h4 className="text-base font-semibold" style={{ fontFamily: displayFont }}>
+                            {item.title}
+                          </h4>
+                          <span className="font-mono text-xs tabular-nums" style={{ color: st.primary }}>
+                            0{idx + 1} / {item.year}
+                          </span>
+                        </div>
+                        <p className="text-xs leading-relaxed" style={{ color: st.mutedText }}>
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : blockDesign.storyStyle === 'vertical-timeline' ? (
+              <div className="relative pl-6 space-y-5">
+                <span
+                  className="absolute left-2 top-2 bottom-2 w-px opacity-45"
+                  style={{ backgroundColor: st.primary }}
+                />
+                {(c.loveStory || []).map((item, idx) => {
+                  const itemImg =
+                    storyPhotoMode === 'per-story'
+                      ? resolveStoryItemPhoto(item.photoUrl, idx, false)
+                      : '';
+                  return (
+                    <div key={item.id} className={`relative reveal-child ${idx % 2 === 0 ? 'reveal-child-right' : 'reveal-child-left'} reveal-delay-${Math.min(4, idx + 1)}`}>
+                      <span
+                        className="absolute -left-[20px] top-4 w-2.5 h-2.5 rounded-full border-2"
+                        style={{ backgroundColor: mergedTheme.background, borderColor: st.primary }}
+                      />
+                      <div
+                        className="border text-left overflow-hidden"
+                        style={{
+                          backgroundColor: st.surface,
+                          borderColor: st.border,
+                          borderRadius: template.layout.cardRadius,
+                        }}
+                      >
+                        {itemImg && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImg(itemImg)}
+                            className="block w-full aspect-[16/9] overflow-hidden focus:outline-none group"
+                          >
+                            <SafeImage
+                              src={itemImg}
+                              alt={item.title}
+                              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                            />
+                          </button>
+                        )}
+                        <div className="p-4">
+                          <div className="text-xs font-semibold tabular-nums mb-0.5" style={{ color: st.primary }}>
+                            {item.year}
+                          </div>
+                          <h4 className="text-base font-semibold mb-1" style={{ fontFamily: displayFont }}>
+                            {item.title}
+                          </h4>
+                          <p className="text-xs leading-relaxed" style={{ color: st.mutedText }}>
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="space-y-4 reveal-stagger-group">
+                {(c.loveStory || []).map((item, idx) => {
+                  const itemImg =
+                    storyPhotoMode === 'per-story'
+                      ? resolveStoryItemPhoto(item.photoUrl, idx, false)
+                      : '';
+                  return (
+                    <div
+                      key={item.id}
+                      className={`border text-center overflow-hidden ${
+                        blockDesign.storyStyle === 'postcard-notes' ? 'border-dashed' : ''
+                      }`}
+                      style={{
+                        backgroundColor: st.surface,
+                        borderColor: blockDesign.storyStyle === 'royal-chronicle' ? st.primary : st.border,
+                        borderRadius: template.layout.cardRadius,
+                      }}
+                    >
+                      {itemImg && (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImg(itemImg)}
+                          className="block w-full aspect-[16/9] overflow-hidden focus:outline-none group"
+                        >
+                          <SafeImage
+                            src={itemImg}
+                            alt={item.title}
+                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                        </button>
+                      )}
+                      <div className="p-5">
+                        <div className="text-xs font-semibold tracking-widest tabular-nums mb-1" style={{ color: st.primary }}>
+                          ✦ {item.year} ✦
+                        </div>
+                        <h4 className="text-base font-semibold mb-1.5" style={{ fontFamily: displayFont }}>
+                          {item.title}
+                        </h4>
+                        <p className="text-xs leading-relaxed max-w-sm mx-auto" style={{ color: st.mutedText }}>
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+              </>
+            )}
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'gallery': {
+        const st = getSectionTheme('gallery');
+        const bg = getSectionBackdrop('gallery');
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}-${blockDesign.galleryStyle}`}
+            preset={animationPreset}
+            sectionId="gallery"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={bg ? 'py-12 px-6' : sectionPad}
+            style={{ color: st.text }}
+          >
+            <div
+              className={`${
+                blockDesign.galleryStyle === 'editorial-filmstrip' ? 'text-left' : 'text-center'
+              } mb-5 reveal-child reveal-child-up`}
+            >
+              <p className="text-xs tracking-widest mb-1" style={{ color: st.primary }}>
+                Momen Abadi
+              </p>
+              <h2 className="text-2xl font-semibold" style={{ fontFamily: displayFont }}>
+                Galeri Foto
+              </h2>
+            </div>
+            <div
+              className={`${
+                blockDesign.galleryStyle === 'sand-journal-grid'
+                  ? 'grid grid-cols-2 gap-2.5'
+                  : 'grid grid-cols-2 gap-3'
+              } reveal-stagger-group`}
+            >
+              {(c.galleryPhotos || []).map((photoUrl, idx) => {
+                const isSandGrid = blockDesign.galleryStyle === 'sand-journal-grid';
+                const isMasonry = blockDesign.galleryStyle === 'masonry-showcase';
+                const isFeaturedWide =
+                  !isSandGrid &&
+                  (blockDesign.galleryStyle === 'editorial-filmstrip' ||
+                    blockDesign.galleryStyle === 'arched-mosaic' ||
+                    isMasonry) &&
+                  idx === 0;
+                const isPolaroid = blockDesign.galleryStyle === 'polaroid-keepsake';
+                const isArchedTile = blockDesign.galleryStyle === 'arched-mosaic' && idx > 0;
+                const isGilded = blockDesign.galleryStyle === 'gilded-gallery';
+
+                return (
+                  <button
+                    key={`${photoUrl}-${idx}`}
+                    type="button"
+                    onClick={() => setLightboxImg(photoUrl)}
+                    className={`group relative overflow-hidden border focus:outline-none transition-transform duration-500 ${
+                      isFeaturedWide
+                        ? 'col-span-2 aspect-[16/10]'
+                        : isMasonry && idx % 2 === 1
+                          ? 'aspect-[3/4]'
+                          : 'aspect-[4/3]'
+                    } ${isPolaroid ? 'p-1.5 pb-4 bg-white shadow-sm hover:-translate-y-0.5' : ''}`}
+                    style={{
+                      borderColor: isGilded ? st.primary : st.border,
+                      borderRadius: isSandGrid
+                        ? '12px'
+                        : isArchedTile
+                          ? '80px 80px 12px 12px'
+                          : isPolaroid
+                            ? '8px'
+                            : blockDesign.galleryStyle === 'editorial-filmstrip'
+                              ? '2px'
+                              : template.layout.cardRadius,
+                    }}
+                  >
+                    <SafeImage
+                      src={photoUrl}
+                      alt={`Momen galeri pernikahan ${idx + 1}`}
+                      className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${
+                        isPolaroid ? 'rounded-[4px]' : ''
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'location':
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="location"
+            className="px-6 pt-4 pb-3 text-center"
+          >
+            <MapPin
+              className="w-5 h-5 mx-auto mb-2 reveal-child reveal-child-down"
+              style={{ color: mergedTheme.primary }}
+            />
+            <h2
+              className="text-2xl font-semibold mb-1 reveal-child reveal-child-left reveal-delay-1"
+              style={{ fontFamily: displayFont }}
+            >
+              Lokasi Acara
+            </h2>
+            <p className="text-sm font-medium reveal-child reveal-child-right reveal-delay-2">
+              {c.ceremonyVenue}
+            </p>
+            <p
+              className="text-xs mt-1 max-w-sm mx-auto reveal-child reveal-child-up reveal-delay-3"
+              style={{ color: mergedTheme.mutedText }}
+            >
+              {c.ceremonyAddress}
+            </p>
+          </ScrollRevealSection>
+        );
+
+      case 'maps': {
+        const embedSrc = `https://www.google.com/maps?q=${encodeURIComponent(c.mapsQuery || c.ceremonyAddress)}&output=embed`;
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="maps"
+            className="px-6 pb-8"
+          >
+            <div
+              className="overflow-hidden border mb-3 reveal-child reveal-child-zoom"
+              style={{ borderColor: mergedTheme.border, borderRadius: template.layout.cardRadius }}
+            >
+              <iframe
+                title="Peta Lokasi Pernikahan Google Maps"
+                src={embedSrc}
+                className="w-full h-52 border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            </div>
+            <div className="text-center reveal-child reveal-child-up reveal-delay-2">
+              <a
+                href={
+                  c.mapsUrl && /^https?:\/\//i.test(c.mapsUrl.trim())
+                    ? c.mapsUrl.trim()
+                    : `https://maps.google.com/?q=${encodeURIComponent(c.ceremonyAddress)}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-medium border transition-colors"
+                style={{
+                  borderColor: mergedTheme.primary,
+                  color: mergedTheme.primary,
+                }}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Buka di Google Maps</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'music':
+        return null; // Rendered as floating persistent audio controller below
+
+      case 'rsvp': {
+        const st = getSectionTheme('rsvp');
+        const bg = getSectionBackdrop('rsvp');
+        const isSandBotanicalRsvp = template.layout.heroVariant === 'sand-botanical';
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="rsvp"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={bg ? 'py-12 px-6' : sectionPad}
+            style={{ color: st.text }}
+          >
+            {isSandBotanicalRsvp && !bg && (
+              <div className="mb-5">
+                <div
+                  className="w-full aspect-[16/10] overflow-hidden border shadow-sm"
+                  style={{
+                    borderRadius: '18px',
+                    borderColor: st.border,
+                  }}
+                >
+                  <SafeImage
+                    src={GENERATED_ASSETS.sandBotanicalBanner}
+                    alt="Momen romantis lokasi pernikahan"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </div>
+            )}
+            <div
+              className={`${
+                isSandBotanicalRsvp && !bg ? 'p-5 border' : 'p-6 border backdrop-blur-sm'
+              } reveal-child reveal-child-left`}
+              style={{
+                backgroundColor: isSandBotanicalRsvp && !bg ? '#F6F1EA' : st.surface,
+                borderColor: st.border,
+                borderRadius: isSandBotanicalRsvp ? '18px' : template.layout.cardRadius,
+              }}
+            >
+              <div className="text-center mb-5 reveal-child reveal-child-up reveal-delay-1">
+                {!isSandBotanicalRsvp && (
+                  <p className="text-xs tracking-widest mb-1" style={{ color: st.primary }}>
+                    Konfirmasi Kehadiran
+                  </p>
+                )}
+                <h2
+                  className={isSandBotanicalRsvp ? 'text-xl font-medium' : 'text-2xl font-semibold'}
+                  style={{ fontFamily: displayFont }}
+                >
+                  {isSandBotanicalRsvp ? 'Konfirmasi Kehadiran / RSVP' : 'RSVP'}
+                </h2>
+              </div>
+
+              <form onSubmit={handleRsvpSubmit} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
+                    Nama Lengkap
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={rsvpName}
+                    onChange={(e) => setRsvpName(e.target.value)}
+                    placeholder="Masukkan nama Anda"
+                    className={`w-full px-3.5 py-2.5 text-sm rounded-xl border focus:outline-none ${
+                      isSandBotanicalRsvp && !bg ? 'bg-white' : 'bg-transparent'
+                    }`}
+                    style={{ borderColor: st.border }}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
+                      Kehadiran
+                    </label>
+                    <select
+                      value={rsvpStatus}
+                      onChange={(e) =>
+                        setRsvpStatus(e.target.value as 'attending' | 'not_attending' | 'pending')
+                      }
+                      className="w-full px-3 py-2.5 text-sm rounded-xl border focus:outline-none"
+                      style={{
+                        borderColor: st.border,
+                        backgroundColor: isSandBotanicalRsvp && !bg ? '#FFFFFF' : mergedTheme.surface,
+                        color: mergedTheme.text,
+                      }}
+                    >
+                      <option value="attending">Hadir</option>
+                      <option value="not_attending">Tidak Hadir</option>
+                      <option value="pending">Masih Ragu</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
+                      Jumlah Tamu
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      value={rsvpCount}
+                      onChange={(e) => setRsvpCount(Number(e.target.value))}
+                      className={`w-full px-3 py-2.5 text-sm rounded-xl border tabular-nums focus:outline-none ${
+                        isSandBotanicalRsvp && !bg ? 'bg-white' : 'bg-transparent'
+                      }`}
+                      style={{ borderColor: st.border }}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
+                      WhatsApp / Telepon
+                    </label>
+                    <input
+                      type="tel"
+                      maxLength={40}
+                      value={rsvpPhone}
+                      onChange={(e) => setRsvpPhone(e.target.value)}
+                      placeholder="+62 812..."
+                      className={`w-full px-3.5 py-2.5 text-sm rounded-xl border focus:outline-none ${
+                        isSandBotanicalRsvp && !bg ? 'bg-white' : 'bg-transparent'
+                      }`}
+                      style={{ borderColor: st.border }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
+                      Sesi Acara
+                    </label>
+                    <select
+                      value={rsvpSession}
+                      onChange={(e) => setRsvpSession(e.target.value)}
+                      className="w-full px-3 py-2.5 text-sm rounded-xl border focus:outline-none"
+                      style={{
+                        borderColor: st.border,
+                        backgroundColor: isSandBotanicalRsvp && !bg ? '#FFFFFF' : mergedTheme.surface,
+                        color: mergedTheme.text,
+                      }}
+                    >
+                      <option value="Akad & Resepsi">Akad &amp; Resepsi</option>
+                      <option value="Akad Nikah Saja">Akad Nikah Saja</option>
+                      <option value="Resepsi Saja">Resepsi Saja</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
+                    Catatan untuk Mempelai (Opsional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={rsvpMessage}
+                    onChange={(e) => setRsvpMessage(e.target.value)}
+                    placeholder="Pesan singkat atau catatan khusus..."
+                    className={`w-full px-3.5 py-2 text-sm rounded-xl border focus:outline-none ${
+                      isSandBotanicalRsvp && !bg ? 'bg-white' : 'bg-transparent'
+                    }`}
+                    style={{ borderColor: st.border }}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={rsvpBusy}
+                  className={`w-full py-2.5 px-5 text-sm font-medium inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 ${
+                    isSandBotanicalRsvp ? 'rounded-xl' : 'rounded-full'
+                  }`}
+                  style={{
+                    backgroundColor: mergedTheme.primary,
+                    color: mergedTheme.isDark ? '#141210' : '#FFFFFF',
+                  }}
+                >
+                  <Send className="w-4 h-4" />
+                  <span>
+                    {rsvpBusy
+                      ? 'Mengirim...'
+                      : isSandBotanicalRsvp
+                        ? 'Kirim RSVP'
+                        : 'Konfirmasi Kehadiran'}
+                  </span>
+                </button>
+                {rsvpFeedback && (
+                  <p className="text-xs text-center pt-1" style={{ color: st.primary }}>
+                    {rsvpFeedback}
+                  </p>
+                )}
+              </form>
+            </div>
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'guestbook': {
+        const st = getSectionTheme('guestbook');
+        const bg = getSectionBackdrop('guestbook');
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="guestbook"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={bg ? 'py-10 px-6' : 'px-6 pb-5'}
+            style={{ color: st.text }}
+          >
+            <div
+              className="p-6 border backdrop-blur-sm reveal-child reveal-child-right"
+              style={{
+                backgroundColor: st.surface,
+                borderColor: st.border,
+                borderRadius: template.layout.cardRadius,
+              }}
+            >
+              <div className="text-center mb-4 reveal-child reveal-child-up reveal-delay-1">
+                <p className="text-xs tracking-widest mb-1" style={{ color: st.primary }}>
+                  Buku Tamu Digital
+                </p>
+                <h2 className="text-2xl font-semibold" style={{ fontFamily: displayFont }}>
+                  Kirim Ucapan &amp; Doa
+                </h2>
+              </div>
+              <form onSubmit={handleWishSubmit} className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={wishName}
+                    onChange={(e) => setWishName(e.target.value)}
+                    placeholder="Nama Anda"
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border bg-transparent focus:outline-none"
+                    style={{ borderColor: mergedTheme.border }}
+                  />
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={wishRelation}
+                    onChange={(e) => setWishRelation(e.target.value)}
+                    placeholder="Sahabat / Keluarga / Rekan"
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border bg-transparent focus:outline-none"
+                    style={{ borderColor: mergedTheme.border }}
+                  />
+                </div>
+                <textarea
+                  rows={3}
+                  required
+                  maxLength={600}
+                  value={wishText}
+                  onChange={(e) => setWishText(e.target.value)}
+                  placeholder="Tuliskan ucapan hangat dan doa terbaik untuk kedua mempelai..."
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border bg-transparent focus:outline-none"
+                  style={{ borderColor: mergedTheme.border }}
+                />
+                <button
+                  type="submit"
+                  disabled={wishBusy}
+                  className="w-full py-2.5 px-5 rounded-full text-sm font-medium inline-flex items-center justify-center gap-2"
+                  style={{
+                    backgroundColor: mergedTheme.secondary,
+                    color: '#FFFFFF',
+                  }}
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>{wishBusy ? 'Mengirim Ucapan...' : 'Kirim Ucapan'}</span>
+                </button>
+              </form>
+            </div>
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'wishes':
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="wishes"
+            className="px-6 pb-8"
+          >
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1 reveal-stagger-group">
+              {localWishes.length === 0 ? (
+                <div
+                  className="p-5 text-center border text-xs"
+                  style={{
+                    borderColor: mergedTheme.border,
+                    color: mergedTheme.mutedText,
+                    borderRadius: template.layout.cardRadius,
+                  }}
+                >
+                  Jadilah yang pertama mengirim doa restu untuk {c.groomName} &amp; {c.brideName}.
+                </div>
+              ) : (
+                localWishes.map((w) => (
+                  <div
+                    key={w.id}
+                    className="p-4 border"
+                    style={{
+                      backgroundColor: mergedTheme.surface,
+                      borderColor: mergedTheme.border,
+                      borderRadius: template.layout.cardRadius,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-sm font-semibold">{w.authorName}</span>
+                      <span className="text-[11px]" style={{ color: mergedTheme.mutedText }}>
+                        {w.relation || 'Tamu'}
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed" style={{ color: mergedTheme.mutedText }}>
+                      {w.message}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </ScrollRevealSection>
+        );
+
+      case 'gift': {
+        const st = getSectionTheme('gift');
+        const bg = getSectionBackdrop('gift');
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="gift"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className={bg ? 'py-12 px-6' : sectionPad}
+            style={{ color: st.text }}
+          >
+            <div
+              className="p-6 border text-center backdrop-blur-sm reveal-child reveal-child-zoom"
+              style={{
+                backgroundColor: st.surface,
+                borderColor: st.border,
+                borderRadius: template.layout.cardRadius,
+              }}
+            >
+              <Gift
+                className="w-5 h-5 mx-auto mb-2 reveal-child reveal-child-down reveal-delay-1"
+                style={{ color: st.primary }}
+              />
+              <h2
+                className="text-2xl font-semibold mb-2 reveal-child reveal-child-up reveal-delay-1"
+                style={{ fontFamily: displayFont }}
+              >
+                Hadiah Pernikahan
+              </h2>
+              <p
+                className="text-xs leading-relaxed mb-5 max-w-sm mx-auto reveal-child reveal-child-up reveal-delay-2"
+                style={{ color: st.mutedText }}
+              >
+                {c.giftNote}
+              </p>
+              <div className="space-y-3 reveal-stagger-group">
+                {(c.giftAccounts || []).map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="p-4 border text-left flex items-center justify-between gap-3"
+                    style={{ borderColor: mergedTheme.border, borderRadius: '12px' }}
+                  >
+                    <div>
+                      <p className="text-xs font-semibold" style={{ color: mergedTheme.primary }}>
+                        {acc.bankName}
+                      </p>
+                      <p className="text-sm font-mono font-semibold tabular-nums mt-0.5">
+                        {acc.accountNumber}
+                      </p>
+                      <p className="text-xs mt-0.5" style={{ color: mergedTheme.mutedText }}>
+                        a.n. {acc.accountHolder}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyText(acc.id, acc.accountNumber)}
+                      className="px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
+                      style={{ borderColor: mergedTheme.border }}
+                    >
+                      {copiedKey === acc.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedKey === acc.id ? 'Tersalin' : 'Salin'}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </ScrollRevealSection>
+        );
+      }
+
+      case 'qrcode':
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="qrcode"
+            className="px-6 pb-8 text-center"
+          >
+            <div
+              className="p-6 border reveal-child reveal-child-zoom"
+              style={{
+                backgroundColor: mergedTheme.surface,
+                borderColor: mergedTheme.border,
+                borderRadius: template.layout.cardRadius,
+              }}
+            >
+              <QrCode className="w-5 h-5 mx-auto mb-2 reveal-child reveal-child-down reveal-delay-1" style={{ color: mergedTheme.primary }} />
+              <h3 className="text-lg font-semibold mb-1 reveal-child reveal-child-up reveal-delay-1" style={{ fontFamily: displayFont }}>
+                QR Code Undangan Digital
+              </h3>
+              <p className="text-xs mb-4 reveal-child reveal-child-up reveal-delay-2" style={{ color: mergedTheme.mutedText }}>
+                Pindai di meja penerima tamu atau bagikan kepada kerabat.
+              </p>
+              {qrDataUrl && (
+                <div className="inline-flex flex-col items-center reveal-child reveal-child-zoom reveal-delay-2">
+                  <img
+                    src={qrDataUrl}
+                    alt="QR Code Undangan"
+                    className="w-36 h-36 rounded-xl border p-1.5 bg-white"
+                    style={{ borderColor: mergedTheme.border }}
+                  />
+                  <a
+                    href={qrDataUrl}
+                    download={`e-moment-${invitation.slug}-qr.png`}
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
+                    style={{ color: mergedTheme.primary }}
+                  >
+                    <Download className="w-3.5 h-3.5" /> Unduh QR Code
+                  </a>
+                </div>
+              )}
+            </div>
+          </ScrollRevealSection>
+        );
+
+      case 'whatsapp_share':
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="whatsapp_share"
+            className="px-6 pb-8"
+          >
+            <div className="flex flex-wrap items-center justify-center gap-2.5 reveal-stagger-group">
+              <a
+                href={buildWhatsAppShareUrl({
+                  guestName,
+                  coupleTitle: `${c.groomName} & ${c.brideName}`,
+                  invitationUrl: shareUrl,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-medium bg-[#1F7A4D] text-white hover:opacity-95 transition-opacity"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Bagikan via WhatsApp</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => copyText('inv-link', shareUrl)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-medium border"
+                style={{ borderColor: mergedTheme.border, backgroundColor: mergedTheme.surface }}
+              >
+                {copiedKey === 'inv-link' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedKey === 'inv-link' ? 'Tautan Disalin' : 'Salin Tautan'}</span>
+              </button>
+            </div>
+          </ScrollRevealSection>
+        );
+
+      case 'closing': {
+        const st = getSectionTheme('closing');
+        const bg = getSectionBackdrop('closing');
+        const isMistyHighlandClosing = isMistyTheme && !bg;
+
+        if (isMistyHighlandClosing) {
+          return (
+            <ScrollRevealSection
+              key={`${section.id}-${animationPreset}`}
+              preset={animationPreset}
+              sectionId="closing"
+              themeBgColor={mistyPack.baseBg}
+              className="relative w-full min-h-[520px] flex flex-col items-center justify-center px-5 pt-14 pb-28 text-center overflow-hidden"
+              style={{ backgroundColor: mistyPack.baseBg, color: mistyPack.textColor }}
+            >
+              {/* Same atmospheric misty valley backdrop as opening */}
+              <SafeImage
+                src={mistyPack.bgImage}
+                alt={mistyPack.bgAlt}
+                className="absolute inset-0 w-full h-full object-cover object-center opacity-82"
+              />
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{ background: mistyPack.closingScrim }}
+              />
+              <img
+                src={mistyPack.floralSide}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                className={`absolute -top-6 -left-10 w-36 sm:w-44 h-auto pointer-events-none select-none z-20 floral-sway-left ${mistyPack.floralShadow}`}
+              />
+              <img
+                src={mistyPack.floralSide}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                className={`absolute -top-6 -right-10 w-36 sm:w-44 h-auto pointer-events-none select-none z-20 floral-sway-right ${mistyPack.floralShadow}`}
+              />
+              <img
+                src={mistyPack.floralBottom}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                className={`absolute -bottom-3 left-0 right-0 w-full h-auto pointer-events-none select-none z-20 floral-sway-bottom ${mistyPack.floralShadow}`}
+              />
+
+              <OgeeMedallionFrame
+                frameShape={mistyPack.frameShape}
+                className="relative z-10 w-full max-w-[330px] min-h-[380px] mx-auto reveal-child reveal-child-zoom"
+                strokeColor={mistyPack.medallionStroke}
+              >
+                <div
+                  className="w-full h-full min-h-[380px] flex flex-col items-center justify-center px-8 py-12 backdrop-blur-[2px]"
+                  style={{ background: mistyPack.medallionGradient }}
+                >
+                  <p
+                    className="text-[10px] font-semibold tracking-[0.26em] uppercase mb-3 reveal-child reveal-child-down reveal-delay-1"
+                    style={{ color: mistyPack.mutedColor }}
+                  >
+                    Terima Kasih
+                  </p>
+                  <p
+                    className="text-xs font-medium leading-relaxed max-w-[230px] mx-auto mb-5 reveal-child reveal-child-up reveal-delay-2"
+                    style={{ color: mistyPack.kickerColor }}
+                  >
+                    {c.closingMessage}
+                  </p>
+                  <p
+                    className="text-[10px] font-semibold tracking-[0.22em] uppercase mb-1 reveal-child reveal-child-left reveal-delay-2"
+                    style={{ color: mistyPack.mutedColor }}
+                  >
+                    Dengan Segenap Cinta
+                  </p>
+                  <h3
+                    className="text-3xl sm:text-[34px] font-semibold leading-tight reveal-child reveal-child-zoom reveal-delay-3"
+                    style={{ fontFamily: displayFont, color: mistyPack.textColor }}
+                  >
+                    {c.closingSignature || `${c.groomName} & ${c.brideName}`}
+                  </h3>
+                  <p className="text-[11px] font-medium mt-2 reveal-child reveal-child-right reveal-delay-3" style={{ color: mistyPack.mutedColor }}>
+                    {c.ceremonyDate}
+                  </p>
+                  <p className="text-[10px] mt-5 opacity-75 reveal-child reveal-child-up reveal-delay-4" style={{ color: mistyPack.mutedColor }}>
+                    Dibuat dengan Undangan Digital e-Moment
+                  </p>
+                </div>
+              </OgeeMedallionFrame>
+            </ScrollRevealSection>
+          );
+        }
+
+        return (
+          <ScrollRevealSection
+            key={`${section.id}-${animationPreset}`}
+            preset={animationPreset}
+            sectionId="closing"
+            backdrop={bg}
+            themeBgColor={mergedTheme.background}
+            className="relative px-6 pt-14 pb-28 text-center border-t overflow-hidden"
+            style={{ borderColor: st.border, color: st.text }}
+          >
+            <FloatingAmbientParticles color={st.primary} preset={animationPreset} motif={ornamentMotif} />
+            <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-left" />
+            <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-right" />
+            <CornerOrnament motif={ornamentMotif} color={st.primary} position="bottom-left" />
+            <CornerOrnament motif={ornamentMotif} color={st.primary} position="bottom-right" />
+            <div className="relative z-10">
+              <div className="mb-4 reveal-child reveal-child-zoom">
+                <MonogramWreathCrest
+                  initials={coupleMonogram}
+                  color={st.primary}
+                  displayFont={displayFont}
+                  compact
+                />
+              </div>
+              <p className="text-xs leading-relaxed max-w-sm mx-auto mb-4 reveal-child reveal-child-up reveal-delay-1" style={{ color: st.mutedText }}>
+                {c.closingMessage}
+              </p>
+              <p className="text-xs tracking-widest mb-1 reveal-child reveal-child-left reveal-delay-2" style={{ color: st.mutedText }}>
+                Dengan Segenap Cinta
+              </p>
+              <h3
+                className="text-3xl font-semibold reveal-child reveal-child-zoom reveal-delay-2"
+                style={{ fontFamily: displayFont, color: st.primary }}
+              >
+                {c.closingSignature || `${c.groomName} & ${c.brideName}`}
+              </h3>
+              <p className="text-[11px] mt-6 opacity-60 reveal-child reveal-child-up reveal-delay-3">Dibuat dengan Undangan Digital e-Moment</p>
+            </div>
+          </ScrollRevealSection>
+        );
+      }
+
+      default:
+        return null;
+    }
+  };
+
+  const dockBg = isMistyTheme
+    ? mistyPack.dockBg
+    : mergedTheme.isDark
+      ? 'rgba(20, 18, 16, 0.92)'
+      : 'rgba(255, 253, 249, 0.95)';
+  const dockBorder = isMistyTheme ? 'rgba(255, 255, 255, 0.2)' : mergedTheme.border;
+  const dockText = isMistyTheme || mergedTheme.isDark ? '#F5F7F5' : mergedTheme.text;
+  const dockAccent = isMistyTheme ? mistyPack.dockAccent : mergedTheme.primary;
+
+  return (
+    <div
+      ref={rootContainerRef}
+      className={`relative w-full min-h-full overflow-x-clip animate-curtain-bloom ${typographyWeightClasses}`}
+      style={{
+        backgroundColor: mergedTheme.background,
+        color: mergedTheme.text,
+        fontFamily: bodyFont,
+        ...typographyWeightStyle,
+      }}
+    >
+      <div className="mx-auto w-full" style={{ maxWidth: mode === 'public' ? '640px' : '100%' }}>
+        {enabledSections.map((section) => renderSection(section))}
+      </div>
+
+      {/* Sticky Bottom Navigation Dock + Music & Fullscreen Controls */}
+      {(navTargets.length > 1 || (invitation.music?.enabled && hasSection('music'))) && (
+        <div
+          className={
+            mode === 'public'
+              ? `fixed bottom-0 inset-x-0 z-40 flex justify-center pointer-events-none ${
+                  isMistyTheme ? 'lg:left-auto lg:right-0 lg:w-[42%] xl:w-[40%]' : ''
+                }`
+              : 'sticky bottom-0 inset-x-0 z-30 flex justify-center pointer-events-none'
+          }
+        >
+          <nav
+            aria-label="Navigasi bagian undangan"
+            className={`pointer-events-auto w-full ${
+              mode === 'public' ? 'max-w-[640px]' : 'max-w-full'
+            } flex items-center gap-1 px-2.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t shadow-[0_-6px_24px_rgba(0,0,0,0.16)] backdrop-blur-md`}
+            style={{
+              backgroundColor: dockBg,
+              borderColor: dockBorder,
+              color: dockText,
+            }}
+          >
+            <div className="min-w-0 flex-1 flex items-center justify-around sm:justify-center gap-0.5 overflow-x-auto no-scrollbar">
+              {navTargets.map((item) => {
+                const Icon = item.icon;
+                const active = activeNavId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => scrollToInvitationSection(item.id)}
+                    className="flex flex-col items-center justify-center min-w-[46px] px-2 py-1 rounded-xl transition-all shrink-0"
+                    style={{
+                      backgroundColor: active
+                        ? isMistyTheme
+                          ? 'rgba(255,255,255,0.16)'
+                          : `${mergedTheme.primary}1F`
+                        : 'transparent',
+                      color: active ? dockAccent : dockText,
+                      opacity: active ? 1 : 0.72,
+                    }}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="text-[9px] font-medium leading-none mt-1 whitespace-nowrap">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {((invitation.music?.enabled && hasSection('music')) || mode === 'public') && (
+              <div
+                className="w-px h-6 mx-0.5 shrink-0 opacity-25"
+                style={{ backgroundColor: dockText }}
+              />
+            )}
+
+            <div className="flex items-center gap-1 shrink-0">
+              {invitation.music?.enabled && hasSection('music') && (
+                <button
+                  type="button"
+                  onClick={audio.toggle}
+                  title={invitation.music.trackTitle}
+                  aria-label={audio.playing ? 'Jeda musik pernikahan' : 'Putar musik pernikahan'}
+                  className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-transform active:scale-95"
+                  style={{
+                    backgroundColor: audio.playing
+                      ? isMistyTheme
+                        ? mistyPack.dockActiveBg
+                        : mergedTheme.primary
+                      : isMistyTheme
+                        ? 'rgba(255,255,255,0.14)'
+                        : `${mergedTheme.primary}1F`,
+                    color: audio.playing ? '#FFFFFF' : dockAccent,
+                  }}
+                >
+                  {audio.playing ? (
+                    <Volume2 className="w-3.5 h-3.5 animate-pulse" />
+                  ) : (
+                    <Music className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              )}
+
+              {mode === 'public' && (
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  title={isFullscreen ? 'Keluar layar penuh' : 'Mode layar penuh'}
+                  aria-label={isFullscreen ? 'Keluar layar penuh' : 'Mode layar penuh'}
+                  className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-transform active:scale-95"
+                  style={{
+                    backgroundColor: isFullscreen
+                      ? isMistyTheme
+                        ? mistyPack.dockActiveBg
+                        : mergedTheme.primary
+                      : isMistyTheme
+                        ? 'rgba(255,255,255,0.14)'
+                        : `${mergedTheme.primary}1F`,
+                    color: isFullscreen ? '#FFFFFF' : dockAccent,
+                  }}
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              )}
+            </div>
+          </nav>
+        </div>
+      )}
+
+      {/* Gallery Lightbox */}
+      {lightboxImg && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setLightboxImg(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxImg(null)}
+            className="absolute top-4 right-4 p-2 rounded-full bg-white/15 text-white hover:bg-white/25"
+            aria-label="Tutup foto"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={lightboxImg}
+            alt="Momen pernikahan"
+            className="max-w-full max-h-[85vh] rounded-xl object-contain"
+          />
+        </div>
+      )}
+    </div>
+  );
+};

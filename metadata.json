@@ -1,0 +1,6 @@
+{
+  "name": "e-Moment — AI Wedding Invitation SaaS",
+  "description": "AI-powered digital wedding invitation SaaS platform with modular template registry, visual invitation editor, guest & RSVP management, public invitation websites, and Super Admin console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
