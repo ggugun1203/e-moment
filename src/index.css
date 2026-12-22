@@ -267,41 +267,41 @@
   }
 }
 
-/* Primary entrance classes (slowed luxury editorial deceleration curve) */
+/* Primary entrance classes (slowed silky luxury deceleration curve) */
 .animate-fade-up {
-  animation: silkFadeUp 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: silkFadeUp 1.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-floral-drift {
-  animation: silkFloralDrift 1.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: silkFloralDrift 2.1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-royal-reveal {
-  animation: silkRoyalReveal 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: silkRoyalReveal 2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-slide-right {
-  animation: silkSlideRight 1.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: silkSlideRight 1.95s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-slide-left {
-  animation: silkSlideLeft 1.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: silkSlideLeft 1.95s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-zoom-soft {
-  animation: silkZoomSoft 1.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: silkZoomSoft 2.05s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-curtain-rise {
-  animation: silkCurtainRise 1.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: silkCurtainRise 2.1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-minimal-clean {
-  animation: silkMinimalGlide 1.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: silkMinimalGlide 1.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-curtain-bloom {
-  animation: silkCurtainBloom 1.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: silkCurtainBloom 1.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Section wrapper stays completely stationary; only individual inner elements animate */
@@ -387,35 +387,35 @@
 }
 
 .open-stagger-floral {
-  animation: openBloomFloral 1.8s cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
+  animation: openBloomFloral 2.2s cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
 }
 
 .open-stagger-1 {
-  animation: openBloomText 1.45s cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+  animation: openBloomText 1.85s cubic-bezier(0.22, 1, 0.36, 1) 320ms both;
 }
 
 .open-stagger-2 {
-  animation: openBloomText 1.55s cubic-bezier(0.16, 1, 0.3, 1) 440ms both;
+  animation: openBloomText 1.95s cubic-bezier(0.22, 1, 0.36, 1) 520ms both;
 }
 
 .open-stagger-3 {
-  animation: openBloomText 1.55s cubic-bezier(0.16, 1, 0.3, 1) 640ms both;
+  animation: openBloomText 1.95s cubic-bezier(0.22, 1, 0.36, 1) 740ms both;
 }
 
 .open-stagger-photo {
-  animation: openBloomPhoto 1.75s cubic-bezier(0.16, 1, 0.3, 1) 820ms both;
+  animation: openBloomPhoto 2.15s cubic-bezier(0.22, 1, 0.36, 1) 940ms both;
 }
 
 .open-stagger-4 {
-  animation: openBloomText 1.45s cubic-bezier(0.16, 1, 0.3, 1) 1040ms both;
+  animation: openBloomText 1.85s cubic-bezier(0.22, 1, 0.36, 1) 1180ms both;
 }
 
 .open-stagger-5 {
-  animation: openBloomButton 1.45s cubic-bezier(0.16, 1, 0.3, 1) 1240ms both;
+  animation: openBloomButton 1.85s cubic-bezier(0.22, 1, 0.36, 1) 1380ms both;
 }
 
 .open-stagger-6 {
-  animation: openBloomText 1.35s cubic-bezier(0.16, 1, 0.3, 1) 1420ms both;
+  animation: openBloomText 1.75s cubic-bezier(0.22, 1, 0.36, 1) 1560ms both;
 }
 
 .animate-soft-float {
@@ -448,15 +448,15 @@
   will-change: transform;
 }
 
-/* Per-element varied entrance animations triggered when parent section enters viewport */
+/* Per-element varied entrance animations triggered when parent section enters middle of viewport */
 .reveal-child,
 .reveal-stagger-group > * {
   opacity: 0;
   will-change: transform, opacity;
   transition:
-    opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 1.2s cubic-bezier(0.16, 1, 0.3, 1),
-    filter 1s cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 1.35s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.55s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 1.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal-child-left {
@@ -488,25 +488,25 @@
 .reveal-stagger-group > *:nth-child(4n + 1) {
   transform: translate3d(-28px, 8px, 0);
   filter: blur(1.5px);
-  transition-delay: 80ms;
+  transition-delay: 120ms;
 }
 
 .reveal-stagger-group > *:nth-child(4n + 2) {
   transform: translate3d(28px, 8px, 0);
   filter: blur(1.5px);
-  transition-delay: 190ms;
+  transition-delay: 280ms;
 }
 
 .reveal-stagger-group > *:nth-child(4n + 3) {
   transform: scale(0.91) translate3d(0, 16px, 0);
   filter: blur(1.5px);
-  transition-delay: 300ms;
+  transition-delay: 440ms;
 }
 
 .reveal-stagger-group > *:nth-child(4n + 4) {
   transform: translate3d(0, 26px, 0);
   filter: blur(1.5px);
-  transition-delay: 410ms;
+  transition-delay: 600ms;
 }
 
 .reveal-block-visible .reveal-child,
@@ -530,23 +530,23 @@
 }
 
 .reveal-delay-1 {
-  transition-delay: 110ms;
+  transition-delay: 180ms;
 }
 
 .reveal-delay-2 {
-  transition-delay: 230ms;
+  transition-delay: 360ms;
 }
 
 .reveal-delay-3 {
-  transition-delay: 350ms;
+  transition-delay: 540ms;
 }
 
 .reveal-delay-4 {
-  transition-delay: 470ms;
+  transition-delay: 720ms;
 }
 
 .reveal-delay-5 {
-  transition-delay: 590ms;
+  transition-delay: 900ms;
 }
 
 .animate-gold-shimmer {

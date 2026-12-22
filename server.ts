@@ -5,14 +5,16 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   AiDesignRequest,
+  AiImageRequest,
   handleAdminTestProvider,
   handleAiStatus,
   handleGenerateDesign,
+  handleGenerateFreshImage,
   handleHealth,
   handleValidateSubscriptionAction,
 } from './server/apiCore';
 
-export type { AiDesignRequest, AiDesignResponse } from './server/apiCore';
+export type { AiDesignRequest, AiDesignResponse, AiImageRequest, AiImageResponse } from './server/apiCore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -65,6 +67,12 @@ async function startServer() {
   // AI Design Studio Endpoint
   app.post('/api/ai/generate-design', async (req, res) => {
     const result = await handleGenerateDesign(req.body as AiDesignRequest);
+    res.status(result.status).json(result.body);
+  });
+
+  // Fresh AI Background Image Endpoint (Cloudflare Flux with multi-account failover)
+  app.post('/api/ai/generate-image', async (req, res) => {
+    const result = await handleGenerateFreshImage(req.body as AiImageRequest);
     res.status(result.status).json(result.body);
   });
 

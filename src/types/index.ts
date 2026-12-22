@@ -252,6 +252,7 @@ export interface SectionBackgroundConfig {
 export type FontWeightPreset = 'light' | 'normal' | 'medium' | 'semibold' | 'bold';
 
 export interface InvitationStyleOverrides {
+  freshAiMode?: boolean;
   primaryColor?: string;
   secondaryColor?: string;
   backgroundColor?: string;

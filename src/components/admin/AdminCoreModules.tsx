@@ -39,6 +39,7 @@ import { formatIdr, testAdminAiProvider } from '../../services/apiClient';
 import {
   adminCreateSystemLog,
   adminDeleteTemplate,
+  adminRestoreDefaultAiProviders,
   adminSaveAiProvider,
   adminSaveTemplate,
   adminSeedTemplatesIfEmpty,
@@ -47,6 +48,7 @@ import {
   makeId,
   updateInvitationProject,
 } from '../../services/firestoreService';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { InvitationRenderer } from '../invitation/InvitationRenderer';
 
 // ==================== 1. ADMIN DASHBOARD ====================
@@ -699,16 +701,81 @@ export const AdminAiProviderManagement: React.FC<{
   providers: AiProviderDoc[];
   onRefresh: () => Promise<void>;
 }> = ({ actor, providers, onRefresh }) => {
-  const [healthMap, setHealthMap] = useState<Record<string, { status: string; checkedAt: string }>>({});
+  const [healthMap, setHealthMap] = useState<
+    Record<
+      string,
+      {
+        status: string;
+        checkedAt: string;
+        pairedAccountEnv?: string;
+        accountIdValid?: boolean;
+        configuredAccountCount?: number;
+      }
+    >
+  >({});
+  const [checkingAll, setCheckingAll] = useState(false);
+  const [activePoolCount, setActivePoolCount] = useState<number | null>(null);
   const [editing, setEditing] = useState<AiProviderDoc | null>(null);
   const [saving, setSaving] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
+
+  const getPairedAccountEnv = (secretEnvRef?: string) => {
+    switch (secretEnvRef) {
+      case 'CLOUDFLARE_API_TOKEN': return 'CLOUDFLARE_ACCOUNT_ID';
+      case 'CLOUDFLARE_API_TOKEN_2': return 'CLOUDFLARE_ACCOUNT_ID_2';
+      case 'CLOUDFLARE_API_TOKEN_3': return 'CLOUDFLARE_ACCOUNT_ID_3';
+      case 'CLOUDFLARE_API_TOKEN_4': return 'CLOUDFLARE_ACCOUNT_ID_4';
+      case 'CLOUDFLARE_API_TOKEN_5': return 'CLOUDFLARE_ACCOUNT_ID_5';
+      default: return undefined;
+    }
+  };
 
   const checkHealth = async (p: AiProviderDoc) => {
     const res = await testAdminAiProvider({
-      secretEnvRef: p.secretEnvRef || 'GEMINI_API_KEY',
+      secretEnvRef: p.secretEnvRef || 'CLOUDFLARE_API_TOKEN',
       providerType: p.providerType,
     });
-    setHealthMap((prev) => ({ ...prev, [p.id]: { status: res.status, checkedAt: res.checkedAt } }));
+    if (typeof res.configuredAccountCount === 'number') {
+      setActivePoolCount(res.configuredAccountCount);
+    }
+    setHealthMap((prev) => ({
+      ...prev,
+      [p.id]: {
+        status: res.status,
+        checkedAt: res.checkedAt,
+        pairedAccountEnv: res.pairedAccountEnv,
+        accountIdValid: res.accountIdValid,
+        configuredAccountCount: res.configuredAccountCount,
+      },
+    }));
+  };
+
+  const checkAllHealth = async () => {
+    setCheckingAll(true);
+    try {
+      await Promise.all(providers.map((p) => checkHealth(p)));
+    } finally {
+      setCheckingAll(false);
+    }
+  };
+
+  const handleRestoreDefaults = async () => {
+    setRestoring(true);
+    try {
+      await adminRestoreDefaultAiProviders();
+      await adminCreateSystemLog({
+        actorUid: actor.uid,
+        actorEmail: actor.email,
+        level: 'info',
+        action: 'RESTORE_DEFAULT_AI_PROVIDERS',
+        details: 'Memulihkan daftar penyedia AI bawaan (5 slot Cloudflare Workers AI + Google Gemini cadangan).',
+      });
+      await onRefresh();
+      setConfirmRestoreOpen(false);
+    } finally {
+      setRestoring(false);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -743,27 +810,62 @@ export const AdminAiProviderManagement: React.FC<{
             Atur endpoint penyedia AI, model, prioritas, dan fallback. Kunci rahasia tetap aman di variabel lingkungan server dan tidak pernah terekspos ke browser.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() =>
-            setEditing({
-              id: makeId('provider'),
-              name: 'Penyedia Kustom Kompatibel OpenAI',
-              providerType: 'openai_compatible',
-              endpoint: 'https://api.example.com/v1',
-              secretEnvRef: 'CUSTOM_AI_API_KEY',
-              textModel: 'gemini-helium',
-              imageModel: 'gemini-3.1-flash-lite-image',
-              status: 'standby',
-              dailyLimit: 1000,
-              priority: providers.length + 1,
-              isFallback: true,
-            })
-          }
-          className="px-4 py-2 rounded-xl bg-[#1E1B18] text-white text-xs font-semibold inline-flex items-center gap-1.5"
-        >
-          <Plus className="w-4 h-4 text-[#DFBA74]" /> Daftarkan Penyedia
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={checkingAll || providers.length === 0}
+            onClick={checkAllHealth}
+            className="px-4 py-2 rounded-xl border border-[#E4D9C7] bg-[#FFFDF9] hover:border-[#B8894A] text-[#4D443B] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <Activity className={`w-3.5 h-3.5 text-[#B8894A] ${checkingAll ? 'animate-pulse' : ''}`} />
+            {checkingAll ? 'Memeriksa...' : 'Cek Semua Slot'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmRestoreOpen(true)}
+            className="px-4 py-2 rounded-xl border border-[#DFC9A4] bg-[#FFFDF9] hover:border-[#B8894A] text-[#4D443B] text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[#B8894A]" /> Pulihkan 5 Slot Cloudflare
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setEditing({
+                id: makeId('provider'),
+                name: 'Penyedia Kustom Kompatibel OpenAI',
+                providerType: 'openai_compatible',
+                endpoint: 'https://api.example.com/v1',
+                secretEnvRef: 'CUSTOM_AI_API_KEY',
+                textModel: '@cf/meta/llama-3.1-8b-instruct',
+                imageModel: '@cf/black-forest-labs/flux-1-schnell',
+                status: 'standby',
+                dailyLimit: 1000,
+                priority: providers.length + 1,
+                isFallback: true,
+              })
+            }
+            className="px-4 py-2 rounded-xl bg-[#1E1B18] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4 text-[#DFBA74]" /> Daftarkan Penyedia
+          </button>
+        </div>
+      </div>
+
+      {/* Multi-Account Cloudflare Guidance Banner */}
+      <div className="bg-[#FAF3E6] border border-[#E5D2B2] rounded-2xl p-4 text-xs text-[#4D4031] space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-semibold text-[#24201C]">
+            Rotasi Otomatis Hingga 5 Akun Cloudflare Workers AI (Failover Aktif)
+          </p>
+          {activePoolCount !== null && (
+            <span className="font-mono font-semibold text-[#8E652D]">
+              {activePoolCount} / 5 akun siap di server
+            </span>
+          )}
+        </div>
+        <p className="leading-relaxed">
+          Demi keamanan, <strong>token API tidak pernah disimpan di database atau browser</strong>. Tambahkan pasangan variabel berikut di <strong>Environment Variables Netlify</strong> (atau <strong>.env</strong> lokal / <strong>Secrets</strong>): Slot #1 memakai <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_ACCOUNT_ID</code> &amp; <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_API_TOKEN</code>, Slot #2–#5 menambahkan akhiran <code className="font-mono bg-white/70 px-1 rounded">_2</code> hingga <code className="font-mono bg-white/70 px-1 rounded">_5</code>. Server otomatis merotasi kuota dan berpindah akun jika salah satu akun mencapai batas.
+        </p>
       </div>
 
       {editing && (
@@ -789,7 +891,7 @@ export const AdminAiProviderManagement: React.FC<{
               type="text"
               value={editing.secretEnvRef || ''}
               onChange={(e) => setEditing({ ...editing, secretEnvRef: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') })}
-              placeholder="Nama Env Secret Server (cth. GEMINI_API_KEY)"
+              placeholder="Nama Env Secret Server (cth. CLOUDFLARE_API_TOKEN)"
               className="px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white font-mono"
             />
             <input
@@ -853,7 +955,12 @@ export const AdminAiProviderManagement: React.FC<{
                 </div>
                 <div>
                   <span className="text-[#756B61]">Ref Env Secret</span>
-                  <p className="font-mono font-medium text-[#24201C]">{p.secretEnvRef || 'GEMINI_API_KEY'}</p>
+                  <p className="font-mono font-medium text-[#24201C] break-all">{p.secretEnvRef || 'CLOUDFLARE_API_TOKEN'}</p>
+                  {getPairedAccountEnv(p.secretEnvRef) && (
+                    <p className="font-mono text-[10px] text-[#756B61] mt-0.5 break-all">
+                      + {getPairedAccountEnv(p.secretEnvRef)}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <span className="text-[#756B61]">Kuota Harian</span>
@@ -862,7 +969,12 @@ export const AdminAiProviderManagement: React.FC<{
               </div>
               {h && (
                 <p className={`text-[11px] font-medium ${h.status === 'healthy' ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  Cek Koneksi: {h.status === 'healthy' ? 'Secret server terkonfigurasi & siap' : 'Secret lingkungan belum tersedia di server'}
+                  Cek Koneksi:{' '}
+                  {h.status === 'healthy'
+                    ? 'Token & Account ID terkonfigurasi siap digunakan'
+                    : h.pairedAccountEnv && h.accountIdValid === false
+                      ? `Pasangan ${h.pairedAccountEnv} atau ${p.secretEnvRef} belum valid di server`
+                      : 'Secret lingkungan belum tersedia di server'}
                 </p>
               )}
               <div className="flex items-center justify-end gap-2 pt-1">
@@ -885,6 +997,33 @@ export const AdminAiProviderManagement: React.FC<{
           );
         })}
       </div>
+
+      {providers.length === 0 && (
+        <div className="bg-[#FFFDF9] border border-dashed border-[#DFC9A4] rounded-2xl p-8 text-center space-y-3">
+          <p className="text-sm font-medium text-[#24201C]">Daftar penyedia AI sedang kosong.</p>
+          <p className="text-xs text-[#756B61]">
+            Klik tombol di bawah untuk memulihkan Cloudflare Workers AI dan Google Gemini (cadangan).
+          </p>
+          <button
+            type="button"
+            onClick={() => setConfirmRestoreOpen(true)}
+            className="px-4 py-2 rounded-xl bg-[#B8894A] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Pulihkan Daftar Bawaan
+          </button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmRestoreOpen}
+        title="Pulihkan 5 Slot Cloudflare + Gemini?"
+        description="Daftar bawaan berisi 5 slot akun Cloudflare Workers AI (CLOUDFLARE_API_TOKEN s.d. _5) dengan rotasi otomatis serta Google Gemini sebagai cadangan akan disimpan ke Firestore."
+        confirmLabel="Ya, Pulihkan"
+        cancelLabel="Batal"
+        busy={restoring}
+        onConfirm={handleRestoreDefaults}
+        onCancel={() => setConfirmRestoreOpen(false)}
+      />
     </div>
   );
 };

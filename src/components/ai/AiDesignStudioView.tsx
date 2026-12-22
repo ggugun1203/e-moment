@@ -2,23 +2,28 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Check,
+  ImagePlus,
   Loader2,
   Palette,
   RefreshCw,
   Sliders,
   Sparkles,
+  Trash2,
   Wand2,
 } from 'lucide-react';
 import {
   AiDesignResult,
   InvitationDoc,
+  SectionBackgroundConfig,
   TemplateConfig,
   UserProfile,
 } from '../../types';
 import {
+  AiFreshImageResult,
   AiStatusResponse,
   fetchAiProviderStatus,
   requestAiDesign,
+  requestAiFreshImage,
 } from '../../services/apiClient';
 import { logAiUsage } from '../../services/firestoreService';
 import { resolveTemplateById } from '../../data/templateRegistry';
@@ -39,11 +44,32 @@ interface AiDesignStudioViewProps {
   }) => Promise<void>;
 }
 
+const DISPLAY_FONT_MAP: Record<string, string> = {
+  'Playfair Display': '"Playfair Display", Georgia, serif',
+  'Cormorant Garamond': '"Cormorant Garamond", Georgia, serif',
+  'Great Vibes': '"Great Vibes", cursive',
+  'Alex Brush': '"Alex Brush", cursive',
+  Cinzel: '"Cinzel", Georgia, serif',
+  'Bodoni Moda': '"Bodoni Moda", Georgia, serif',
+  'Plus Jakarta Sans': '"Plus Jakarta Sans", sans-serif',
+};
+
+const BODY_FONT_MAP: Record<string, string> = {
+  'Plus Jakarta Sans': '"Plus Jakarta Sans", sans-serif',
+  'Cormorant Garamond': '"Cormorant Garamond", Georgia, serif',
+  Lora: '"Lora", Georgia, serif',
+  'DM Sans': '"DM Sans", sans-serif',
+  Poppins: '"Poppins", sans-serif',
+  'Playfair Display': '"Playfair Display", Georgia, serif',
+};
+
 const PROMPT_PRESETS = [
-  'Buat undangan pernikahan elegan dengan bunga mawar putih, ornamen emas sampanye, latar putih gading, tipografi mewah dan suasana romantis.',
+  'Undangan taman bunga sakura fajar bernuansa pink blush lembut, kaligrafi romantis, kelopak bergoyang halus dan suasana Jepang.',
+  'Undangan pegunungan berkabut biru hidrangea yang sejuk dan elegan dengan bingkai oktagon ganda, font Cinzel klasik.',
+  'Undangan perbukitan lavender ungu Provence yang manis dan hangat dengan aksen sampanye dan bunga chamomile.',
   'Rancang undangan pernikahan Islami mewah bernuansa hijau zamrud beludru dengan bingkai lengkung mihrab emas dan atmosfer sakral.',
-  'Undangan pernikahan rumah kaca botani minimalis dengan nuansa hijau sage zaitun, kanvas linen cerah, dan tata letak editorial modern.',
-  'Undangan pernikahan rustic terakota khas Ubud dengan tekstur kertas katun hangat, rangkaian daun kering, dan kehangatan senja.',
+  'Undangan pernikahan adat Jawa keraton warna cokelat sogan hangat dengan ornamen batik sudut dan nuansa anggun berwibawa.',
+  'Undangan pernikahan editorial monokrom bergaya majalah Vogue modern dengan font Bodoni Moda tajam dan ruang putih lega.',
 ];
 
 export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
@@ -68,6 +94,11 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
 
   const [providerStatus, setProviderStatus] = useState<AiStatusResponse | null>(null);
   const [useDemoMode, setUseDemoMode] = useState(false);
+  const [freshMode, setFreshMode] = useState(true);
+  const [imageOverlayTone, setImageOverlayTone] = useState<'light' | 'dark'>('light');
+  const [freshImage, setFreshImage] = useState<AiFreshImageResult | null>(null);
+  const [imageLoading, setImageLoading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [regenTarget, setRegenTarget] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -92,6 +123,65 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
       .catch(() => setProviderStatus(null));
   }, []);
 
+  const generateFreshBackdrop = async (opts?: {
+    overrideMainColor?: string;
+    overrideSecondaryColor?: string;
+    overrideTone?: 'light' | 'dark';
+  }) => {
+    setImageLoading(true);
+    setImageError(null);
+    setAppliedSuccess(false);
+    const tone = opts?.overrideTone || imageOverlayTone;
+    try {
+      const seed = Math.floor(Math.random() * 1000000) + (Date.now() % 1000);
+      const imgRes = await requestAiFreshImage({
+        prompt,
+        stylePreference,
+        mainColor: opts?.overrideMainColor || result?.palette.primary || mainColor,
+        secondaryColor: opts?.overrideSecondaryColor || result?.palette.secondary || secondaryColor,
+        backgroundPreference,
+        decorativePreference,
+        overlayTone: tone,
+        variationSeed: seed,
+      });
+      setFreshImage(imgRes);
+      logAiUsage({
+        userId: user.uid,
+        providerId: `cloudflare-slot-${imgRes.slotIndex}`,
+        model: imgRes.model,
+        promptSummary: `[Latar Fresh AI] ${prompt.slice(0, 180)}`,
+        mode: 'live_api',
+        status: 'success',
+        estimatedCostUsd: 0,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal membuat gambar latar AI.';
+      setImageError(msg);
+      logAiUsage({
+        userId: user.uid,
+        providerId: providerStatus?.primaryProvider.id || 'cloudflare-workers-ai',
+        model: providerStatus?.imageModel || '@cf/black-forest-labs/flux-1-schnell',
+        promptSummary: `[Latar Fresh AI] ${prompt.slice(0, 180)}`,
+        mode: 'live_api',
+        status: 'error',
+        estimatedCostUsd: 0,
+      });
+    } finally {
+      setImageLoading(false);
+    }
+  };
+
+  const inferOverlayTone = (bgHex: string, bgType?: string): 'light' | 'dark' => {
+    if (bgType === 'dark-velvet') return 'dark';
+    const m = bgHex.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+    if (!m) return 'light';
+    const r = parseInt(m[1], 16);
+    const g = parseInt(m[2], 16);
+    const b = parseInt(m[3], 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance < 0.48 ? 'dark' : 'light';
+  };
+
   const runGeneration = async (
     elementToRegenerate: 'all' | 'palette' | 'typography' | 'wording' | 'layout' | 'cover' = 'all',
     forceDemo = useDemoMode
@@ -102,6 +192,7 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
     setAppliedSuccess(false);
 
     try {
+      const variationSeed = Math.floor(Math.random() * 100000) + Date.now() % 1000;
       const data = await requestAiDesign({
         prompt,
         stylePreference,
@@ -113,6 +204,9 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
         layoutPreference,
         animationPreference,
         elementToRegenerate,
+        variationSeed,
+        previousConceptTitle: result?.conceptTitle,
+        previousTemplateId: result?.recommendedTemplateId,
         demoMode: forceDemo,
       });
 
@@ -131,11 +225,27 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
         });
       } else {
         setResult(data);
+        const inferredTone = inferOverlayTone(data.palette.background, data.background.type);
+        setImageOverlayTone(inferredTone);
+
+        // When Fresh Mode is enabled and Cloudflare image generation is available, also create a brand-new Flux backdrop!
+        if (freshMode && !forceDemo && providerStatus?.imageGenerationAvailable) {
+          void generateFreshBackdrop({
+            overrideMainColor: data.palette.primary,
+            overrideSecondaryColor: data.palette.secondary,
+            overrideTone: inferredTone,
+          });
+        }
       }
+
+      const activeProviderId =
+        data.mode === 'live_api'
+          ? providerStatus?.primaryProvider.id || 'cloudflare-workers-ai'
+          : 'local-demo';
 
       logAiUsage({
         userId: user.uid,
-        providerId: data.mode === 'live_api' ? 'provider-gemini-primary' : 'local-demo',
+        providerId: activeProviderId,
         model: data.model,
         promptSummary: prompt.slice(0, 220),
         mode: data.mode,
@@ -147,8 +257,8 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
       setErrorMsg(message);
       logAiUsage({
         userId: user.uid,
-        providerId: 'provider-gemini-primary',
-        model: providerStatus?.primaryProvider.model || 'gemini-helium',
+        providerId: providerStatus?.primaryProvider.id || 'cloudflare-workers-ai',
+        model: providerStatus?.primaryProvider.model || '@cf/meta/llama-3.1-8b-instruct',
         promptSummary: prompt.slice(0, 220),
         mode: forceDemo ? 'demo_mode' : 'live_api',
         status: 'error',
@@ -160,28 +270,53 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
     }
   };
 
+  const buildFreshSectionBackgrounds = (): InvitationDoc['styleOverrides'] => {
+    if (!freshImage) return {};
+    const cfg: SectionBackgroundConfig = {
+      imageUrl: '$SHARED$',
+      overlayTone: imageOverlayTone,
+      overlayOpacity: imageOverlayTone === 'dark' ? 0.52 : 0.44,
+      blurPx: 0,
+    };
+    return {
+      backgroundImage: freshImage.imageDataUrl,
+      sectionBackgrounds: {
+        couple_intro: cfg,
+        profiles: cfg,
+        love_story: cfg,
+        closing: cfg,
+      },
+    };
+  };
+
   const handleApply = async () => {
     if (!result || !activeInvitation) return;
     setApplying(true);
     try {
-      const fontMap: Record<string, string> = {
-        'Playfair Display': '"Playfair Display", Georgia, serif',
-        'Cormorant Garamond': '"Cormorant Garamond", Georgia, serif',
-        'Plus Jakarta Sans': '"Plus Jakarta Sans", sans-serif',
-      };
+      const existingSectionBgs = activeInvitation.styleOverrides?.sectionBackgrounds;
       await onApplyAiStyle({
         templateId: result.recommendedTemplateId,
         styleOverrides: {
+          freshAiMode: freshMode,
           primaryColor: result.palette.primary,
           secondaryColor: result.palette.secondary,
           backgroundColor: result.palette.background,
           surfaceColor: result.palette.surface,
           textColor: result.palette.text,
-          displayFont: fontMap[result.typography.displayFont] || '"Playfair Display", Georgia, serif',
-          bodyFont: fontMap[result.typography.bodyFont] || '"Plus Jakarta Sans", sans-serif',
+          displayFont: DISPLAY_FONT_MAP[result.typography.displayFont] || '"Playfair Display", Georgia, serif',
+          bodyFont: BODY_FONT_MAP[result.typography.bodyFont] || '"Plus Jakarta Sans", sans-serif',
           spacing: result.layout.spacing,
           ornamentMotif: result.decorative.ornament,
           animationPreset: result.animation,
+          ...(freshMode
+            ? freshImage
+              ? buildFreshSectionBackgrounds()
+              : { backgroundImage: undefined, sectionBackgrounds: {} }
+            : freshImage
+              ? buildFreshSectionBackgrounds()
+              : existingSectionBgs
+                ? { sectionBackgrounds: existingSectionBgs }
+                : {}),
         },
         applyWording: includeWordingOnApply,
         wording: result.wording,
@@ -203,14 +338,22 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
         templateId: previewTemplate.id,
         styleOverrides: result
           ? {
+              freshAiMode: freshMode,
               primaryColor: result.palette.primary,
               secondaryColor: result.palette.secondary,
               backgroundColor: result.palette.background,
               surfaceColor: result.palette.surface,
               textColor: result.palette.text,
+              displayFont: DISPLAY_FONT_MAP[result.typography.displayFont] || undefined,
+              bodyFont: BODY_FONT_MAP[result.typography.bodyFont] || undefined,
               spacing: result.layout.spacing,
               ornamentMotif: result.decorative.ornament,
               animationPreset: result.animation,
+              ...(freshImage
+                ? buildFreshSectionBackgrounds()
+                : freshMode
+                  ? { backgroundImage: undefined, sectionBackgrounds: {} }
+                  : {}),
             }
           : activeInvitation.styleOverrides,
         content:
@@ -239,12 +382,17 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
         </div>
 
         {/* Honest Provider Connectivity Bar */}
-        <div className="flex items-center gap-3 bg-[#FFFDF9] border border-[#EAE1D3] rounded-xl px-4 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-3 bg-[#FFFDF9] border border-[#EAE1D3] rounded-xl px-4 py-2 text-xs">
           <div>
             <span className="text-[#756B61]">Penyedia: </span>
             <strong className="text-[#24201C]">
               {providerStatus?.primaryProvider.configured
-                ? `${providerStatus.primaryProvider.name} (${providerStatus.primaryProvider.model})`
+                ? `${providerStatus.primaryProvider.name}${
+                    typeof providerStatus.configuredAccountCount === 'number' &&
+                    providerStatus.configuredAccountCount > 0
+                      ? ` · ${providerStatus.configuredAccountCount}/${providerStatus.maxAccountSlots || 5} akun`
+                      : ''
+                  }`
                 : 'Belum Ada Kunci API Aktif'}
             </strong>
           </div>
@@ -414,9 +562,48 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
             </div>
           </div>
 
+          {/* Mode Switch: Fresh AI Theme vs Follow Base Template */}
+          <div className="pt-4 border-t border-[#EFE7DA] space-y-2 text-xs">
+            <label className="font-semibold text-[#24201C] block">Mode Pembuatan Tema</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setFreshMode(true)}
+                className={`p-2.5 rounded-xl border text-left transition-colors ${
+                  freshMode
+                    ? 'border-[#B8894A] bg-[#FAF3E6] text-[#24201C]'
+                    : 'border-[#E4D9C7] bg-white text-[#6B6156]'
+                }`}
+              >
+                <p className="font-semibold inline-flex items-center gap-1">
+                  <ImagePlus className="w-3.5 h-3.5 text-[#B8894A]" /> Tema Baru Fresh
+                </p>
+                <p className="text-[11px] text-[#756B61] mt-0.5">
+                  Buat gambar latar orisinal baru via AI Flux
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFreshMode(false)}
+                className={`p-2.5 rounded-xl border text-left transition-colors ${
+                  !freshMode
+                    ? 'border-[#B8894A] bg-[#FAF3E6] text-[#24201C]'
+                    : 'border-[#E4D9C7] bg-white text-[#6B6156]'
+                }`}
+              >
+                <p className="font-semibold inline-flex items-center gap-1">
+                  <Palette className="w-3.5 h-3.5 text-[#B8894A]" /> Ikuti Template
+                </p>
+                <p className="text-[11px] text-[#756B61] mt-0.5">
+                  Ubah warna, font &amp; teks di template ada
+                </p>
+              </button>
+            </div>
+          </div>
+
           <button
             type="button"
-            disabled={loading}
+            disabled={loading || imageLoading}
             onClick={() => runGeneration('all', useDemoMode)}
             className="w-full py-3 px-5 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
           >
@@ -425,7 +612,13 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
             ) : (
               <Sparkles className="w-4 h-4" />
             )}
-            <span>{useDemoMode ? 'Hasilkan Konsep Demo Lokal' : 'Hasilkan dengan Penyedia AI'}</span>
+            <span>
+              {useDemoMode
+                ? 'Hasilkan Konsep Demo Lokal'
+                : freshMode
+                  ? 'Hasilkan Tema Fresh + Latar AI'
+                  : 'Hasilkan dengan Penyedia AI'}
+            </span>
           </button>
 
           {errorMsg && (
@@ -538,14 +731,146 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
                       Buat Ulang
                     </button>
                   </div>
-                  <p className="text-[#595047]">
-                    Template Dasar: <strong>{previewTemplate.name}</strong>
-                  </p>
+                  <div className="space-y-2">
+                    {freshMode ? (
+                      <>
+                        <label className="block text-[11px] text-[#756B61]">
+                          Ornamen Vektor Fresh (tanpa aset gambar template lama):
+                        </label>
+                        <select
+                          value={result.decorative.ornament}
+                          onChange={(e) =>
+                            setResult({
+                              ...result,
+                              decorative: {
+                                ...result.decorative,
+                                ornament: e.target.value as AiDesignResult['decorative']['ornament'],
+                              },
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white text-xs font-medium text-[#24201C]"
+                        >
+                          <option value="white-roses">Bunga Mawar Halus</option>
+                          <option value="gold-filigree">Filigri Emas Klasik</option>
+                          <option value="minimal-line">Garis Minimalis</option>
+                          <option value="blush-petals">Kelopak Sakura Blush</option>
+                          <option value="rustic-wreath">Ranting Rustic</option>
+                          <option value="olive-botanical">Daun Zaitun Botani</option>
+                          <option value="batik-corner">Sudut Batik Keraton</option>
+                          <option value="islamic-arch">Lengkung Mihrab Islami</option>
+                          <option value="editorial-rule">Garis Editorial Majalah</option>
+                          <option value="songket-crest">Medali Songket</option>
+                        </select>
+                      </>
+                    ) : (
+                      <>
+                        <label className="block text-[11px] text-[#756B61]">
+                          Template Dasar (bisa diganti bebas untuk melihat variasi):
+                        </label>
+                        <select
+                          value={result.recommendedTemplateId}
+                          onChange={(e) =>
+                            setResult({
+                              ...result,
+                              recommendedTemplateId: e.target.value,
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white text-xs font-medium text-[#24201C]"
+                        >
+                          {templates.map((tpl) => (
+                            <option key={tpl.id} value={tpl.id}>
+                              {tpl.name}
+                            </option>
+                          ))}
+                        </select>
+                      </>
+                    )}
+                  </div>
                   <p className="text-[#595047]">
                     Judul: <strong>{result.typography.displayFont}</strong> · Isi:{' '}
-                    <strong>{result.typography.bodyFont}</strong>
+                    <strong>{result.typography.bodyFont}</strong> · Animasi:{' '}
+                    <strong>{result.animation}</strong>
                   </p>
                   <p className="text-[#756B61]">{result.typography.styleNote}</p>
+                </div>
+
+                {/* Fresh AI Custom Backdrop Generator (Cloudflare Flux) */}
+                <div className="pt-3 border-t border-[#EFE7DA] text-xs space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#24201C] inline-flex items-center gap-1.5">
+                      <ImagePlus className="w-3.5 h-3.5 text-[#A67C3D]" /> Latar Gambar Orisinal (Fresh AI)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={imageOverlayTone}
+                        onChange={(e) => setImageOverlayTone(e.target.value as 'light' | 'dark')}
+                        className="px-2 py-1 rounded-lg border border-[#E4D9C7] bg-white text-[11px]"
+                        aria-label="Nuansa kecerahan latar"
+                      >
+                        <option value="light">Latar Terang Pastel</option>
+                        <option value="dark">Latar Gelap Mewah</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={imageLoading}
+                        onClick={() => generateFreshBackdrop()}
+                        className="px-2.5 py-1 rounded-lg bg-[#FAF3E6] border border-[#DFC9A4] hover:border-[#B8894A] text-[#5D431E] font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                      >
+                        {imageLoading ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="w-3 h-3" />
+                        )}
+                        {freshImage ? 'Buat Ulang Gambar' : 'Buat Gambar Latar'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {imageLoading && (
+                    <div className="flex items-center gap-2 p-3 rounded-xl bg-[#FAF7F2] border border-[#EFE7DA] text-[#6B6156]">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#B8894A] shrink-0" />
+                      <span>Melukis latar undangan orisinal baru dengan Cloudflare Flux...</span>
+                    </div>
+                  )}
+
+                  {imageError && (
+                    <p className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                      {imageError}
+                    </p>
+                  )}
+
+                  {freshImage && !imageLoading && (
+                    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE7DA]">
+                      <img
+                        src={freshImage.imageDataUrl}
+                        alt="Latar undangan hasil AI"
+                        className="w-14 h-20 object-cover rounded-lg border border-black/10 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="font-medium text-[#24201C]">
+                          Aktif di Sampul, Pembukaan, Profil, Kisah &amp; Penutup
+                        </p>
+                        <p className="text-[11px] text-[#756B61] truncate">
+                          {freshImage.provider} · {freshImage.model}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setFreshImage(null)}
+                          className="text-[11px] text-red-700 hover:underline inline-flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3 h-3" /> Lepas Gambar Latar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {!freshImage && !imageLoading && !imageError && (
+                    <p className="text-[11px] text-[#756B61]">
+                      {providerStatus?.imageGenerationAvailable
+                        ? 'Klik “Buat Gambar Latar” untuk melukis ilustrasi latar baru yang benar-benar unik dan bukan berasal dari template lama.'
+                        : 'Tambahkan minimal 1 pasang CLOUDFLARE_ACCOUNT_ID dan CLOUDFLARE_API_TOKEN di server agar AI dapat melukis gambar latar baru (Flux).'}
+                    </p>
+                  )}
                 </div>
 
                 {/* Editable Wording */}
@@ -641,7 +966,7 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
       <ConfirmDialog
         open={confirmApplyOpen}
         title="Terapkan Gaya Desain AI?"
-        description={`Palet warna, tipografi, ornamen, dan animasi dari hasil AI akan diterapkan ke undangan "${activeInvitation?.title || 'Undangan Aktif'}"${includeWordingOnApply ? ' beserta kutipan & headline pembuka' : ''}.`}
+        description={`Palet warna, tipografi, ornamen, dan animasi dari hasil AI${freshImage ? ' beserta gambar latar orisinal baru' : ''} akan diterapkan ke undangan "${activeInvitation?.title || 'Undangan Aktif'}"${includeWordingOnApply ? ' dan kutipan pembuka' : ''}.`}
         confirmLabel="Ya, Terapkan"
         tone="default"
         busy={applying}

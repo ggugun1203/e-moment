@@ -9,7 +9,21 @@ export interface AiStatusResponse {
     configured: boolean;
     status: 'connected' | 'not_configured';
   };
+  configuredAccountCount?: number;
+  maxAccountSlots?: number;
+  imageGenerationAvailable?: boolean;
+  imageModel?: string;
   fallbackDemoAvailable: boolean;
+}
+
+export interface AiFreshImageResult {
+  mode: 'live_api';
+  provider: string;
+  model: string;
+  slotIndex: number;
+  imageDataUrl: string;
+  overlayTone: 'dark' | 'light';
+  promptUsed: string;
 }
 
 export async function fetchAiProviderStatus(): Promise<AiStatusResponse> {
@@ -31,6 +45,9 @@ export async function requestAiDesign(payload: {
   layoutPreference?: string;
   animationPreference?: string;
   elementToRegenerate?: 'all' | 'palette' | 'typography' | 'wording' | 'layout' | 'cover';
+  variationSeed?: number;
+  previousConceptTitle?: string;
+  previousTemplateId?: string;
   demoMode?: boolean;
 }): Promise<AiDesignResult> {
   const res = await fetch('/api/ai/generate-design', {
@@ -45,6 +62,30 @@ export async function requestAiDesign(payload: {
     throw err;
   }
   return data as AiDesignResult;
+}
+
+export async function requestAiFreshImage(payload: {
+  prompt: string;
+  stylePreference?: string;
+  mainColor?: string;
+  secondaryColor?: string;
+  backgroundPreference?: string;
+  decorativePreference?: string;
+  overlayTone?: 'dark' | 'light';
+  variationSeed?: number;
+}): Promise<AiFreshImageResult> {
+  const res = await fetch('/api/ai/generate-image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data.error || 'Pembuatan latar gambar AI gagal.') as Error & { code?: string };
+    err.code = data.code;
+    throw err;
+  }
+  return data as AiFreshImageResult;
 }
 
 export async function validateSubscriptionAction(params: {
@@ -77,6 +118,10 @@ export async function testAdminAiProvider(params: {
   providerType: string;
 }): Promise<{
   envRef: string;
+  pairedAccountEnv?: string;
+  accountIdValid?: boolean;
+  slotIndex?: number;
+  configuredAccountCount?: number;
   providerType: string;
   configured: boolean;
   status: 'healthy' | 'missing_secret';

@@ -720,6 +720,21 @@ export async function adminSaveAiProvider(provider: AiProviderDoc): Promise<void
   }
 }
 
+export async function adminRestoreDefaultAiProviders(): Promise<void> {
+  try {
+    await Promise.all(
+      DEFAULT_AI_PROVIDERS.map((provider) =>
+        setDoc(doc(db, 'aiProviders', provider.id), {
+          ...provider,
+          updatedAt: serverTimestamp(),
+        })
+      )
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'aiProviders');
+  }
+}
+
 export async function logAiUsage(log: Omit<AiUsageLogDoc, 'id' | 'createdAt'>): Promise<void> {
   const id = makeId('ailog');
   try {

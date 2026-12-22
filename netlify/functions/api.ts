@@ -1,8 +1,10 @@
 import {
   AiDesignRequest,
+  AiImageRequest,
   handleAdminTestProvider,
   handleAiStatus,
   handleGenerateDesign,
+  handleGenerateFreshImage,
   handleHealth,
   handleValidateSubscriptionAction,
 } from '../../server/apiCore';
@@ -65,6 +67,12 @@ export default async function handler(req: Request): Promise<Response> {
     if (method === 'POST' && route === '/ai/generate-design') {
       const body = await parseJsonBody(req);
       const res = await handleGenerateDesign(body as AiDesignRequest | null);
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/ai/generate-image') {
+      const body = await parseJsonBody(req);
+      const res = await handleGenerateFreshImage(body as AiImageRequest | null);
       return jsonResponse(res.status, res.body);
     }
 

@@ -43,6 +43,7 @@ import {
 import { resolveTemplateById, TEMPLATE_CATEGORY_LABELS } from '../../data/templateRegistry';
 import { InvitationRenderer } from '../invitation/InvitationRenderer';
 import { SafeImage } from '../invitation/TemplateOrnaments';
+import { TemplateSplashThumbnail } from '../templates/TemplateSplashThumbnail';
 
 interface DashboardOverviewProps {
   user: UserProfile;
@@ -348,23 +349,18 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                     className="aspect-[3/4] relative overflow-hidden"
                     style={{ backgroundColor: tpl.theme.background }}
                   >
-                    <SafeImage
-                      src={tpl.thumbnail}
-                      alt={tpl.name}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent pointer-events-none" />
-                    <div className="absolute inset-x-0 bottom-0 p-2.5 text-left text-white pointer-events-none">
-                      <span
-                        className="block text-sm leading-tight drop-shadow-sm"
-                        style={{ fontFamily: tpl.typography.displayFont }}
-                      >
-                        {activeInvitation?.content.groomName || 'Rizky'} &amp;{' '}
-                        {activeInvitation?.content.brideName || 'Sinta'}
-                      </span>
+                    <div className="w-full h-full transition-transform duration-500 group-hover:scale-[1.03]">
+                      <TemplateSplashThumbnail
+                        template={tpl}
+                        groomName={activeInvitation?.content.groomName || 'Rizky'}
+                        brideName={activeInvitation?.content.brideName || 'Sinta'}
+                        coverPhoto={activeInvitation?.content.coverPhoto || undefined}
+                        showPhoneFrame
+                        animated={false}
+                      />
                     </div>
                     {selected && (
-                      <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#B8894A] text-white flex items-center justify-center shadow">
+                      <span className="absolute top-2 right-2 z-20 w-5 h-5 rounded-full bg-[#B8894A] text-white flex items-center justify-center shadow">
                         <Check className="w-3 h-3" />
                       </span>
                     )}

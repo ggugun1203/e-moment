@@ -36,6 +36,16 @@ export const GENERATED_ASSETS = {
   avatarBride: '/src/assets/images/avatar_bride.jpg',
   brandIcon: '/src/assets/images/emoment_icon.jpg',
   brandBanner: '/src/assets/images/emoment_og_banner.jpg',
+  tplPearlClassic: '/src/assets/images/tpl_pearl_classic_1797960894523.jpg',
+  tplBurgundyLuxury: '/src/assets/images/tpl_burgundy_luxury_1797960893935.jpg',
+  tplNordicMinimal: '/src/assets/images/tpl_nordic_minimal_1797960892966.jpg',
+  tplCamelliaFloral: '/src/assets/images/tpl_camellia_floral_1797960895727.jpg',
+  tplPinewoodRustic: '/src/assets/images/tpl_pinewood_rustic_1797960894969.jpg',
+  tplJadeBotanical: '/src/assets/images/tpl_jade_botanical_1797960920944.jpg',
+  tplSundaTraditional: '/src/assets/images/tpl_sunda_traditional_1797960923000.jpg',
+  tplCordobaIslamic: '/src/assets/images/tpl_cordoba_islamic_1797960922941.jpg',
+  tplChampagneModern: '/src/assets/images/tpl_champagne_modern_1797960922820.jpg',
+  tplMinangHeritage: '/src/assets/images/tpl_minang_heritage_1797960924863.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [

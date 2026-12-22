@@ -14,6 +14,7 @@ import {
   Image as ImageIcon,
   MapPin,
   Maximize2,
+  Menu,
   MessageCircle,
   Minimize2,
   Music,
@@ -291,17 +292,18 @@ const ScrollRevealSection: React.FC<{
       const rect = el.getBoundingClientRect();
       if (scrollRoot) {
         const rootRect = scrollRoot.getBoundingClientRect();
-        const triggerLine = rootRect.top + rootRect.height * 0.84;
+        // Activate only once section top reaches the middle band of the scroll viewport
+        const triggerLine = rootRect.top + rootRect.height * 0.56;
         const nearBottom =
-          scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 72;
+          scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 48;
         if (rect.top <= triggerLine || nearBottom) {
           setVisible(true);
           return true;
         }
       } else {
-        const triggerLine = window.innerHeight * 0.84;
+        const triggerLine = window.innerHeight * 0.56;
         const nearBottom =
-          window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 72;
+          window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 48;
         if (rect.top <= triggerLine || nearBottom) {
           setVisible(true);
           return true;
@@ -310,7 +312,7 @@ const ScrollRevealSection: React.FC<{
       return false;
     };
 
-    // Viewport observer triggers per-element entrances while section wrapper stays completely stationary
+    // Viewport observer triggers per-element entrances once the section enters the middle of the screen
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -322,7 +324,7 @@ const ScrollRevealSection: React.FC<{
       },
       {
         root: scrollRoot,
-        rootMargin: '-12% 0px -12% 0px',
+        rootMargin: '0px 0px -44% 0px',
         threshold: 0.01,
       }
     );
@@ -343,7 +345,7 @@ const ScrollRevealSection: React.FC<{
         observer.disconnect();
         scrollTarget.removeEventListener('scroll', onScroll);
       }
-    }, 100);
+    }, 120);
 
     return () => {
       observer.disconnect();
@@ -410,13 +412,37 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   onOpenedChange,
 }) => {
   const overrides = invitation.styleOverrides || {};
+  const isFreshAi = Boolean(overrides.freshAiMode);
+  const effectiveHeroVariant = isFreshAi
+    ? overrides.ornamentMotif === 'minimal-line' || overrides.ornamentMotif === 'editorial-rule'
+      ? 'minimal-monogram'
+      : 'framed-arch'
+    : template.layout.heroVariant;
+
+  const bgHex = overrides.backgroundColor || template.theme.background;
+  const computedDark = (() => {
+    const m = bgHex?.trim().match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+    if (!m) return null;
+    const lum =
+      (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255;
+    return lum < 0.48;
+  })();
+  const effectiveIsDark = isFreshAi ? (computedDark ?? template.theme.isDark) : template.theme.isDark;
+  const primaryColor = overrides.primaryColor || template.theme.primary;
   const mergedTheme = {
     ...template.theme,
-    primary: overrides.primaryColor || template.theme.primary,
+    primary: primaryColor,
     secondary: overrides.secondaryColor || template.theme.secondary,
-    background: overrides.backgroundColor || template.theme.background,
+    background: bgHex,
     surface: overrides.surfaceColor || template.theme.surface,
     text: overrides.textColor || template.theme.text,
+    mutedText: isFreshAi
+      ? effectiveIsDark
+        ? 'rgba(248, 242, 232, 0.8)'
+        : 'rgba(42, 36, 30, 0.72)'
+      : template.theme.mutedText,
+    border: isFreshAi ? `${primaryColor}55` : template.theme.border,
+    isDark: effectiveIsDark,
   };
 
   const displayFont = overrides.displayFont || template.typography.displayFont;
@@ -453,15 +479,23 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const spacing = overrides.spacing || template.layout.spacing;
   const sectionPad = spacing === 'airy' ? 'py-10 px-6' : spacing === 'compact' ? 'py-6 px-5' : 'py-8 px-6';
   const blockDesign = useMemo(
-    () => resolveTemplateBlockDesign(template.layout.heroVariant, invitation.styleOverrides),
-    [template.layout.heroVariant, invitation.styleOverrides]
+    () => resolveTemplateBlockDesign(effectiveHeroVariant, invitation.styleOverrides),
+    [effectiveHeroVariant, invitation.styleOverrides]
   );
 
   const getSectionBackdrop = (sectionId: SectionType): SectionBackgroundConfig | undefined => {
     const customMap = overrides.sectionBackgrounds;
     if (customMap && sectionId in customMap) {
       const custom = customMap[sectionId];
+      if (custom && custom.imageUrl === '$SHARED$') {
+        return overrides.backgroundImage?.trim()
+          ? { ...custom, imageUrl: overrides.backgroundImage }
+          : undefined;
+      }
       return custom && custom.imageUrl.trim() ? custom : undefined;
+    }
+    if (isFreshAi) {
+      return undefined;
     }
     const def = blockDesign.defaultSectionBackgrounds?.[sectionId];
     return def && def.imageUrl.trim() ? def : undefined;
@@ -548,6 +582,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const countdown = useCountdown(invitation.content.weddingDateIso);
   const rootContainerRef = useRef<HTMLDivElement | null>(null);
   const [activeNavId, setActiveNavId] = useState<string>('splash');
+  const [navMenuOpen, setNavMenuOpen] = useState(false);
 
   const navTargets = useMemo(() => {
     const items: Array<{ id: SectionType; label: string; icon: React.ComponentType<{ className?: string }> }> = [];
@@ -754,15 +789,17 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   };
 
   const c = invitation.content;
-  const heroBgImage = overrides.backgroundImage || template.background.imageUrl;
+  const heroBgImage = isFreshAi
+    ? overrides.backgroundImage || ''
+    : overrides.backgroundImage || template.background.imageUrl;
   const coupleMonogram = `${(c.groomName || 'R')[0]} & ${(c.brideName || 'S')[0]}`;
 
-  const isMistyTheme = isMistyBotanicalVariant(template.layout.heroVariant);
-  const mistyPack = getMistyVisualPack(template.layout.heroVariant);
+  const isMistyTheme = !isFreshAi && isMistyBotanicalVariant(effectiveHeroVariant);
+  const mistyPack = getMistyVisualPack(effectiveHeroVariant);
 
   // ==================== OPENING SPLASH SCREEN ====================
   if (!isOpened && splashEnabled) {
-    const isSandBotanical = template.layout.heroVariant === 'sand-botanical';
+    const isSandBotanical = !isFreshAi && effectiveHeroVariant === 'sand-botanical';
 
     if (isMistyTheme) {
       return (
@@ -991,12 +1028,12 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     }
 
     const isArch =
-      template.layout.heroVariant === 'framed-arch' ||
-      template.layout.heroVariant === 'islamic-mihrab' ||
-      template.layout.heroVariant === 'botanical-split';
+      effectiveHeroVariant === 'framed-arch' ||
+      effectiveHeroVariant === 'islamic-mihrab' ||
+      effectiveHeroVariant === 'botanical-split';
     const isEditorial =
-      template.layout.heroVariant === 'editorial-magazine' ||
-      template.layout.heroVariant === 'minimal-monogram';
+      effectiveHeroVariant === 'editorial-magazine' ||
+      effectiveHeroVariant === 'minimal-monogram';
 
     return (
       <div
@@ -1020,7 +1057,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               className="absolute inset-0"
               style={{
                 backgroundColor: mergedTheme.background,
-                opacity: mergedTheme.isDark ? 0.62 : 0.65,
+                opacity: isFreshAi ? (mergedTheme.isDark ? 0.34 : 0.28) : mergedTheme.isDark ? 0.62 : 0.65,
               }}
             />
           </div>
@@ -1485,7 +1522,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         const st = getSectionTheme('couple_intro');
         const bg = getSectionBackdrop('couple_intro');
         const isHighland = isMistyTheme && !bg;
-        const isSand = template.layout.heroVariant === 'sand-botanical' && !bg;
+        const isSand = !isFreshAi && effectiveHeroVariant === 'sand-botanical' && !bg;
         return (
           <ScrollRevealSection
             key={`${section.id}-${animationPreset}`}
@@ -3327,7 +3364,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
       case 'rsvp': {
         const st = getSectionTheme('rsvp');
         const bg = getSectionBackdrop('rsvp');
-        const isSandBotanicalRsvp = template.layout.heroVariant === 'sand-botanical';
+        const isSandBotanicalRsvp = !isFreshAi && effectiveHeroVariant === 'sand-botanical';
         return (
           <ScrollRevealSection
             key={`${section.id}-${animationPreset}`}
@@ -3937,6 +3974,19 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     }
   };
 
+  const navStyle: 'sticky-dock' | 'hamburger-drawer' | 'floating-orb' | 'floating-pill' = isMistyTheme
+    ? 'sticky-dock'
+    : effectiveHeroVariant === 'editorial-magazine' ||
+        effectiveHeroVariant === 'minimal-monogram' ||
+        effectiveHeroVariant === 'botanical-split'
+      ? 'hamburger-drawer'
+      : effectiveHeroVariant === 'royal-crest' ||
+          effectiveHeroVariant === 'islamic-mihrab' ||
+          effectiveHeroVariant === 'javanese-heritage' ||
+          effectiveHeroVariant === 'cultural-medallion'
+        ? 'floating-orb'
+        : 'floating-pill';
+
   const dockBg = isMistyTheme
     ? mistyPack.dockBg
     : mergedTheme.isDark
@@ -3945,6 +3995,8 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const dockBorder = isMistyTheme ? 'rgba(255, 255, 255, 0.2)' : mergedTheme.border;
   const dockText = isMistyTheme || mergedTheme.isDark ? '#F5F7F5' : mergedTheme.text;
   const dockAccent = isMistyTheme ? mistyPack.dockAccent : mergedTheme.primary;
+
+  const hasNavControls = navTargets.length > 1 || (invitation.music?.enabled && hasSection('music'));
 
   return (
     <div
@@ -3957,18 +4009,148 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         ...typographyWeightStyle,
       }}
     >
+      {/* 1. Editorial Hamburger Menu (Top-Right Button + Slide-Over Chapter Drawer) */}
+      {hasNavControls && navStyle === 'hamburger-drawer' && (
+        <>
+          <div
+            className={
+              mode === 'public'
+                ? 'fixed top-3.5 right-3.5 z-40 flex items-center gap-2'
+                : 'sticky top-0 h-0 z-30 flex justify-end pr-3 pt-3 pointer-events-none'
+            }
+          >
+            <div className="pointer-events-auto flex items-center gap-1.5">
+              {invitation.music?.enabled && hasSection('music') && (
+                <button
+                  type="button"
+                  onClick={audio.toggle}
+                  title={invitation.music.trackTitle}
+                  aria-label={audio.playing ? 'Jeda musik pernikahan' : 'Putar musik pernikahan'}
+                  className="w-9 h-9 rounded-full border shadow-sm backdrop-blur-md flex items-center justify-center transition-transform active:scale-95"
+                  style={{
+                    backgroundColor: audio.playing ? mergedTheme.primary : dockBg,
+                    borderColor: dockBorder,
+                    color: audio.playing ? (mergedTheme.isDark ? '#141210' : '#FFFFFF') : dockText,
+                  }}
+                >
+                  {audio.playing ? (
+                    <Volume2 className="w-4 h-4 animate-pulse" />
+                  ) : (
+                    <Music className="w-4 h-4" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setNavMenuOpen(true)}
+                aria-label="Buka menu navigasi undangan"
+                className="w-9 h-9 rounded-full border shadow-sm backdrop-blur-md flex items-center justify-center transition-transform active:scale-95"
+                style={{
+                  backgroundColor: dockBg,
+                  borderColor: dockBorder,
+                  color: dockText,
+                }}
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {navMenuOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex justify-end"
+              onClick={() => setNavMenuOpen(false)}
+            >
+              <aside
+                aria-label="Daftar bab undangan"
+                onClick={(e) => e.stopPropagation()}
+                className="w-72 max-w-[85vw] h-full p-6 flex flex-col justify-between shadow-2xl border-l animate-slide-left"
+                style={{
+                  backgroundColor: mergedTheme.background,
+                  borderColor: mergedTheme.border,
+                  color: mergedTheme.text,
+                }}
+              >
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between pb-4 border-b" style={{ borderColor: mergedTheme.border }}>
+                    <div>
+                      <p className="text-[10px] tracking-[0.24em] uppercase opacity-65">Navigasi</p>
+                      <p className="text-xl font-semibold mt-0.5" style={{ fontFamily: displayFont, color: mergedTheme.primary }}>
+                        {coupleMonogram}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNavMenuOpen(false)}
+                      aria-label="Tutup menu"
+                      className="w-8 h-8 rounded-full border flex items-center justify-center"
+                      style={{ borderColor: mergedTheme.border, color: mergedTheme.text }}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <nav className="space-y-1.5">
+                    {navTargets.map((item, idx) => {
+                      const active = activeNavId === item.id;
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            scrollToInvitationSection(item.id);
+                            setNavMenuOpen(false);
+                          }}
+                          className="w-full px-3.5 py-2.5 rounded-xl flex items-center justify-between text-left transition-colors"
+                          style={{
+                            backgroundColor: active ? `${mergedTheme.primary}1A` : 'transparent',
+                            color: active ? mergedTheme.primary : mergedTheme.text,
+                          }}
+                        >
+                          <span className="inline-flex items-center gap-3 text-sm font-medium">
+                            <span className="font-mono text-[10px] opacity-60">
+                              {String(idx + 1).padStart(2, '0')}
+                            </span>
+                            <span>{item.label}</span>
+                          </span>
+                          <Icon className="w-3.5 h-3.5 opacity-75" />
+                        </button>
+                      );
+                    })}
+                  </nav>
+                </div>
+
+                {mode === 'public' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleFullscreen();
+                      setNavMenuOpen(false);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl border text-xs font-medium inline-flex items-center justify-center gap-2"
+                    style={{ borderColor: mergedTheme.border, color: mergedTheme.text }}
+                  >
+                    {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                    <span>{isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}</span>
+                  </button>
+                )}
+              </aside>
+            </div>
+          )}
+        </>
+      )}
+
       <div className="mx-auto w-full" style={{ maxWidth: mode === 'public' ? '640px' : '100%' }}>
         {enabledSections.map((section) => renderSection(section))}
       </div>
 
-      {/* Sticky Bottom Navigation Dock + Music & Fullscreen Controls */}
-      {(navTargets.length > 1 || (invitation.music?.enabled && hasSection('music'))) && (
+      {/* 2. Misty Sticky Bottom Frosted Glass Dock */}
+      {hasNavControls && navStyle === 'sticky-dock' && (
         <div
           className={
             mode === 'public'
-              ? `fixed bottom-0 inset-x-0 z-40 flex justify-center pointer-events-none ${
-                  isMistyTheme ? 'lg:left-auto lg:right-0 lg:w-[42%] xl:w-[40%]' : ''
-                }`
+              ? 'fixed bottom-0 inset-x-0 z-40 flex justify-center pointer-events-none lg:left-auto lg:right-0 lg:w-[42%] xl:w-[40%]'
               : 'sticky bottom-0 inset-x-0 z-30 flex justify-center pointer-events-none'
           }
         >
@@ -3994,11 +4176,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     onClick={() => scrollToInvitationSection(item.id)}
                     className="flex flex-col items-center justify-center min-w-[46px] px-2 py-1 rounded-xl transition-all shrink-0"
                     style={{
-                      backgroundColor: active
-                        ? isMistyTheme
-                          ? 'rgba(255,255,255,0.16)'
-                          : `${mergedTheme.primary}1F`
-                        : 'transparent',
+                      backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'transparent',
                       color: active ? dockAccent : dockText,
                       opacity: active ? 1 : 0.72,
                     }}
@@ -4028,13 +4206,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   aria-label={audio.playing ? 'Jeda musik pernikahan' : 'Putar musik pernikahan'}
                   className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-transform active:scale-95"
                   style={{
-                    backgroundColor: audio.playing
-                      ? isMistyTheme
-                        ? mistyPack.dockActiveBg
-                        : mergedTheme.primary
-                      : isMistyTheme
-                        ? 'rgba(255,255,255,0.14)'
-                        : `${mergedTheme.primary}1F`,
+                    backgroundColor: audio.playing ? mistyPack.dockActiveBg : 'rgba(255,255,255,0.14)',
                     color: audio.playing ? '#FFFFFF' : dockAccent,
                   }}
                 >
@@ -4054,13 +4226,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   aria-label={isFullscreen ? 'Keluar layar penuh' : 'Mode layar penuh'}
                   className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-transform active:scale-95"
                   style={{
-                    backgroundColor: isFullscreen
-                      ? isMistyTheme
-                        ? mistyPack.dockActiveBg
-                        : mergedTheme.primary
-                      : isMistyTheme
-                        ? 'rgba(255,255,255,0.14)'
-                        : `${mergedTheme.primary}1F`,
+                    backgroundColor: isFullscreen ? mistyPack.dockActiveBg : 'rgba(255,255,255,0.14)',
                     color: isFullscreen ? '#FFFFFF' : dockAccent,
                   }}
                 >
@@ -4073,6 +4239,192 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               )}
             </div>
           </nav>
+        </div>
+      )}
+
+      {/* 3. Classic / Romantic / Fresh AI Centered Floating Capsule Pill */}
+      {hasNavControls && navStyle === 'floating-pill' && (
+        <div
+          className={
+            mode === 'public'
+              ? 'fixed bottom-3 inset-x-3 z-40 flex justify-center pointer-events-none pb-[env(safe-area-inset-bottom)]'
+              : 'sticky bottom-3 inset-x-0 px-3 z-30 flex justify-center pointer-events-none pb-3'
+          }
+        >
+          <nav
+            aria-label="Navigasi kapsul undangan"
+            className="pointer-events-auto max-w-full flex items-center gap-1 px-2 py-1.5 rounded-full border shadow-[0_10px_30px_rgba(0,0,0,0.18)] backdrop-blur-md"
+            style={{
+              backgroundColor: dockBg,
+              borderColor: dockBorder,
+              color: dockText,
+            }}
+          >
+            <div className="min-w-0 flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+              {navTargets.map((item) => {
+                const Icon = item.icon;
+                const active = activeNavId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => scrollToInvitationSection(item.id)}
+                    title={item.label}
+                    aria-label={item.label}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all shrink-0"
+                    style={{
+                      backgroundColor: active ? mergedTheme.primary : 'transparent',
+                      color: active ? (mergedTheme.isDark ? '#141210' : '#FFFFFF') : dockText,
+                      opacity: active ? 1 : 0.72,
+                    }}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {active && (
+                      <span className="text-[10px] font-medium leading-none whitespace-nowrap">
+                        {item.label}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {invitation.music?.enabled && hasSection('music') && (
+              <button
+                type="button"
+                onClick={audio.toggle}
+                title={invitation.music.trackTitle}
+                aria-label={audio.playing ? 'Jeda musik pernikahan' : 'Putar musik pernikahan'}
+                className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 ml-0.5"
+                style={{
+                  backgroundColor: audio.playing ? mergedTheme.primary : `${mergedTheme.primary}1F`,
+                  color: audio.playing ? (mergedTheme.isDark ? '#141210' : '#FFFFFF') : dockAccent,
+                }}
+              >
+                {audio.playing ? (
+                  <Volume2 className="w-3.5 h-3.5 animate-pulse" />
+                ) : (
+                  <Music className="w-3.5 h-3.5" />
+                )}
+              </button>
+            )}
+
+            {mode === 'public' && (
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? 'Keluar layar penuh' : 'Mode layar penuh'}
+                aria-label={isFullscreen ? 'Keluar layar penuh' : 'Mode layar penuh'}
+                className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
+                style={{
+                  backgroundColor: isFullscreen ? mergedTheme.primary : `${mergedTheme.primary}1F`,
+                  color: isFullscreen ? (mergedTheme.isDark ? '#141210' : '#FFFFFF') : dockAccent,
+                }}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" />
+                )}
+              </button>
+            )}
+          </nav>
+        </div>
+      )}
+
+      {/* 4. Luxury / Royal / Heritage / Islamic Expandable Corner Orb */}
+      {hasNavControls && navStyle === 'floating-orb' && (
+        <div
+          className={
+            mode === 'public'
+              ? 'fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] pointer-events-none'
+              : 'sticky bottom-4 z-30 flex flex-col items-end gap-2 pr-3 pb-3 pointer-events-none'
+          }
+        >
+          {navMenuOpen && (
+            <nav
+              aria-label="Menu cepat undangan"
+              className="pointer-events-auto flex flex-col gap-1 p-2 rounded-2xl border shadow-2xl backdrop-blur-md animate-fade-up min-w-[154px]"
+              style={{
+                backgroundColor: dockBg,
+                borderColor: mergedTheme.primary,
+                color: dockText,
+              }}
+            >
+              {navTargets.map((item) => {
+                const Icon = item.icon;
+                const active = activeNavId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      scrollToInvitationSection(item.id);
+                      setNavMenuOpen(false);
+                    }}
+                    className="px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs font-medium text-left transition-colors"
+                    style={{
+                      backgroundColor: active ? `${mergedTheme.primary}29` : 'transparent',
+                      color: active ? dockAccent : dockText,
+                    }}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">{item.label}</span>
+                  </button>
+                );
+              })}
+              {mode === 'public' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleFullscreen();
+                    setNavMenuOpen(false);
+                  }}
+                  className="mt-1 pt-2 px-3 pb-1 border-t flex items-center gap-2.5 text-xs opacity-80"
+                  style={{ borderColor: dockBorder }}
+                >
+                  {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  <span>{isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}</span>
+                </button>
+              )}
+            </nav>
+          )}
+
+          <div className="pointer-events-auto flex items-center gap-2">
+            {invitation.music?.enabled && hasSection('music') && (
+              <button
+                type="button"
+                onClick={audio.toggle}
+                title={invitation.music.trackTitle}
+                aria-label={audio.playing ? 'Jeda musik pernikahan' : 'Putar musik pernikahan'}
+                className="w-10 h-10 rounded-full border shadow-lg backdrop-blur-md flex items-center justify-center transition-transform active:scale-95"
+                style={{
+                  backgroundColor: audio.playing ? mergedTheme.primary : dockBg,
+                  borderColor: mergedTheme.primary,
+                  color: audio.playing ? (mergedTheme.isDark ? '#141210' : '#FFFFFF') : dockAccent,
+                }}
+              >
+                {audio.playing ? (
+                  <Volume2 className="w-4 h-4 animate-pulse" />
+                ) : (
+                  <Music className="w-4 h-4" />
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setNavMenuOpen((v) => !v)}
+              aria-label={navMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+              className="w-11 h-11 rounded-full border-2 shadow-xl flex items-center justify-center transition-transform active:scale-95"
+              style={{
+                backgroundColor: mergedTheme.primary,
+                borderColor: mergedTheme.isDark ? 'rgba(255,255,255,0.28)' : '#FFFFFF',
+                color: mergedTheme.isDark ? '#141210' : '#FFFFFF',
+              }}
+            >
+              {navMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
       )}
 
