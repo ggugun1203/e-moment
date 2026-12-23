@@ -35,6 +35,8 @@ import {
   normalizeReferralCode,
   suggestReferralCode,
 } from '../../lib/affiliate';
+import { AFFILIATE_PROMO_KITS } from '../../lib/promoBannerKits';
+import { PromoBannerKitGallery } from './PromoBannerKitGallery';
 
 const COMM_STATUS_LABEL: Record<AffiliateCommissionDoc['status'], string> = {
   approved: 'Disetujui (Siap Tarik)',
@@ -542,6 +544,15 @@ export const AffiliateProgramView: React.FC<{
           )}
         </div>
       </div>
+
+      {/* 5 Ready-to-Post Promo Banner Kits (Personalized with Referral Code) */}
+      <PromoBannerKitGallery
+        title="Kit Banner Iklan Promosi (5 Kit)"
+        subtitle="Pilih ukuran 1:1 Feed, 9:16 Story, atau 16:9 Wide. Kode referral pribadi Anda otomatis terpasang pada banner PNG dan caption siap salin."
+        kits={AFFILIATE_PROMO_KITS}
+        host={baseHost}
+        referralCode={profile.referralCode}
+      />
 
       {/* Payout Request + Bank Settings */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

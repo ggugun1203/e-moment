@@ -370,6 +370,7 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
                   affiliateCodes={affiliateCodes}
                   commissions={affiliateCommissions}
                   payouts={affiliatePayouts}
+                  platformSettings={settings}
                   onRefresh={loadAll}
                 />
               )}

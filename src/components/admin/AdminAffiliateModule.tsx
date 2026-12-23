@@ -6,8 +6,11 @@ import {
   AffiliateCommissionDoc,
   AffiliatePayoutDoc,
   AffiliateProfileDoc,
+  PlatformSettingDoc,
   UserProfile,
 } from '../../types';
+import { ADMIN_AFFILIATE_AD_KITS, AFFILIATE_PROMO_KITS } from '../../lib/promoBannerKits';
+import { PromoBannerKitGallery } from '../affiliate/PromoBannerKitGallery';
 import { formatIdr } from '../../services/apiClient';
 import {
   adminCreateSystemLog,
@@ -35,9 +38,14 @@ export const AdminAffiliateModule: React.FC<{
   affiliateCodes: AffiliateCodeDoc[];
   commissions: AffiliateCommissionDoc[];
   payouts: AffiliatePayoutDoc[];
+  platformSettings?: PlatformSettingDoc;
   onRefresh: () => Promise<void>;
-}> = ({ actor, affiliates, affiliateCodes, commissions, payouts, onRefresh }) => {
-  const [tab, setTab] = useState<'payouts' | 'commissions' | 'partners'>('payouts');
+}> = ({ actor, affiliates, affiliateCodes, commissions, payouts, platformSettings, onRefresh }) => {
+  const [tab, setTab] = useState<'payouts' | 'commissions' | 'partners' | 'banners'>('payouts');
+  const [bannerSet, setBannerSet] = useState<'admin' | 'affiliate'>('admin');
+  const siteHost = (platformSettings?.baseDomain || 'e-moment.web.id')
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [noteById, setNoteById] = useState<Record<string, string>>({});
   const [rateDrafts, setRateDrafts] = useState<Record<string, string>>({});
@@ -209,6 +217,7 @@ export const AdminAffiliateModule: React.FC<{
             { id: 'payouts', label: `Pengajuan Penarikan (${payouts.length})` },
             { id: 'commissions', label: `Riwayat Komisi (${commissions.length})` },
             { id: 'partners', label: `Daftar Mitra (${affiliates.length})` },
+            { id: 'banners', label: 'Kit Banner Iklan (5+5)' },
           ] as const
         ).map((t) => (
           <button
@@ -443,6 +452,53 @@ export const AdminAffiliateModule: React.FC<{
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Ad Banner Kits Tab */}
+      {tab === 'banners' && (
+        <div className="space-y-4">
+          <div className="inline-flex items-center p-1 rounded-xl bg-[#F4ECE0] border border-[#E6DAC8]">
+            <button
+              type="button"
+              onClick={() => setBannerSet('admin')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                bannerSet === 'admin'
+                  ? 'bg-[#1E1B18] text-[#DFBA74]'
+                  : 'text-[#595047] hover:text-[#24201C]'
+              }`}
+            >
+              5 Kit Iklan Program Afiliasi (Admin)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBannerSet('affiliate')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                bannerSet === 'affiliate'
+                  ? 'bg-[#1E1B18] text-[#DFBA74]'
+                  : 'text-[#595047] hover:text-[#24201C]'
+              }`}
+            >
+              5 Kit Promosi Undangan (Mitra)
+            </button>
+          </div>
+
+          {bannerSet === 'admin' ? (
+            <PromoBannerKitGallery
+              title="5 Kit Banner Rekrutmen Program Afiliasi (30%)"
+              subtitle="Materi siap pasang untuk mempromosikan program bagi hasil 30% e-Moment ke calon mitra WO, MUA, kreator konten, dan freelancer."
+              kits={ADMIN_AFFILIATE_AD_KITS}
+              host={siteHost}
+            />
+          ) : (
+            <PromoBannerKitGallery
+              title="5 Kit Banner Promosi Undangan untuk Mitra"
+              subtitle="Kit yang sama dengan dasbor mitra afiliasi. Masukkan kode referral tertentu jika ingin membantu membuatkan banner khusus bagi mitra."
+              kits={AFFILIATE_PROMO_KITS}
+              host={siteHost}
+              allowCodeOverride
+            />
+          )}
         </div>
       )}
     </div>
