@@ -141,6 +141,11 @@ const VALID_TEMPLATE_IDS = [
   'tpl-islamic-cordoba-sapphire',
   'tpl-modern-champagne-noir',
   'tpl-heritage-minang-gold',
+  'tpl-garden-wisteria-dream',
+  'tpl-garden-rose-conservatory',
+  'tpl-garden-sunflower-meadow',
+  'tpl-garden-tulip-aurora',
+  'tpl-garden-lotus-pond',
 ];
 
 const VALID_DISPLAY_FONTS = [

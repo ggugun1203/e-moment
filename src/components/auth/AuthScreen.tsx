@@ -30,110 +30,86 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] grid grid-cols-1 lg:grid-cols-12">
-      {/* Left Editorial Visual Showcase */}
-      <div className="lg:col-span-7 relative overflow-hidden bg-[#1E1B18] text-[#FAF7F2] flex flex-col justify-between p-8 sm:p-12 min-h-[360px]">
-        <div className="absolute inset-0">
-          <SafeImage
-            src={GENERATED_ASSETS.weddingCoupleHero}
-            alt="Perayaan pernikahan elegan"
-            className="w-full h-full object-cover opacity-55"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#181512] via-[#181512]/55 to-[#181512]/30" />
-        </div>
+    <div className="min-h-[100dvh] bg-[#FAF7F2] grid grid-cols-1 lg:grid-cols-12">
+      {/* Compact Sign-in Panel — always visible above the fold on mobile & desktop */}
+      <div className="order-1 lg:order-2 lg:col-span-5 flex flex-col justify-center px-6 py-8 sm:p-10 lg:p-12">
+        <div className="w-full max-w-sm mx-auto space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <BrandLogo size="md" subtitle="Undangan Digital AI" />
+            {onBackToLanding && (
+              <button
+                type="button"
+                onClick={onBackToLanding}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E6DCCB] bg-white hover:bg-[#F5EFE6] text-xs font-medium text-[#5E5449] transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Beranda</span>
+              </button>
+            )}
+          </div>
 
-        <div className="relative z-10 flex items-center justify-between gap-4">
-          <BrandLogo size="lg" variant="light" subtitle="Undangan Digital AI" />
-          {onBackToLanding && (
+          <div className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-6 shadow-xs space-y-5">
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-medium text-[#A67C3D] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" /> Studio e-Moment
+              </p>
+              <h1 className="font-serif text-2xl sm:text-[26px] font-semibold text-[#24201C] leading-snug">
+                Masuk ke ruang kerja Anda
+              </h1>
+              <p className="text-xs sm:text-sm text-[#756B61]">
+                Kelola tema, tamu, dan RSVP dalam satu tempat.
+              </p>
+            </div>
+
+            {error && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
+                {error}
+              </div>
+            )}
+
             <button
               type="button"
-              onClick={onBackToLanding}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors"
+              disabled={loading}
+              onClick={handleSignIn}
+              className="w-full py-3.5 px-5 rounded-xl bg-[#1E1B18] hover:bg-[#322D28] text-white text-sm font-semibold flex items-center justify-center gap-3 transition-colors shadow-sm disabled:opacity-60"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Beranda</span>
+              <span>{loading ? 'Menghubungkan...' : 'Lanjutkan dengan Google'}</span>
+              <ArrowRight className="w-4 h-4 text-[#DFBA74]" />
             </button>
-          )}
-        </div>
 
-        <div className="relative z-10 max-w-xl space-y-4 mt-12">
-          <p className="text-xs tracking-[0.22em] text-[#DFBA74] font-medium">
-            PLATFORM UNDANGAN PERNIKAHAN DIGITAL AI
-          </p>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold leading-tight text-white">
-            Undangan digital penuh keanggunan dengan sentuhan AI.
-          </h1>
-          <p className="text-sm sm:text-base text-[#DDD4C7] leading-relaxed">
-            Pilih dari 14+ tema pernikahan modular, sesuaikan setiap bagian secara langsung, kelola tamu &amp; RSVP, serta publikasikan situs undangan personal dalam hitungan menit.
-          </p>
-          <div className="pt-2">
             <button
               type="button"
               onClick={onOpenSamplePublic}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/25 text-white text-xs font-medium backdrop-blur-xs transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] hover:bg-[#F3ECE1] text-[#4E453B] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors"
             >
-              <span>Lihat Pratinjau Undangan Publik (/i/rizky-sinta)</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Lihat Contoh Undangan Publik</span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#A67C3D]" />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Right Sign-in Panel */}
-      <div className="lg:col-span-5 flex items-center justify-center p-8 sm:p-12">
-        <div className="w-full max-w-md space-y-6">
-          {onBackToLanding && (
-            <button
-              type="button"
-              onClick={onBackToLanding}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#756B61] hover:text-[#1C1917] transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Kembali ke Halaman Utama</span>
-            </button>
-          )}
-          <div>
-            <p className="text-xs font-medium text-[#A67C3D] flex items-center gap-1.5 mb-2">
-              <Sparkles className="w-4 h-4" /> Selamat Datang di Studio e-Moment
-            </p>
-            <h2 className="font-serif text-3xl font-semibold text-[#24201C]">
-              Masuk ke ruang kerja undangan Anda
-            </h2>
-            <p className="text-sm text-[#756B61] mt-2">
-              Buat undangan, pantau RSVP langsung, sesuaikan template, dan kelola buku tamu digital Anda secara aman dengan Autentikasi Google.
-            </p>
-          </div>
+      {/* Clean Visual Showcase */}
+      <div className="order-2 lg:order-1 lg:col-span-7 relative overflow-hidden bg-[#1E1B18] text-[#FAF7F2] flex flex-col justify-end p-8 sm:p-12 min-h-[220px] lg:min-h-[100dvh]">
+        <div className="absolute inset-0">
+          <SafeImage
+            src={GENERATED_ASSETS.weddingCoupleHero}
+            alt="Perayaan pernikahan elegan"
+            className="w-full h-full object-cover opacity-65"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#181512]/90 via-[#181512]/35 to-transparent" />
+        </div>
 
-          {error && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleSignIn}
-            className="w-full py-3.5 px-5 rounded-xl bg-[#1E1B18] hover:bg-[#322D28] text-white text-sm font-semibold flex items-center justify-center gap-3 transition-colors shadow-sm disabled:opacity-60"
-          >
-            <span>{loading ? 'Menghubungkan ke Google...' : 'Lanjutkan dengan Google'}</span>
-            <ArrowRight className="w-4 h-4 text-[#DFBA74]" />
-          </button>
-
-          <div className="pt-4 border-t border-[#EAE1D3] grid grid-cols-3 gap-3 text-center text-xs">
-            <div>
-              <p className="font-serif text-lg font-semibold text-[#24201C]">10+</p>
-              <p className="text-[#756B61]">Tema Modular</p>
-            </div>
-            <div>
-              <p className="font-serif text-lg font-semibold text-[#24201C]">20</p>
-              <p className="text-[#756B61]">Bagian Kustom</p>
-            </div>
-            <div>
-              <p className="font-serif text-lg font-semibold text-[#24201C]">Langsung</p>
-              <p className="text-[#756B61]">RSVP &amp; Ucapan</p>
-            </div>
-          </div>
+        <div className="relative z-10 max-w-lg space-y-2.5">
+          <p className="text-[11px] tracking-[0.2em] text-[#DFBA74] font-medium uppercase">
+            Undangan Pernikahan Digital
+          </p>
+          <h2 className="font-serif text-2xl sm:text-4xl font-semibold leading-tight text-white">
+            Elegan, personal, dan siap dibagikan.
+          </h2>
+          <p className="text-xs sm:text-sm text-[#E2D9CC]">
+            30+ tema eksklusif · RSVP langsung · Buku tamu digital
+          </p>
         </div>
       </div>
     </div>

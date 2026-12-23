@@ -47,6 +47,7 @@ import {
   CornerOrnament,
   FloatingAmbientParticles,
   MonogramWreathCrest,
+  RoamingButterfliesOverlay,
   SafeImage,
   SectionDivider,
 } from './TemplateOrnaments';
@@ -1057,13 +1058,37 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               className="absolute inset-0"
               style={{
                 backgroundColor: mergedTheme.background,
-                opacity: isFreshAi ? (mergedTheme.isDark ? 0.34 : 0.28) : mergedTheme.isDark ? 0.62 : 0.65,
+                opacity: isFreshAi
+                  ? mergedTheme.isDark
+                    ? 0.34
+                    : 0.28
+                  : ornamentMotif === 'garden-butterfly'
+                    ? mergedTheme.isDark
+                      ? 0.38
+                      : 0.42
+                    : mergedTheme.isDark
+                      ? 0.62
+                      : 0.65,
               }}
             />
           </div>
         )}
 
-        <FloatingAmbientParticles color={mergedTheme.primary} preset={animationPreset} motif={ornamentMotif} />
+        <FloatingAmbientParticles
+          color={mergedTheme.primary}
+          accentColor={mergedTheme.accent}
+          preset={animationPreset}
+          motif={ornamentMotif}
+          hideButterflies
+        />
+        {ornamentMotif === 'garden-butterfly' && (
+          <RoamingButterfliesOverlay
+            color={mergedTheme.primary}
+            secondaryColor={mergedTheme.accent}
+            mode={mode === 'public' ? 'fixed' : 'absolute'}
+            count={mode === 'public' ? 6 : 5}
+          />
+        )}
         <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-left" />
         <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-right" />
         <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-left" />
@@ -1353,12 +1378,25 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   className="absolute inset-0"
                   style={{
                     backgroundColor: mergedTheme.background,
-                    opacity: mergedTheme.isDark ? 0.68 : 0.72,
+                    opacity:
+                      ornamentMotif === 'garden-butterfly'
+                        ? mergedTheme.isDark
+                          ? 0.42
+                          : 0.46
+                        : mergedTheme.isDark
+                          ? 0.68
+                          : 0.72,
                   }}
                 />
               </div>
             )}
-            <FloatingAmbientParticles color={mergedTheme.primary} preset={animationPreset} motif={ornamentMotif} />
+            <FloatingAmbientParticles
+              color={mergedTheme.primary}
+              accentColor={mergedTheme.accent}
+              preset={animationPreset}
+              motif={ornamentMotif}
+              hideButterflies
+            />
             <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-left" />
             <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-right" />
             <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-left" />
@@ -3937,7 +3975,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             className="relative px-6 pt-14 pb-28 text-center border-t overflow-hidden"
             style={{ borderColor: st.border, color: st.text }}
           >
-            <FloatingAmbientParticles color={st.primary} preset={animationPreset} motif={ornamentMotif} />
+            <FloatingAmbientParticles
+              color={st.primary}
+              accentColor={st.accent}
+              preset={animationPreset}
+              motif={ornamentMotif}
+              hideButterflies
+            />
             <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-left" />
             <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-right" />
             <CornerOrnament motif={ornamentMotif} color={st.primary} position="bottom-left" />
@@ -4001,7 +4045,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   return (
     <div
       ref={rootContainerRef}
-      className={`relative w-full min-h-full overflow-x-clip animate-curtain-bloom ${typographyWeightClasses}`}
+      className={`relative w-full min-h-full ${typographyWeightClasses}`}
       style={{
         backgroundColor: mergedTheme.background,
         color: mergedTheme.text,
@@ -4009,6 +4053,16 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         ...typographyWeightStyle,
       }}
     >
+      {/* Continuous sticky/fixed roaming butterflies flying randomly across every section */}
+      {ornamentMotif === 'garden-butterfly' && (
+        <RoamingButterfliesOverlay
+          color={mergedTheme.primary}
+          secondaryColor={mergedTheme.accent}
+          mode={mode === 'public' ? 'fixed' : 'sticky'}
+          count={mode === 'public' ? 6 : 5}
+        />
+      )}
+
       {/* 1. Editorial Hamburger Menu (Top-Right Button + Slide-Over Chapter Drawer) */}
       {hasNavControls && navStyle === 'hamburger-drawer' && (
         <>
@@ -4141,7 +4195,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         </>
       )}
 
-      <div className="mx-auto w-full" style={{ maxWidth: mode === 'public' ? '640px' : '100%' }}>
+      <div className="mx-auto w-full overflow-x-clip animate-curtain-bloom" style={{ maxWidth: mode === 'public' ? '640px' : '100%' }}>
         {enabledSections.map((section) => renderSection(section))}
       </div>
 
@@ -4165,7 +4219,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               color: dockText,
             }}
           >
-            <div className="min-w-0 flex-1 flex items-center justify-around sm:justify-center gap-0.5 overflow-x-auto no-scrollbar">
+            <div className="min-w-0 flex-1 flex items-center justify-start sm:justify-center gap-0.5 px-0.5 overflow-x-auto touch-pan-x no-scrollbar">
               {navTargets.map((item) => {
                 const Icon = item.icon;
                 const active = activeNavId === item.id;
@@ -4260,7 +4314,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               color: dockText,
             }}
           >
-            <div className="min-w-0 flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+            <div className="min-w-0 flex items-center gap-0.5 overflow-x-auto touch-pan-x no-scrollbar">
               {navTargets.map((item) => {
                 const Icon = item.icon;
                 const active = activeNavId === item.id;

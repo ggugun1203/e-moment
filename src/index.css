@@ -95,11 +95,9 @@
 @keyframes silkCurtainBloom {
   0% {
     opacity: 0;
-    transform: scale(0.975) translate3d(0, 12px, 0);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translate3d(0, 0, 0);
   }
 }
 
@@ -301,7 +299,7 @@
 }
 
 .animate-curtain-bloom {
-  animation: silkCurtainBloom 1.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: silkCurtainBloom 0.7s ease-out backwards;
 }
 
 /* Section wrapper stays completely stationary; only individual inner elements animate */
@@ -565,6 +563,122 @@
   animation: slowOrbit 44s linear infinite;
 }
 
+/* ==================== GARDEN BUTTERFLY ANIMATIONS ==================== */
+@keyframes butterflyFlapLeft {
+  0%, 100% {
+    transform: scaleX(1) rotate(-4deg);
+  }
+  50% {
+    transform: scaleX(0.28) rotate(2deg);
+  }
+}
+
+@keyframes butterflyFlapRight {
+  0%, 100% {
+    transform: scaleX(1) rotate(4deg);
+  }
+  50% {
+    transform: scaleX(0.28) rotate(-2deg);
+  }
+}
+
+@keyframes butterflyGlideA {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12%, 22%, 0) rotate(12deg) scale(0.92);
+  }
+  10% {
+    opacity: 0.92;
+  }
+  30% {
+    transform: translate3d(28%, 4%, 0) rotate(-6deg) scale(1);
+  }
+  55% {
+    transform: translate3d(62%, 18%, 0) rotate(10deg) scale(0.95);
+  }
+  82% {
+    opacity: 0.9;
+    transform: translate3d(96%, -8%, 0) rotate(-8deg) scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(118%, -18%, 0) rotate(-14deg) scale(0.9);
+  }
+}
+
+@keyframes butterflyGlideB {
+  0% {
+    opacity: 0;
+    transform: translate3d(112%, 16%, 0) scaleX(-1) rotate(8deg) scale(0.88);
+  }
+  12% {
+    opacity: 0.88;
+  }
+  38% {
+    transform: translate3d(68%, -4%, 0) scaleX(-1) rotate(-10deg) scale(1);
+  }
+  65% {
+    transform: translate3d(32%, 14%, 0) scaleX(-1) rotate(9deg) scale(0.94);
+  }
+  88% {
+    opacity: 0.85;
+    transform: translate3d(-4%, -6%, 0) scaleX(-1) rotate(-6deg) scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-20%, -14%, 0) scaleX(-1) rotate(-12deg) scale(0.86);
+  }
+}
+
+@keyframes butterflyGlideC {
+  0%, 100% {
+    opacity: 0.86;
+    transform: translate3d(0, 0, 0) rotate(-8deg) scale(0.96);
+  }
+  25% {
+    transform: translate3d(14px, -18px, 0) rotate(6deg) scale(1.04);
+  }
+  50% {
+    transform: translate3d(28px, -4px, 0) rotate(12deg) scale(0.94);
+  }
+  75% {
+    transform: translate3d(10px, 12px, 0) rotate(-5deg) scale(1.02);
+  }
+}
+
+.butterfly-wing-left {
+  transform-box: view-box;
+  transform-origin: 24px 20px;
+  animation: butterflyFlapLeft 0.46s ease-in-out infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.butterfly-wing-right {
+  transform-box: view-box;
+  transform-origin: 24px 20px;
+  animation: butterflyFlapRight 0.46s ease-in-out infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.animate-butterfly-a {
+  animation: butterflyGlideA 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-butterfly-b {
+  animation: butterflyGlideB 19s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-butterfly-c {
+  animation: butterflyGlideC 9.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-floral-drift,
@@ -592,7 +706,12 @@
   .animate-gold-shimmer,
   .animate-petal-fall,
   .animate-sparkle-float,
-  .animate-slow-orbit {
+  .animate-slow-orbit,
+  .butterfly-wing-left,
+  .butterfly-wing-right,
+  .animate-butterfly-a,
+  .animate-butterfly-b,
+  .animate-butterfly-c {
     animation: none !important;
     transition: none !important;
   }

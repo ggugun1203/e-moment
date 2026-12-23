@@ -46,6 +46,11 @@ export const GENERATED_ASSETS = {
   tplCordobaIslamic: '/src/assets/images/tpl_cordoba_islamic_1797960922941.jpg',
   tplChampagneModern: '/src/assets/images/tpl_champagne_modern_1797960922820.jpg',
   tplMinangHeritage: '/src/assets/images/tpl_minang_heritage_1797960924863.jpg',
+  gardenWisteriaDream: '/src/assets/images/garden_wisteria_dream_1797995474014.jpg',
+  gardenRoseConservatory: '/src/assets/images/garden_rose_conservatory_1797995473209.jpg',
+  gardenSunflowerMeadow: '/src/assets/images/garden_sunflower_meadow_1797995473992.jpg',
+  gardenTulipPavilion: '/src/assets/images/garden_tulip_pavilion_1797995476329.jpg',
+  gardenMoonlightTwilight: '/src/assets/images/garden_moonlight_twilight_1797995476841.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [
@@ -53,6 +58,11 @@ export const ORNAMENT_BACKDROP_PRESETS = [
   { label: 'Sakura Mist', url: GENERATED_ASSETS.sakuraMistBg },
   { label: 'Azure Alpine', url: GENERATED_ASSETS.azureMistBg },
   { label: 'Lavender Valley', url: GENERATED_ASSETS.lavenderMistBg },
+  { label: 'Wisteria Garden', url: GENERATED_ASSETS.gardenWisteriaDream },
+  { label: 'Rose Conservatory', url: GENERATED_ASSETS.gardenRoseConservatory },
+  { label: 'Sunflower Meadow', url: GENERATED_ASSETS.gardenSunflowerMeadow },
+  { label: 'Tulip Pavilion', url: GENERATED_ASSETS.gardenTulipPavilion },
+  { label: 'Moonlight Garden', url: GENERATED_ASSETS.gardenMoonlightTwilight },
   { label: 'Bingkai Mawar Emas', url: GENERATED_ASSETS.ornamentGoldArch },
   { label: 'Botani Zaitun', url: GENERATED_ASSETS.ornamentBotanicalGarden },
   { label: 'Mawar Blush', url: GENERATED_ASSETS.ornamentRomanticBlush },

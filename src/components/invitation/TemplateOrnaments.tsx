@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimationPreset, OrnamentMotif } from '../../types';
 
 export function isSafeMediaUrl(url?: string): boolean {
@@ -290,14 +291,673 @@ export const MonogramWreathCrest: React.FC<{
   );
 };
 
+/** Detailed SVG butterfly with independently flapping left & right wings (viewBox 0 0 48 40, pivot at 24,20) */
+export const ButterflyGlyph: React.FC<{
+  primaryColor: string;
+  secondaryColor?: string;
+  size?: number;
+  flapDuration?: string;
+  flapDelay?: string;
+  className?: string;
+}> = ({
+  primaryColor,
+  secondaryColor = '#F7E7C6',
+  size = 30,
+  flapDuration = '0.46s',
+  flapDelay = '0s',
+  className = '',
+}) => {
+  const height = Math.round(size * (40 / 48));
+  return (
+    <svg
+      width={size}
+      height={height}
+      viewBox="0 0 48 40"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Left wings */}
+      <g
+        className="butterfly-wing-left"
+        style={{ animationDuration: flapDuration, animationDelay: flapDelay }}
+      >
+        <path
+          d="M23.5 18C18.5 7.5 6.5 3.5 3.5 10.5C1.5 15.2 6.5 21.5 16 21.8C19.5 21.9 22 20.5 23.5 19.2Z"
+          fill={primaryColor}
+          fillOpacity="0.82"
+          stroke={secondaryColor}
+          strokeOpacity="0.85"
+          strokeWidth="0.9"
+        />
+        <path
+          d="M23 20.5C17 20.8 8.5 24 8.2 30.2C8 34.4 13.8 36 18.8 31.8C21.5 29.5 22.8 25.4 23.5 21.6Z"
+          fill={secondaryColor}
+          fillOpacity="0.8"
+          stroke={primaryColor}
+          strokeOpacity="0.65"
+          strokeWidth="0.85"
+        />
+        <circle cx="11.5" cy="12.5" r="2.1" fill={secondaryColor} fillOpacity="0.72" />
+        <circle cx="14.5" cy="29" r="1.4" fill={primaryColor} fillOpacity="0.55" />
+      </g>
+
+      {/* Right wings */}
+      <g
+        className="butterfly-wing-right"
+        style={{ animationDuration: flapDuration, animationDelay: flapDelay }}
+      >
+        <path
+          d="M24.5 18C29.5 7.5 41.5 3.5 44.5 10.5C46.5 15.2 41.5 21.5 32 21.8C28.5 21.9 26 20.5 24.5 19.2Z"
+          fill={primaryColor}
+          fillOpacity="0.82"
+          stroke={secondaryColor}
+          strokeOpacity="0.85"
+          strokeWidth="0.9"
+        />
+        <path
+          d="M25 20.5C31 20.8 39.5 24 39.8 30.2C40 34.4 34.2 36 29.2 31.8C26.5 29.5 25.2 25.4 24.5 21.6Z"
+          fill={secondaryColor}
+          fillOpacity="0.8"
+          stroke={primaryColor}
+          strokeOpacity="0.65"
+          strokeWidth="0.85"
+        />
+        <circle cx="36.5" cy="12.5" r="2.1" fill={secondaryColor} fillOpacity="0.72" />
+        <circle cx="33.5" cy="29" r="1.4" fill={primaryColor} fillOpacity="0.55" />
+      </g>
+
+      {/* Body & antennae */}
+      <ellipse cx="24" cy="20.5" rx="1.45" ry="7.2" fill={primaryColor} />
+      <circle cx="24" cy="12.5" r="1.65" fill={primaryColor} />
+      <path
+        d="M23.2 11.4C21.8 8.2 20.2 6.8 18.6 6.2M24.8 11.4C26.2 8.2 27.8 6.8 29.4 6.2"
+        stroke={primaryColor}
+        strokeWidth="0.9"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+};
+
+/** Ambient layer of animated fluttering butterflies and gentle floating petals for garden-butterfly themes */
+export const ButterflyGardenOverlay: React.FC<{
+  color: string;
+  secondaryColor?: string;
+  compact?: boolean;
+}> = ({ color, secondaryColor = '#F7E7C6', compact = false }) => {
+  const butterflies = compact
+    ? [
+        {
+          left: '8%',
+          top: '18%',
+          size: 20,
+          pathClass: 'animate-butterfly-a',
+          delay: '-2s',
+          duration: '14s',
+          flapDuration: '0.42s',
+          flapDelay: '0s',
+          tint: color,
+          wing: secondaryColor,
+        },
+        {
+          left: '72%',
+          top: '28%',
+          size: 17,
+          pathClass: 'animate-butterfly-b',
+          delay: '-5s',
+          duration: '16s',
+          flapDuration: '0.48s',
+          flapDelay: '-0.2s',
+          tint: secondaryColor,
+          wing: color,
+        },
+        {
+          left: '58%',
+          top: '68%',
+          size: 15,
+          pathClass: 'animate-butterfly-c',
+          delay: '-1.4s',
+          duration: '8.5s',
+          flapDuration: '0.39s',
+          flapDelay: '-0.12s',
+          tint: color,
+          wing: secondaryColor,
+        },
+      ]
+    : [
+        {
+          left: '6%',
+          top: '22%',
+          size: 32,
+          pathClass: 'animate-butterfly-a',
+          delay: '-1s',
+          duration: '15.5s',
+          flapDuration: '0.44s',
+          flapDelay: '0s',
+          tint: color,
+          wing: secondaryColor,
+        },
+        {
+          left: '76%',
+          top: '18%',
+          size: 26,
+          pathClass: 'animate-butterfly-b',
+          delay: '-6s',
+          duration: '18.5s',
+          flapDuration: '0.5s',
+          flapDelay: '-0.24s',
+          tint: secondaryColor,
+          wing: color,
+        },
+        {
+          left: '16%',
+          top: '66%',
+          size: 24,
+          pathClass: 'animate-butterfly-c',
+          delay: '-3.2s',
+          duration: '9.5s',
+          flapDuration: '0.4s',
+          flapDelay: '-0.15s',
+          tint: color,
+          wing: secondaryColor,
+        },
+        {
+          left: '68%',
+          top: '62%',
+          size: 28,
+          pathClass: 'animate-butterfly-a',
+          delay: '-8.5s',
+          duration: '17s',
+          flapDuration: '0.46s',
+          flapDelay: '-0.3s',
+          tint: color,
+          wing: '#FFF7E8',
+        },
+        {
+          left: '44%',
+          top: '14%',
+          size: 20,
+          pathClass: 'animate-butterfly-b',
+          delay: '-11s',
+          duration: '20s',
+          flapDuration: '0.42s',
+          flapDelay: '-0.1s',
+          tint: secondaryColor,
+          wing: color,
+        },
+      ];
+
+  const petals = compact
+    ? [
+        { left: '24%', top: '12%', delay: '0.5s', duration: '9s', size: 7 },
+        { left: '80%', top: '54%', delay: '2.4s', duration: '10.5s', size: 6 },
+      ]
+    : [
+        { left: '14%', top: '8%', delay: '0s', duration: '10s', size: 10 },
+        { left: '42%', top: '6%', delay: '2.2s', duration: '11.5s', size: 9 },
+        { left: '78%', top: '12%', delay: '1.1s', duration: '10.8s', size: 11 },
+        { left: '88%', top: '42%', delay: '3.4s', duration: '12s', size: 8 },
+        { left: '28%', top: '46%', delay: '4.1s', duration: '9.8s', size: 9 },
+      ];
+
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden z-[3]" aria-hidden="true">
+      {petals.map((p, idx) => (
+        <svg
+          key={`petal-${idx}`}
+          className="absolute animate-petal-fall"
+          style={{
+            left: p.left,
+            top: p.top,
+            width: p.size + 2,
+            height: p.size + 2,
+            color: idx % 2 === 0 ? color : secondaryColor,
+            animationDelay: p.delay,
+            animationDuration: p.duration,
+          }}
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M10 2C14.5 5 16 11 10 18C4 11 5.5 5 10 2Z"
+            fill="currentColor"
+            fillOpacity="0.3"
+            stroke="currentColor"
+            strokeOpacity="0.48"
+            strokeWidth="0.9"
+          />
+        </svg>
+      ))}
+      {butterflies.map((b, idx) => (
+        <div
+          key={`bfly-${idx}`}
+          className={`absolute ${b.pathClass} drop-shadow-[0_4px_8px_rgba(30,20,10,0.16)]`}
+          style={{
+            left: b.left,
+            top: b.top,
+            animationDelay: b.delay,
+            animationDuration: b.duration,
+          }}
+        >
+          <ButterflyGlyph
+            primaryColor={b.tint}
+            secondaryColor={b.wing}
+            size={b.size}
+            flapDuration={b.flapDuration}
+            flapDelay={b.flapDelay}
+          />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+interface RoamingButterflyState {
+  x: number;
+  y: number;
+  angle: number;
+  targetAngle: number;
+  speed: number;
+  targetSpeed: number;
+  turnTimer: number;
+  speedTimer: number;
+  flutterPhase: number;
+  flutterFreq: number;
+  flutterAmp: number;
+}
+
+function findScrollAncestor(el: HTMLElement | null): HTMLElement | null {
+  let curr = el?.parentElement || null;
+  while (curr && curr !== document.body && curr !== document.documentElement) {
+    const oy = window.getComputedStyle(curr).overflowY;
+    if (oy === 'auto' || oy === 'scroll') return curr;
+    curr = curr.parentElement;
+  }
+  return null;
+}
+
+function normalizeAngle(rad: number): number {
+  let a = rad;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function buildButterflySegment(
+  startX: number,
+  startY: number,
+  startAngle: number,
+  boundsW: number,
+  boundsH: number,
+  halfSize: number,
+  steps = 20
+): {
+  keyframes: Keyframe[];
+  durationMs: number;
+  endX: number;
+  endY: number;
+  endAngle: number;
+  endDeg: number;
+} {
+  const pad = Math.min(46, Math.max(24, Math.min(boundsW, boundsH) * 0.08));
+  const durationSec = 8.5 + Math.random() * 5.0; // 8.5s - 13.5s per organic wandering segment
+  const stepDt = durationSec / steps;
+
+  let x = startX;
+  let y = startY;
+  let angle = startAngle;
+  let targetAngle = angle + (Math.random() - 0.5) * 2.2;
+  let speed = 44 + Math.random() * 34;
+  let targetSpeed = 40 + Math.random() * 44;
+  let turnSteps = Math.max(2, Math.round(1.5 + Math.random() * 3.5));
+  let flutterPhase = Math.random() * Math.PI * 2;
+  const flutterFreq = 3.2 + Math.random() * 1.8;
+  const flutterAmp = 0.24 + Math.random() * 0.18;
+
+  // Keep degrees unwrapped so CSS/WAAPI never spins 350deg backward
+  let prevVisualDeg = (angle * 180) / Math.PI + 90;
+  const keyframes: Keyframe[] = [];
+
+  for (let i = 0; i <= steps; i++) {
+    const visualAngle = angle + Math.sin(flutterPhase) * flutterAmp;
+    const rawDeg = (visualAngle * 180) / Math.PI + 90;
+    const deltaDeg = normalizeAngle(((rawDeg - prevVisualDeg) * Math.PI) / 180) * (180 / Math.PI);
+    const visualDeg = prevVisualDeg + deltaDeg;
+    prevVisualDeg = visualDeg;
+
+    const bankScale = 0.93 + Math.sin(flutterPhase * 1.15) * 0.07;
+    keyframes.push({
+      transform: `translate3d(${(x - halfSize).toFixed(1)}px, ${(y - halfSize).toFixed(1)}px, 0) rotate(${visualDeg.toFixed(1)}deg) scale(${bankScale.toFixed(3)})`,
+      offset: i / steps,
+    });
+
+    if (i === steps) break;
+
+    turnSteps -= 1;
+    if (turnSteps <= 0) {
+      targetAngle = angle + (Math.random() - 0.5) * 2.5;
+      targetSpeed = 36 + Math.random() * 52;
+      turnSteps = Math.max(2, Math.round(2 + Math.random() * 4));
+    }
+
+    const nearLeft = x < pad;
+    const nearRight = x > boundsW - pad;
+    const nearTop = y < pad;
+    const nearBottom = y > boundsH - pad;
+    if (nearLeft || nearRight || nearTop || nearBottom) {
+      const cx = boundsW * 0.5 + (Math.random() - 0.5) * boundsW * 0.3;
+      const cy = boundsH * 0.5 + (Math.random() - 0.5) * boundsH * 0.3;
+      targetAngle = Math.atan2(cy - y, cx - x);
+    }
+
+    const diff = normalizeAngle(targetAngle - angle);
+    const maxTurn = (nearLeft || nearRight || nearTop || nearBottom ? 3.2 : 2.1) * stepDt;
+    angle = normalizeAngle(angle + Math.max(-maxTurn, Math.min(maxTurn, diff * 2.2 * stepDt)));
+    speed += (targetSpeed - speed) * Math.min(1, stepDt * 2.2);
+    flutterPhase += stepDt * flutterFreq;
+
+    const moveAngle = angle + Math.sin(flutterPhase) * flutterAmp;
+    x = Math.max(pad * 0.35, Math.min(boundsW - pad * 0.35, x + Math.cos(moveAngle) * speed * stepDt));
+    y = Math.max(pad * 0.35, Math.min(boundsH - pad * 0.35, y + Math.sin(moveAngle) * speed * stepDt));
+  }
+
+  return {
+    keyframes,
+    durationMs: Math.round(durationSec * 1000),
+    endX: x,
+    endY: y,
+    endAngle: angle,
+    endDeg: prevVisualDeg,
+  };
+}
+
+/**
+ * Sticky / Fixed roaming butterfly swarm that stays visible over every section as the guest scrolls.
+ * Runs 100% on the GPU compositor thread via chained Web Animations API (element.animate) paths so
+ * butterflies NEVER pause, freeze, or stutter during fast touch/momentum scrolling on mobile.
+ */
+export const RoamingButterfliesOverlay: React.FC<{
+  color: string;
+  secondaryColor?: string;
+  mode?: 'fixed' | 'sticky' | 'absolute';
+  count?: number;
+}> = ({ color, secondaryColor = '#F7E7C6', mode = 'fixed', count = 6 }) => {
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  const butterflyRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const boundsRef = useRef<{ w: number; h: number }>({ w: 390, h: 720 });
+  const [stickyHeight, setStickyHeight] = useState<number>(600);
+
+  const specs = useMemo(() => {
+    const sizes = [28, 22, 25, 19, 30, 23, 21, 26];
+    const flapDurations = ['0.38s', '0.44s', '0.41s', '0.49s', '0.46s', '0.36s', '0.43s', '0.48s'];
+    const palette = [
+      { tint: color, wing: secondaryColor },
+      { tint: secondaryColor, wing: color },
+      { tint: color, wing: '#FFF7E8' },
+      { tint: '#FFF5E0', wing: color },
+      { tint: secondaryColor, wing: '#FFF9F0' },
+    ];
+    return Array.from({ length: count }, (_, idx) => {
+      const p = palette[idx % palette.length];
+      return {
+        id: idx,
+        size: sizes[idx % sizes.length],
+        flapDuration: flapDurations[idx % flapDurations.length],
+        flapDelay: `-${((idx * 0.13) % 0.45).toFixed(2)}s`,
+        tint: p.tint,
+        wing: p.wing,
+      };
+    });
+  }, [color, secondaryColor, count]);
+
+  useEffect(() => {
+    const node = layerRef.current;
+    if (!node) return;
+    const scrollParent = mode === 'sticky' ? findScrollAncestor(node) : null;
+
+    const updateBounds = () => {
+      if (mode === 'fixed') {
+        boundsRef.current = {
+          w: Math.max(240, window.innerWidth),
+          h: Math.max(320, window.innerHeight),
+        };
+      } else if (mode === 'sticky') {
+        const h = Math.max(320, scrollParent ? scrollParent.clientHeight : window.innerHeight);
+        const w = Math.max(240, node.clientWidth || (scrollParent ? scrollParent.clientWidth : window.innerWidth));
+        boundsRef.current = { w, h };
+        setStickyHeight(h);
+      } else {
+        boundsRef.current = {
+          w: Math.max(240, node.clientWidth || window.innerWidth),
+          h: Math.max(320, node.clientHeight || window.innerHeight),
+        };
+      }
+    };
+
+    updateBounds();
+
+    const ro = new ResizeObserver(updateBounds);
+    ro.observe(scrollParent || node);
+    window.addEventListener('resize', updateBounds, { passive: true });
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateBounds);
+    };
+  }, [mode]);
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const { w: initW, h: initH } = boundsRef.current;
+    let cancelled = false;
+    const activeAnims: Array<Animation | null> = specs.map(() => null);
+    let fallbackRafId = 0;
+
+    const states: RoamingButterflyState[] = specs.map((_, idx) => {
+      const angle = (idx / Math.max(1, specs.length)) * Math.PI * 2 + (Math.random() - 0.5) * 0.9;
+      return {
+        x: Math.max(36, Math.random() * Math.max(120, initW - 72)),
+        y: Math.max(36, Math.random() * Math.max(180, initH - 72)),
+        angle,
+        targetAngle: angle + (Math.random() - 0.5) * 1.6,
+        speed: 44 + Math.random() * 34,
+        targetSpeed: 40 + Math.random() * 44,
+        turnTimer: 0.7 + Math.random() * 1.9,
+        speedTimer: 1.0 + Math.random() * 1.8,
+        flutterPhase: Math.random() * Math.PI * 2,
+        flutterFreq: 3.4 + Math.random() * 2.2,
+        flutterAmp: 0.28 + Math.random() * 0.24,
+      };
+    });
+
+    const placeStatic = (idx: number, s: RoamingButterflyState) => {
+      const el = butterflyRefs.current[idx];
+      if (!el) return;
+      const half = specs[idx].size * 0.5;
+      const deg = (s.angle * 180) / Math.PI + 90;
+      el.style.transform = `translate3d(${(s.x - half).toFixed(1)}px, ${(s.y - half).toFixed(1)}px, 0) rotate(${deg.toFixed(1)}deg)`;
+    };
+
+    states.forEach((s, idx) => placeStatic(idx, s));
+    if (prefersReduced) return;
+
+    const supportsWaapi =
+      typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
+
+    if (supportsWaapi) {
+      // GPU-compositor Web Animations API: runs uninterrupted even during momentum scroll on iOS/Android
+      const launchSegment = (idx: number) => {
+        if (cancelled) return;
+        const el = butterflyRefs.current[idx];
+        if (!el) return;
+        const s = states[idx];
+        const { w, h } = boundsRef.current;
+        const seg = buildButterflySegment(s.x, s.y, s.angle, w, h, specs[idx].size * 0.5, 22);
+
+        const anim = el.animate(seg.keyframes, {
+          duration: seg.durationMs,
+          easing: 'linear',
+          fill: 'forwards',
+        });
+        activeAnims[idx] = anim;
+
+        anim.onfinish = () => {
+          if (cancelled) return;
+          s.x = seg.endX;
+          s.y = seg.endY;
+          s.angle = seg.endAngle;
+          const lastTransform = seg.keyframes[seg.keyframes.length - 1]?.transform;
+          if (typeof lastTransform === 'string') {
+            el.style.transform = lastTransform;
+          }
+          anim.cancel();
+          launchSegment(idx);
+        };
+      };
+
+      specs.forEach((_, idx) => launchSegment(idx));
+
+      return () => {
+        cancelled = true;
+        activeAnims.forEach((a) => a?.cancel());
+      };
+    }
+
+    // Minimal rAF fallback for very old browsers without WAAPI
+    let lastTime = performance.now();
+    const tick = (now: number) => {
+      if (cancelled) return;
+      const dt = Math.min(0.05, Math.max(0.004, (now - lastTime) / 1000));
+      lastTime = now;
+      const { w, h } = boundsRef.current;
+      const pad = 42;
+      for (let i = 0; i < states.length; i++) {
+        const s = states[i];
+        s.turnTimer -= dt;
+        if (s.turnTimer <= 0) {
+          s.targetAngle = s.angle + (Math.random() - 0.5) * 2.4;
+          s.turnTimer = 0.8 + Math.random() * 2.1;
+        }
+        if (s.x < pad || s.x > w - pad || s.y < pad || s.y > h - pad) {
+          s.targetAngle = Math.atan2(h * 0.5 - s.y, w * 0.5 - s.x);
+        }
+        const diff = normalizeAngle(s.targetAngle - s.angle);
+        s.angle = normalizeAngle(s.angle + Math.max(-2.6 * dt, Math.min(2.6 * dt, diff * 2.2 * dt)));
+        s.flutterPhase += dt * s.flutterFreq;
+        const moveAngle = s.angle + Math.sin(s.flutterPhase) * s.flutterAmp;
+        s.x += Math.cos(moveAngle) * s.speed * dt;
+        s.y += Math.sin(moveAngle) * s.speed * dt;
+        placeStatic(i, s);
+      }
+      fallbackRafId = requestAnimationFrame(tick);
+    };
+    fallbackRafId = requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(fallbackRafId);
+    };
+  }, [specs]);
+
+  const butterflyNodes = specs.map((spec, idx) => (
+    <div
+      key={spec.id}
+      ref={(el) => {
+        butterflyRefs.current[idx] = el;
+      }}
+      className="absolute top-0 left-0 will-change-transform"
+      style={{
+        opacity: 0.92,
+        backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
+      }}
+    >
+      <ButterflyGlyph
+        primaryColor={spec.tint}
+        secondaryColor={spec.wing}
+        size={spec.size}
+        flapDuration={spec.flapDuration}
+        flapDelay={spec.flapDelay}
+      />
+    </div>
+  ));
+
+  if (mode === 'sticky') {
+    return (
+      <div
+        className="sticky top-0 left-0 w-full h-0 pointer-events-none z-[25] overflow-visible"
+        aria-hidden="true"
+      >
+        <div
+          ref={layerRef}
+          className="relative w-full overflow-hidden pointer-events-none"
+          style={{
+            height: `${stickyHeight}px`,
+            contain: 'layout style size',
+            transform: 'translateZ(0)',
+          }}
+        >
+          {butterflyNodes}
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'absolute') {
+    return (
+      <div
+        ref={layerRef}
+        className="absolute inset-0 pointer-events-none overflow-hidden z-[25]"
+        style={{ contain: 'layout style size', transform: 'translateZ(0)' }}
+        aria-hidden="true"
+      >
+        {butterflyNodes}
+      </div>
+    );
+  }
+
+  const fixedLayer = (
+    <div
+      ref={layerRef}
+      className="fixed inset-0 pointer-events-none overflow-hidden z-[25]"
+      style={{
+        contain: 'layout style size',
+        transform: 'translateZ(0)',
+        backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
+      }}
+      aria-hidden="true"
+    >
+      {butterflyNodes}
+    </div>
+  );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(fixedLayer, document.body);
+  }
+
+  return fixedLayer;
+};
+
 /** Subtle animated floating botanical petals or champagne sparkles overlay */
 export const FloatingAmbientParticles: React.FC<{
   color: string;
+  accentColor?: string;
   preset: AnimationPreset;
   motif: OrnamentMotif;
-}> = ({ color, preset, motif }) => {
+  hideButterflies?: boolean;
+}> = ({ color, accentColor, preset, motif, hideButterflies = false }) => {
   if (preset === 'minimal-clean' || motif === 'minimal-line') {
     return null;
+  }
+
+  if (motif === 'garden-butterfly' && !hideButterflies) {
+    return <ButterflyGardenOverlay color={color} secondaryColor={accentColor || '#F7E7C6'} />;
   }
 
   const isSparkle =

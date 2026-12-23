@@ -41,7 +41,8 @@ export type OrnamentMotif =
   | 'batik-corner'
   | 'islamic-arch'
   | 'editorial-rule'
-  | 'songket-crest';
+  | 'songket-crest'
+  | 'garden-butterfly';
 
 export type AnimationPreset =
   | 'fade-up'

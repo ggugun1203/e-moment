@@ -3543,6 +3543,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                 className="mt-1 w-full px-2.5 py-2 rounded-xl border border-[#E4D9C7] bg-white"
               >
                 <option value="white-roses">Botani Mawar Putih</option>
+                <option value="garden-butterfly">Taman Bunga &amp; Kupu-kupu</option>
                 <option value="gold-filigree">Filigree Emas Sampanye</option>
                 <option value="blush-petals">Kelopak Mawar Blush</option>
                 <option value="rustic-wreath">Karangan Bunga Rustic</option>

@@ -751,6 +751,7 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
                           className="w-full px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white text-xs font-medium text-[#24201C]"
                         >
                           <option value="white-roses">Bunga Mawar Halus</option>
+                          <option value="garden-butterfly">Taman Bunga &amp; Kupu-kupu</option>
                           <option value="gold-filigree">Filigri Emas Klasik</option>
                           <option value="minimal-line">Garis Minimalis</option>
                           <option value="blush-petals">Kelopak Sakura Blush</option>

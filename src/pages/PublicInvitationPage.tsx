@@ -196,7 +196,7 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
   );
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-clip relative animate-curtain-bloom">
+    <div className="min-h-[100dvh] w-full relative">
       {/* Compact translucent return button for owners testing their public link */}
       <div className="fixed top-3 left-3 z-40">
         <button

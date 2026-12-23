@@ -9,6 +9,7 @@ import {
 } from '../../lib/mistyThemes';
 import {
   BotanicalHeaderCrown,
+  ButterflyGardenOverlay,
   CornerOrnament,
   MonogramWreathCrest,
   SafeImage,
@@ -297,10 +298,21 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
               className="absolute inset-0"
               style={{
                 backgroundColor: theme.background,
-                opacity: theme.isDark ? 0.64 : 0.68,
+                opacity:
+                  motif === 'garden-butterfly'
+                    ? theme.isDark
+                      ? 0.36
+                      : 0.38
+                    : theme.isDark
+                      ? 0.64
+                      : 0.68,
               }}
             />
           </div>
+        )}
+
+        {motif === 'garden-butterfly' && (
+          <ButterflyGardenOverlay color={theme.primary} secondaryColor={theme.accent} compact />
         )}
 
         <div className="scale-[0.42] origin-top-left absolute top-0 left-0 pointer-events-none">
