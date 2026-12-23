@@ -863,55 +863,45 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
 
   return (
     <div className="space-y-4 min-w-0 overflow-x-clip pb-20 xl:pb-4">
-      {/* Sticky Top Editor Action Bar */}
-      <div
-        className={`sticky top-14 z-20 rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 backdrop-blur-sm transition-colors shadow-sm ${
-          hasUnsavedChanges
-            ? 'bg-[#FFFBF2]/95 border-[#D8B982]'
-            : 'bg-[#FFFDF9]/95 border-[#EAE1D3]'
-        }`}
-      >
-        <div className="flex items-center gap-3 min-w-0">
+      {/* Studio Top Bar — calm, hairline horizontal layout, sticky on desktop only */}
+      <div className="xl:sticky xl:top-14 xl:z-20 bg-[#FAF7F2]/95 xl:backdrop-blur-sm border-b border-[#E3DACE] px-1 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-3">
+        {/* Left: Active invitation identity + quiet status */}
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-serif text-lg font-semibold text-[#24201C] leading-tight">
-                Editor Visual Undangan
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-serif text-lg sm:text-xl font-medium text-[#1E1B18] leading-tight truncate">
+                {draft.title || 'Tanpa Judul'}
               </h1>
               {hasUnsavedChanges ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                  Belum disimpan
+                <span className="text-[11px] font-medium text-[#9A6E2F] whitespace-nowrap shrink-0">
+                  · Belum disimpan
                 </span>
               ) : savingState === 'saved' ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                  <Check className="w-3 h-3" />
-                  Tersimpan
+                <span className="text-[11px] font-medium text-[#2F7D57] whitespace-nowrap shrink-0">
+                  · Tersimpan
+                </span>
+              ) : savingState === 'error' ? (
+                <span className="text-[11px] font-medium text-rose-700 whitespace-nowrap shrink-0">
+                  · Gagal menyimpan
                 </span>
               ) : null}
             </div>
-            <p className="text-xs text-[#756B61] truncate">
-              {draft.title} · /i/{draft.slug} ·{' '}
-              {savingState === 'saving'
-                ? 'Menyimpan perubahan...'
-                : savingState === 'saved'
-                  ? 'Semua perubahan sudah tersimpan'
-                  : savingState === 'error'
-                    ? 'Gagal menyimpan — coba lagi'
-                    : hasUnsavedChanges
-                      ? 'Tekan "Simpan Perubahan" (atau Ctrl+S) agar hasil edit aktif'
-                      : 'Siap diedit'}
+            <p className="text-[11px] text-[#857A6E] truncate mt-0.5">
+              e-moment.web.id/i/{draft.slug}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 border border-[#EAE1D3] rounded-xl p-1 bg-[#FAF7F2]">
+        {/* Right: Quiet grouped controls + single clear Save action */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center">
             <button
               type="button"
               disabled={history.length === 0}
               onClick={handleUndo}
-              title="Urungkan (Undo)"
-              className="p-1.5 rounded-lg text-[#24201C] disabled:opacity-35 hover:bg-white"
+              title="Urungkan (Ctrl+Z)"
+              aria-label="Urungkan"
+              className="p-1.5 rounded-lg text-[#4A423A] disabled:opacity-30 hover:bg-[#EDE6DA] transition-colors"
             >
               <Undo2 className="w-4 h-4" />
             </button>
@@ -919,48 +909,62 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
               type="button"
               disabled={future.length === 0}
               onClick={handleRedo}
-              title="Ulangi (Redo)"
-              className="p-1.5 rounded-lg text-[#24201C] disabled:opacity-35 hover:bg-white"
+              title="Ulangi"
+              aria-label="Ulangi"
+              className="p-1.5 rounded-lg text-[#4A423A] disabled:opacity-30 hover:bg-[#EDE6DA] transition-colors"
             >
               <Redo2 className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="flex items-center gap-1 border border-[#EAE1D3] rounded-xl p-1 bg-[#FAF7F2]">
+          <span className="hidden sm:block h-4 w-px bg-[#DDD3C4]" />
+
+          <div className="flex items-center gap-0.5 bg-[#EFE9DF] rounded-lg p-0.5">
             <button
               type="button"
               onClick={() => setDevice('mobile')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 ${
-                device === 'mobile' ? 'bg-white text-[#24201C] shadow-sm' : 'text-[#756B61]'
+              aria-label="Pratinjau ponsel"
+              className={`px-2 py-1 rounded-md text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                device === 'mobile'
+                  ? 'bg-white text-[#1E1B18] shadow-xs'
+                  : 'text-[#756B61] hover:text-[#1E1B18]'
               }`}
             >
-              <Smartphone className="w-3.5 h-3.5" /> Ponsel
+              <Smartphone className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Ponsel</span>
             </button>
             <button
               type="button"
               onClick={() => setDevice('desktop')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 ${
-                device === 'desktop' ? 'bg-white text-[#24201C] shadow-sm' : 'text-[#756B61]'
+              aria-label="Pratinjau desktop"
+              className={`px-2 py-1 rounded-md text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                device === 'desktop'
+                  ? 'bg-white text-[#1E1B18] shadow-xs'
+                  : 'text-[#756B61] hover:text-[#1E1B18]'
               }`}
             >
-              <Monitor className="w-3.5 h-3.5" /> Desktop
+              <Monitor className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Desktop</span>
             </button>
           </div>
+
+          <span className="hidden sm:block h-4 w-px bg-[#DDD3C4]" />
 
           <button
             type="button"
             onClick={() => setPreviewOpened((v) => !v)}
-            className="px-3 py-2 rounded-xl border border-[#EAE1D3] bg-white text-xs font-medium text-[#24201C] hover:border-[#C69C5D] whitespace-nowrap"
+            className="px-2 py-1.5 text-[11px] font-medium text-[#544B42] hover:text-[#1E1B18] transition-colors whitespace-nowrap"
           >
-            {previewOpened ? 'Lihat Sampul' : 'Lihat Isi'}
+            {previewOpened ? 'Sampul' : 'Isi'}
           </button>
 
           <button
             type="button"
             onClick={() => onOpenPublicSlug(draft.slug)}
-            className="px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white text-xs font-medium text-[#24201C] hover:border-[#C69C5D] inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-2 py-1.5 text-[11px] font-medium text-[#544B42] hover:text-[#1E1B18] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
           >
-            <ExternalLink className="w-3.5 h-3.5" /> Pratinjau Link
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Buka</span>
           </button>
 
           <button
@@ -977,42 +981,43 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                 onConfirm: () => handleManualSave(nextPublish),
               });
             }}
-            className={`px-3 py-2 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
               draft.isPublished
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                : 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
+                ? 'text-[#246346] hover:bg-[#E7F3EC]'
+                : 'text-[#6D5229] hover:bg-[#F3E9D8]'
             }`}
           >
-            {draft.isPublished ? <Check className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
-            <span>{draft.isPublished ? 'Terbit (Aktif)' : 'Terbitkan'}</span>
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                draft.isPublished ? 'bg-[#2F7D57]' : 'bg-[#B8894A]'
+              }`}
+            />
+            <span>{draft.isPublished ? 'Terbit' : 'Terbitkan'}</span>
           </button>
 
           <button
             type="button"
             disabled={savingState === 'saving'}
             onClick={() => void handleManualSave()}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all disabled:opacity-70 ${
+            className={`ml-0.5 px-3.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-60 ${
               hasUnsavedChanges
-                ? 'bg-[#B8894A] hover:bg-[#9E7236] text-white shadow-md ring-2 ring-[#B8894A]/35'
-                : savingState === 'saved'
-                  ? 'bg-[#2F7D57] text-white hover:bg-[#266747]'
-                  : 'bg-[#1E1B18] hover:bg-[#332E29] text-white'
+                ? 'bg-[#8F6732] hover:bg-[#7A5728] text-white'
+                : 'bg-[#1E1B18] hover:bg-[#332E29] text-white'
             }`}
           >
             {savingState === 'saving' ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Menyimpan...</span>
-              </>
-            ) : savingState === 'saved' && !hasUnsavedChanges ? (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Tersimpan</span>
+                <span>Menyimpan</span>
               </>
             ) : (
               <>
-                <Save className="w-3.5 h-3.5" />
-                <span>Simpan Perubahan</span>
+                {savingState === 'saved' && !hasUnsavedChanges ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span>Simpan</span>
               </>
             )}
           </button>
@@ -1022,31 +1027,31 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
       {/* Three-Panel Editor Workbench (Natural full-page scroll on mobile, viewport-fitted on xl desktop) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT PANEL: Complete Content, Sections, Media, Music, SEO */}
-        <aside className="xl:col-span-4 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl overflow-hidden flex flex-col h-auto xl:h-[calc(100dvh-168px)] xl:min-h-[520px] xl:max-h-[840px]">
-          <div className="grid grid-cols-5 border-b border-[#EAE1D3] bg-[#FAF7F2] shrink-0">
+        <aside className="xl:col-span-4 bg-[#FFFDF9] border border-[#E6DDD0] rounded-xl overflow-hidden flex flex-col h-auto xl:h-[calc(100dvh-160px)] xl:min-h-[520px] xl:max-h-[840px]">
+          {/* Clean underline tabs — zero icon-box clutter */}
+          <div className="flex items-center border-b border-[#EAE1D3] px-2 bg-[#FFFDF9] shrink-0 overflow-x-auto">
             {(
               [
-                { id: 'content', icon: Type, label: 'Data' },
-                { id: 'sections', icon: Layers, label: 'Bagian' },
-                { id: 'media', icon: ImageIcon, label: 'Media' },
-                { id: 'music', icon: Music, label: 'Musik' },
-                { id: 'seo', icon: Globe, label: 'Link' },
+                { id: 'content', label: 'Data' },
+                { id: 'sections', label: 'Bagian' },
+                { id: 'media', label: 'Media' },
+                { id: 'music', label: 'Musik' },
+                { id: 'seo', label: 'Tautan' },
               ] as const
             ).map((tab) => {
-              const Icon = tab.icon;
+              const active = leftTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setLeftTab(tab.id)}
-                  className={`py-2.5 flex flex-col items-center gap-1 text-[11px] font-medium transition-colors ${
-                    leftTab === tab.id
-                      ? 'bg-[#FFFDF9] text-[#A67C3D] border-b-2 border-[#B8894A]'
-                      : 'text-[#756B61] hover:text-[#24201C]'
+                  className={`flex-1 min-w-[56px] py-3 px-2 text-xs transition-colors border-b-2 -mb-px whitespace-nowrap ${
+                    active
+                      ? 'border-[#1E1B18] text-[#1E1B18] font-semibold'
+                      : 'border-transparent text-[#857A6E] hover:text-[#1E1B18] font-medium'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
+                  {tab.label}
                 </button>
               );
             })}
@@ -1055,33 +1060,31 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
           <div className="xl:flex-1 xl:min-h-0 p-4 xl:overflow-y-auto space-y-4 text-xs">
             {leftTab === 'content' && (
               <>
-                {/* Sub-navigation for Complete Invitation Data */}
-                <div className="grid grid-cols-3 gap-1.5 pb-3 border-b border-[#EFE7DA]">
+                {/* Quiet horizontal typographic sub-nav */}
+                <div className="flex items-center gap-3.5 pb-2.5 border-b border-[#EFE7DA] overflow-x-auto">
                   {(
                     [
-                      { id: 'cover', icon: Sparkles, label: 'Sampul' },
-                      { id: 'couple', icon: Users, label: 'Mempelai' },
-                      { id: 'events', icon: CalendarDays, label: 'Acara & Peta' },
-                      { id: 'story', icon: BookOpen, label: 'Kisah Cinta' },
-                      { id: 'gift', icon: Gift, label: 'Hadiah' },
-                      { id: 'closing', icon: MessageSquareHeart, label: 'Penutup' },
+                      { id: 'cover', label: 'Sampul' },
+                      { id: 'couple', label: 'Mempelai' },
+                      { id: 'events', label: 'Acara' },
+                      { id: 'story', label: 'Kisah' },
+                      { id: 'gift', label: 'Hadiah' },
+                      { id: 'closing', label: 'Penutup' },
                     ] as const
                   ).map((group) => {
-                    const Icon = group.icon;
                     const active = contentGroup === group.id;
                     return (
                       <button
                         key={group.id}
                         type="button"
                         onClick={() => setContentGroup(group.id)}
-                        className={`px-2 py-2 rounded-xl border text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                        className={`text-[11px] pb-1 whitespace-nowrap shrink-0 transition-colors border-b ${
                           active
-                            ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
-                            : 'bg-[#FAF7F2] text-[#595047] border-[#EAE1D3] hover:border-[#C69C5D]'
+                            ? 'text-[#1E1B18] font-semibold border-[#B8894A]'
+                            : 'text-[#857A6E] hover:text-[#1E1B18] font-medium border-transparent'
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{group.label}</span>
+                        {group.label}
                       </button>
                     );
                   })}
@@ -3579,12 +3582,9 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
           </div>
         </aside>
 
-        {/* CENTER PANEL: Real-time Live Preview Canvas (Comfortable height on mobile, viewport-fitted on xl desktop) */}
-        <section className="xl:col-span-5 bg-[#EFEAE0] border border-[#E2D8C8] rounded-2xl h-[560px] sm:h-[640px] xl:h-[calc(100dvh-168px)] xl:min-h-[520px] xl:max-h-[840px] flex flex-col overflow-hidden">
-          <div className="shrink-0 px-3 py-2 bg-[#FAF7F2] border-b border-[#E2D8C8] flex items-center gap-1.5 overflow-x-auto">
-            <span className="text-[11px] font-medium text-[#756B61] whitespace-nowrap mr-1">
-              Lompat ke:
-            </span>
+        {/* CENTER PANEL: Real-time Live Preview Canvas */}
+        <section className="xl:col-span-5 bg-[#EFEAE0] border border-[#E2D8C8] rounded-xl h-[560px] sm:h-[640px] xl:h-[calc(100dvh-160px)] xl:min-h-[520px] xl:max-h-[840px] flex flex-col overflow-hidden">
+          <div className="shrink-0 px-3.5 py-2 bg-[#FAF7F2] border-b border-[#E6DDD0] flex items-center gap-3.5 overflow-x-auto">
             {(
               [
                 { id: 'top', label: 'Atas' },
@@ -3601,7 +3601,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                 key={jump.id}
                 type="button"
                 onClick={() => scrollPreviewToSection(jump.id)}
-                className="px-2 py-1 rounded-lg text-[11px] font-medium text-[#595047] bg-white border border-[#E6DCCB] hover:border-[#B8894A] hover:text-[#24201C] whitespace-nowrap shrink-0 transition-colors"
+                className="text-[11px] font-medium text-[#7D7267] hover:text-[#1E1B18] whitespace-nowrap shrink-0 transition-colors"
               >
                 {jump.label}
               </button>
@@ -3629,8 +3629,8 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
           </div>
         </section>
 
-        {/* RIGHT PANEL: Visual Style Inspector (Flows naturally on mobile, independent scroll inside viewport on xl desktop) */}
-        <aside className="xl:col-span-3 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-4 space-y-5 h-auto xl:h-[calc(100dvh-168px)] xl:min-h-[520px] xl:max-h-[840px] xl:overflow-y-auto text-xs">
+        {/* RIGHT PANEL: Visual Style Inspector */}
+        <aside className="xl:col-span-3 bg-[#FFFDF9] border border-[#E6DDD0] rounded-xl p-4 space-y-5 h-auto xl:h-[calc(100dvh-160px)] xl:min-h-[520px] xl:max-h-[840px] xl:overflow-y-auto text-xs">
           <div className="flex items-center justify-between">
             <h3 className="font-serif text-base font-semibold text-[#24201C] flex items-center gap-1.5">
               <Palette className="w-4 h-4 text-[#A67C3D]" /> Pengaturan Gaya
@@ -4157,49 +4157,38 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
         </aside>
       </div>
 
-      {/* Floating Save Bar — unmistakable prompt whenever there are unsaved edits */}
+      {/* Quiet Single-Row Save Bar — only visible when there are unsaved edits */}
       {hasUnsavedChanges && (
-        <div className="sticky bottom-4 z-30 flex justify-center pointer-events-none px-2">
-          <div className="pointer-events-auto w-full max-w-lg bg-[#1E1B18] text-white border border-[#3B342D] rounded-2xl shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#DFBA74] animate-pulse shrink-0" />
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-white leading-tight">
-                  Perubahan belum disimpan
-                </p>
-                <p className="text-[11px] text-[#C6BCB0] truncate">
-                  Simpan sekarang agar tampil di tautan undangan publik.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
+        <div className="sticky bottom-3 z-30 flex justify-center pointer-events-none px-1">
+          <div className="pointer-events-auto w-full max-w-sm bg-[#1E1B18] text-white border border-[#342E28] rounded-xl shadow-lg px-3.5 py-2 flex items-center justify-between gap-3">
+            <p className="text-xs text-[#EAE2D6] truncate">
+              Ada perubahan belum disimpan
+            </p>
+            <div className="flex items-center gap-1.5 shrink-0">
               {history.length > 0 && (
                 <button
                   type="button"
                   disabled={savingState === 'saving'}
                   onClick={handleUndo}
-                  className="px-3 py-2 rounded-xl bg-[#2E2924] hover:bg-[#3A332C] text-[11px] font-medium text-[#EAE2D6] disabled:opacity-50"
+                  title="Urungkan perubahan"
+                  aria-label="Urungkan perubahan"
+                  className="p-1.5 rounded-lg text-[#C6BCB0] hover:text-white hover:bg-[#2F2A25] disabled:opacity-50"
                 >
-                  Urungkan
+                  <Undo2 className="w-3.5 h-3.5" />
                 </button>
               )}
               <button
                 type="button"
                 disabled={savingState === 'saving'}
                 onClick={() => void handleManualSave()}
-                className="px-4 py-2 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-md disabled:opacity-60"
+                className="px-3 py-1.5 rounded-lg bg-[#A0743A] hover:bg-[#8E6530] text-white text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
               >
                 {savingState === 'saving' ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Menyimpan...</span>
-                  </>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <>
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Simpan Perubahan</span>
-                  </>
+                  <Save className="w-3.5 h-3.5" />
                 )}
+                <span>{savingState === 'saving' ? 'Menyimpan' : 'Simpan'}</span>
               </button>
             </div>
           </div>
