@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, MailOpen } from 'lucide-react';
 import { TemplateConfig } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
@@ -30,6 +30,12 @@ interface TemplateSplashThumbnailProps {
  * Renders a crisp miniature mobile Opening Splash screen for each template,
  * optionally framed inside a sleek smartphone mockup bezel.
  */
+const VIRTUAL_SCREEN_W = 208;
+const VIRTUAL_SCREEN_H = 382;
+const BEZEL_PAD = 6;
+const PHONE_OUTER_W = VIRTUAL_SCREEN_W + BEZEL_PAD * 2;
+const PHONE_OUTER_H = VIRTUAL_SCREEN_H + BEZEL_PAD * 2;
+
 export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = ({
   template,
   groomName = 'Rizky',
@@ -41,6 +47,32 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
 }) => {
   const rawId = useId();
   const clipId = `thumb-ogee-${rawId.replace(/:/g, '')}`;
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [phoneScale, setPhoneScale] = useState(0.62);
+
+  useLayoutEffect(() => {
+    if (!showPhoneFrame) return;
+    const el = stageRef.current;
+    if (!el) return;
+
+    const updateScale = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const padX = Math.max(12, Math.min(24, rect.width * 0.08));
+      const padY = Math.max(10, Math.min(20, rect.height * 0.06));
+      const next = Math.min(
+        (rect.width - padX * 2) / PHONE_OUTER_W,
+        (rect.height - padY * 2) / PHONE_OUTER_H
+      );
+      setPhoneScale(Math.max(0.32, Math.min(1.35, next)));
+    };
+
+    updateScale();
+    const ro = new ResizeObserver(updateScale);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showPhoneFrame]);
+
   const theme = template.theme;
   const displayFont = template.typography.displayFont;
   const bodyFont = template.typography.bodyFont;
@@ -91,7 +123,7 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
           {(() => {
             const frameGeom = MISTY_FRAME_GEOMETRY[mistyPack.frameShape];
             return (
-              <div className="relative z-10 w-[86%] aspect-[3/4.2] max-w-[168px]">
+              <div className="relative z-10 w-[86%] aspect-[3/4.05] max-w-[172px] -mt-3">
                 <svg className="absolute w-0 h-0 pointer-events-none" aria-hidden="true">
                   <defs>
                     <clipPath id={clipId} clipPathUnits="objectBoundingBox">
@@ -100,7 +132,7 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
                   </defs>
                 </svg>
                 <div
-                  className="w-full h-full flex flex-col items-center justify-center px-2.5 py-4 backdrop-blur-[1.5px]"
+                  className="w-full h-full flex flex-col items-center justify-center px-3 py-4 backdrop-blur-[1.5px]"
                   style={{
                     clipPath: `url(#${clipId})`,
                     WebkitClipPath: `url(#${clipId})`,
@@ -108,31 +140,31 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
                   }}
                 >
                   <p
-                    className="text-[6px] font-semibold tracking-[0.22em] uppercase mb-1"
+                    className="text-[7px] font-semibold tracking-[0.2em] uppercase mb-1 whitespace-nowrap"
                     style={{ color: mistyPack.mutedColor }}
                   >
                     The Wedding Of
                   </p>
                   <p
-                    className="text-[17px] font-semibold leading-[1.06]"
+                    className="text-[20px] font-semibold leading-[1.06] whitespace-nowrap"
                     style={{ fontFamily: displayFont, color: mistyPack.textColor }}
                   >
                     {groomName}
                   </p>
                   <span
-                    className="text-[10px] italic"
+                    className="text-[12px] italic leading-none my-0.5"
                     style={{ fontFamily: displayFont, color: mistyPack.mutedColor }}
                   >
                     &amp;
                   </span>
                   <p
-                    className="text-[17px] font-semibold leading-[1.06]"
+                    className="text-[20px] font-semibold leading-[1.06] whitespace-nowrap"
                     style={{ fontFamily: displayFont, color: mistyPack.textColor }}
                   >
                     {brideName}
                   </p>
                   <p
-                    className="text-[6px] tracking-[0.14em] mt-1.5"
+                    className="text-[7px] tracking-[0.14em] mt-2 whitespace-nowrap"
                     style={{ color: mistyPack.kickerColor }}
                   >
                     Our Wedding Day
@@ -145,7 +177,7 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
                     <ChevronDown className="w-2.5 h-2.5" />
                   </div>
                   <span
-                    className="mt-0.5 px-2.5 py-0.5 rounded-full text-[6.5px] font-medium text-white shadow-sm"
+                    className="mt-0.5 px-3 py-1 rounded-full text-[7.5px] font-medium text-white shadow-sm whitespace-nowrap"
                     style={{ backgroundColor: theme.primary }}
                   >
                     Buka Undangan
@@ -218,26 +250,26 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
             className="absolute -top-1 -right-2 w-20 h-auto pointer-events-none"
           />
           <div className="relative z-10 flex flex-col items-center w-full">
-            <div className="mb-2 leading-[1.06]">
-              <p className="text-[18px] font-medium" style={{ fontFamily: displayFont }}>
+            <div className="mb-2.5 leading-[1.08]">
+              <p className="text-[20px] font-medium whitespace-nowrap" style={{ fontFamily: displayFont }}>
                 {groomName} <span className="italic font-normal">&amp;</span>
               </p>
-              <p className="text-[18px] font-medium" style={{ fontFamily: displayFont }}>
+              <p className="text-[20px] font-medium whitespace-nowrap" style={{ fontFamily: displayFont }}>
                 {brideName}
               </p>
             </div>
-            <div className="w-[62%] max-w-[110px] aspect-[4/5] rounded-xl overflow-hidden shadow-[0_8px_18px_rgba(62,48,34,0.14)] mb-2">
+            <div className="w-[62%] max-w-[122px] aspect-[4/5] rounded-xl overflow-hidden shadow-[0_8px_18px_rgba(62,48,34,0.14)] mb-2.5">
               <SafeImage
                 src={coverPhoto}
                 alt={template.name}
                 className="w-full h-full object-cover object-top"
               />
             </div>
-            <p className="text-[6.5px] tracking-[0.16em] mb-1.5" style={{ color: theme.mutedText }}>
+            <p className="text-[7.5px] tracking-[0.16em] mb-2 whitespace-nowrap" style={{ color: theme.mutedText }}>
               Our Wedding Day
             </p>
             <span
-              className="px-3 py-0.5 rounded-full text-[6.5px] font-medium border"
+              className="px-3.5 py-1 rounded-full text-[7.5px] font-medium border whitespace-nowrap"
               style={{ borderColor: theme.border, backgroundColor: '#FFFFFF', color: theme.text }}
             >
               Buka Undangan
@@ -301,20 +333,20 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
           <div className="scale-[0.5] -my-2">
             <BotanicalHeaderCrown motif={motif} color={theme.primary} />
           </div>
-          <p className="text-[6px] tracking-[0.2em] uppercase mt-1 mb-0.5" style={{ color: theme.mutedText }}>
+          <p className="text-[7px] tracking-[0.18em] uppercase mt-1 mb-0.5 whitespace-nowrap" style={{ color: theme.mutedText }}>
             Undangan Pernikahan
           </p>
 
           {isEditorial ? (
             <p
-              className="text-[16px] font-semibold leading-tight my-1"
+              className="text-[17px] font-semibold leading-tight my-1 whitespace-nowrap"
               style={{ fontFamily: displayFont, color: theme.primary }}
             >
               {groomName} &amp; {brideName}
             </p>
           ) : (
             <>
-              <div className="scale-[0.38] -my-7">
+              <div className="scale-[0.42] -my-6">
                 <MonogramWreathCrest
                   initials={coupleMonogram}
                   color={theme.primary}
@@ -323,7 +355,7 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
                 />
               </div>
               <p
-                className="text-[15px] font-semibold leading-tight mt-0.5"
+                className="text-[16px] font-semibold leading-tight mt-0.5 whitespace-nowrap"
                 style={{ fontFamily: displayFont, color: theme.primary }}
               >
                 {groomName} &amp; {brideName}
@@ -332,14 +364,14 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
           )}
 
           <div
-            className="w-[46px] h-[58px] overflow-hidden border my-1.5 shadow-xs"
+            className="w-[64px] h-[80px] overflow-hidden border my-2 shadow-xs"
             style={{
               borderColor: theme.primary,
               borderRadius: isArch
-                ? '999px 999px 6px 6px'
+                ? '999px 999px 8px 8px'
                 : variant === 'floral-wreath'
                   ? '999px'
-                  : '7px',
+                  : '8px',
             }}
           >
             <SafeImage
@@ -349,18 +381,18 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
             />
           </div>
 
-          <p className="text-[5.5px] leading-tight mb-1.5" style={{ color: theme.mutedText }}>
+          <p className="text-[7px] leading-tight mb-2 whitespace-nowrap truncate max-w-full" style={{ color: theme.mutedText }}>
             Kepada Yth. <strong style={{ color: theme.text }}>{guestName}</strong>
           </p>
 
           <span
-            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[6px] font-semibold shadow-xs"
+            className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[7.5px] font-semibold shadow-xs whitespace-nowrap"
             style={{
               backgroundColor: theme.primary,
               color: theme.isDark ? '#141210' : '#FFFFFF',
             }}
           >
-            <MailOpen className="w-2 h-2" />
+            <MailOpen className="w-2.5 h-2.5" />
             Buka Undangan
           </span>
         </div>
@@ -381,43 +413,62 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
 
   return (
     <div
-      className="relative w-full h-full flex items-center justify-center px-5 py-4 overflow-hidden select-none"
+      ref={stageRef}
+      className="relative w-full h-full flex items-center justify-center overflow-hidden select-none"
       style={{ background: stageBg }}
     >
-      {/* Realistic Slim Smartphone Mockup Bezel */}
-      <div className="relative h-full max-h-full aspect-[9/18.2] rounded-[26px] bg-[#181615] p-[5px] shadow-[0_18px_36px_rgba(20,16,12,0.28)] ring-1 ring-white/25 flex flex-col">
-        {/* Subtle side hardware accents */}
-        <span
-          aria-hidden="true"
-          className="absolute -left-[2.5px] top-12 w-[2px] h-5 rounded-l bg-[#2F2B28]"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute -left-[2.5px] top-20 w-[2px] h-7 rounded-l bg-[#2F2B28]"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute -right-[2.5px] top-16 w-[2px] h-9 rounded-r bg-[#2F2B28]"
-        />
-
-        {/* Inner Mobile Screen Viewport */}
-        <div className="relative w-full h-full rounded-[21px] overflow-hidden bg-black">
-          {/* Dynamic Island / Speaker Pill */}
-          <div
+      {/* Fixed-ratio scaled container keeps bezel + screen typography identical across every viewport */}
+      <div
+        className="relative shrink-0"
+        style={{
+          width: `${PHONE_OUTER_W * phoneScale}px`,
+          height: `${PHONE_OUTER_H * phoneScale}px`,
+        }}
+      >
+        <div
+          className="absolute top-0 left-0 origin-top-left rounded-[30px] bg-[#181615] p-[6px] shadow-[0_20px_40px_rgba(20,16,12,0.28)] ring-1 ring-white/25"
+          style={{
+            width: `${PHONE_OUTER_W}px`,
+            height: `${PHONE_OUTER_H}px`,
+            transform: `scale(${phoneScale})`,
+          }}
+        >
+          {/* Subtle side hardware accents */}
+          <span
             aria-hidden="true"
-            className="absolute top-1.5 left-1/2 -translate-x-1/2 z-30 w-12 h-2.5 rounded-full bg-[#121110]/90 flex items-center justify-end pr-1.5"
-          >
-            <span className="w-1 h-1 rounded-full bg-[#2E3845]" />
-          </div>
-
-          {/* Authentic Mobile Splash Screen */}
-          {renderSplashScreen()}
-
-          {/* Bottom Home Gesture Bar */}
-          <div
-            aria-hidden="true"
-            className="absolute bottom-1 left-1/2 -translate-x-1/2 z-30 w-14 h-[3px] rounded-full bg-black/25 backdrop-blur-xs"
+            className="absolute -left-[2.5px] top-14 w-[2.5px] h-6 rounded-l bg-[#2F2B28]"
           />
+          <span
+            aria-hidden="true"
+            className="absolute -left-[2.5px] top-24 w-[2.5px] h-8 rounded-l bg-[#2F2B28]"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute -right-[2.5px] top-20 w-[2.5px] h-10 rounded-r bg-[#2F2B28]"
+          />
+
+          {/* Inner Mobile Screen Viewport */}
+          <div
+            className="relative rounded-[24px] overflow-hidden bg-black"
+            style={{ width: `${VIRTUAL_SCREEN_W}px`, height: `${VIRTUAL_SCREEN_H}px` }}
+          >
+            {/* Dynamic Island / Speaker Pill */}
+            <div
+              aria-hidden="true"
+              className="absolute top-2 left-1/2 -translate-x-1/2 z-30 w-14 h-3 rounded-full bg-[#121110]/90 flex items-center justify-end pr-1.5"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#2E3845]" />
+            </div>
+
+            {/* Authentic Mobile Splash Screen */}
+            {renderSplashScreen()}
+
+            {/* Bottom Home Gesture Bar */}
+            <div
+              aria-hidden="true"
+              className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-30 w-16 h-[3.5px] rounded-full bg-black/25 backdrop-blur-xs"
+            />
+          </div>
         </div>
       </div>
     </div>

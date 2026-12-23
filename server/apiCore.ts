@@ -604,9 +604,35 @@ interface CloudflareAccountCredentials {
 }
 
 let cfRotationCursor = 0;
+let runtimeEnv: Record<string, string | undefined> = {};
+
+/**
+ * Sync environment bindings from serverless runtimes such as Cloudflare Pages Functions
+ * where secrets are passed per-request via `context.env` instead of `process.env`.
+ */
+export function setRuntimeEnv(env?: Record<string, unknown>): void {
+  if (!env || typeof env !== 'object') return;
+  const next: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (typeof value === 'string') {
+      next[key] = value;
+    }
+  }
+  runtimeEnv = next;
+}
+
+function getEnv(key: string): string | undefined {
+  if (Object.prototype.hasOwnProperty.call(runtimeEnv, key)) {
+    return runtimeEnv[key];
+  }
+  if (typeof process !== 'undefined' && process.env) {
+    return process.env[key];
+  }
+  return undefined;
+}
 
 function resolveCloudflareModel(): string {
-  const configured = process.env.CLOUDFLARE_AI_MODEL?.trim();
+  const configured = getEnv('CLOUDFLARE_AI_MODEL')?.trim();
   if (configured && /^@cf\/[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(configured)) {
     return configured;
   }
@@ -614,7 +640,7 @@ function resolveCloudflareModel(): string {
 }
 
 function resolveCloudflareImageModel(): string {
-  const configured = process.env.CLOUDFLARE_IMAGE_MODEL?.trim();
+  const configured = getEnv('CLOUDFLARE_IMAGE_MODEL')?.trim();
   if (configured && /^@cf\/[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(configured)) {
     return configured;
   }
@@ -636,8 +662,8 @@ function isValidCloudflareToken(token: string | undefined): token is string {
 export function getCloudflareAccountPool(): CloudflareAccountCredentials[] {
   const pool: CloudflareAccountCredentials[] = [];
   for (const slot of CLOUDFLARE_ACCOUNT_SLOTS) {
-    const accountId = process.env[slot.accountIdEnv]?.trim();
-    const apiToken = process.env[slot.tokenEnv]?.trim();
+    const accountId = getEnv(slot.accountIdEnv)?.trim();
+    const apiToken = getEnv(slot.tokenEnv)?.trim();
     if (isValidCloudflareAccountId(accountId) && isValidCloudflareToken(apiToken)) {
       pool.push({
         index: slot.index,
@@ -767,7 +793,26 @@ function buildFreshBackgroundPrompt(req: AiImageRequest): string {
     .join(' ');
 }
 
-function detectImageMimeFromBytes(buf: Buffer, fallback = 'image/jpeg'): string {
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function detectImageMimeFromBytes(buf: Uint8Array, fallback = 'image/jpeg'): string {
   if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
     return 'image/png';
   }
@@ -776,8 +821,8 @@ function detectImageMimeFromBytes(buf: Buffer, fallback = 'image/jpeg'): string 
   }
   if (
     buf.length >= 12 &&
-    buf.toString('ascii', 0, 4) === 'RIFF' &&
-    buf.toString('ascii', 8, 12) === 'WEBP'
+    buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+    buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
   ) {
     return 'image/webp';
   }
@@ -829,13 +874,13 @@ async function generateFreshImageWithCloudflare(req: AiImageRequest): Promise<Ai
 
       if (contentType.startsWith('image/')) {
         const arrBuf = await response.arrayBuffer();
-        const buf = Buffer.from(arrBuf);
-        if (buf.length < 1024) {
+        const bytes = new Uint8Array(arrBuf);
+        if (bytes.length < 1024) {
           lastError = `Akun Cloudflare #${account.index}: Gambar yang dihasilkan terlalu kecil.`;
           continue;
         }
-        mimeType = detectImageMimeFromBytes(buf, contentType.split(';')[0].trim() || 'image/jpeg');
-        base64 = buf.toString('base64');
+        mimeType = detectImageMimeFromBytes(bytes, contentType.split(';')[0].trim() || 'image/jpeg');
+        base64 = bytesToBase64(bytes);
       } else {
         const payload = (await response.json().catch(() => null)) as {
           success?: boolean;
@@ -850,9 +895,9 @@ async function generateFreshImageWithCloudflare(req: AiImageRequest): Promise<Ai
         }
 
         const rawBase64 = payload.result.image.replace(/^data:image\/[a-z+]+;base64,/i, '').trim();
-        const buf = Buffer.from(rawBase64, 'base64');
-        mimeType = detectImageMimeFromBytes(buf, 'image/jpeg');
-        base64 = buf.toString('base64');
+        const bytes = base64ToBytes(rawBase64);
+        mimeType = detectImageMimeFromBytes(bytes, 'image/jpeg');
+        base64 = rawBase64;
       }
 
       if (base64.length > 750_000) {
@@ -886,9 +931,12 @@ export function createGeminiProvider(): AiProviderAdapter {
     id: 'gemini-primary',
     name: 'Google Gemini (Interactions API)',
     model,
-    isConfigured: () => Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'),
+    isConfigured: () => {
+      const apiKey = getEnv('GEMINI_API_KEY');
+      return Boolean(apiKey && apiKey !== 'MY_GEMINI_API_KEY');
+    },
     async generateDesign(req: AiDesignRequest): Promise<AiDesignResponse> {
-      const apiKey = process.env.GEMINI_API_KEY;
+      const apiKey = getEnv('GEMINI_API_KEY');
       if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
         throw new Error('GEMINI_API_KEY is not configured on the server.');
       }
@@ -1400,7 +1448,7 @@ export async function handleGenerateDesign(body: AiDesignRequest | null | undefi
     return {
       status: 503,
       body: {
-        error: 'API Cloudflare Workers AI belum dikonfigurasi di server. Atur CLOUDFLARE_ACCOUNT_ID dan CLOUDFLARE_API_TOKEN (maks. 5 slot akun) di Environment Variables Netlify / AI Studio Secrets, atau aktifkan Mode Pratinjau Demo.',
+        error: 'API Cloudflare Workers AI belum dikonfigurasi di server. Atur CLOUDFLARE_ACCOUNT_ID dan CLOUDFLARE_API_TOKEN (maks. 5 slot akun) di Environment Variables Cloudflare Pages / Netlify / AI Studio Secrets, atau aktifkan Mode Pratinjau Demo.',
         code: 'AI_PROVIDER_NOT_CONFIGURED',
       },
     };
@@ -1524,7 +1572,7 @@ export function handleAdminTestProvider(payload: Record<string, unknown> | null 
       },
     };
   }
-  const val = process.env[requested];
+  const val = getEnv(requested);
   let isPresent = Boolean(
     val &&
       val !== 'MY_GEMINI_API_KEY' &&
@@ -1538,7 +1586,7 @@ export function handleAdminTestProvider(payload: Record<string, unknown> | null 
 
   if (matchingSlot) {
     pairedAccountEnv = matchingSlot.accountIdEnv;
-    accountIdValid = isValidCloudflareAccountId(process.env[matchingSlot.accountIdEnv]);
+    accountIdValid = isValidCloudflareAccountId(getEnv(matchingSlot.accountIdEnv));
     isPresent = isPresent && accountIdValid;
   }
 

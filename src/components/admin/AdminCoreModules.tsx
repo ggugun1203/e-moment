@@ -864,7 +864,7 @@ export const AdminAiProviderManagement: React.FC<{
           )}
         </div>
         <p className="leading-relaxed">
-          Demi keamanan, <strong>token API tidak pernah disimpan di database atau browser</strong>. Tambahkan pasangan variabel berikut di <strong>Environment Variables Netlify</strong> (atau <strong>.env</strong> lokal / <strong>Secrets</strong>): Slot #1 memakai <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_ACCOUNT_ID</code> &amp; <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_API_TOKEN</code>, Slot #2–#5 menambahkan akhiran <code className="font-mono bg-white/70 px-1 rounded">_2</code> hingga <code className="font-mono bg-white/70 px-1 rounded">_5</code>. Server otomatis merotasi kuota dan berpindah akun jika salah satu akun mencapai batas.
+          Demi keamanan, <strong>token API tidak pernah disimpan di database atau browser</strong>. Tambahkan pasangan variabel berikut di <strong>Environment Variables Cloudflare Pages</strong> (atau <strong>Netlify</strong> / <strong>.env</strong> lokal / <strong>Secrets</strong>): Slot #1 memakai <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_ACCOUNT_ID</code> &amp; <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_API_TOKEN</code>, Slot #2–#5 menambahkan akhiran <code className="font-mono bg-white/70 px-1 rounded">_2</code> hingga <code className="font-mono bg-white/70 px-1 rounded">_5</code>. Server otomatis merotasi kuota dan berpindah akun jika salah satu akun mencapai batas.
         </p>
       </div>
 
