@@ -1501,10 +1501,11 @@ export const CornerOrnament: React.FC<{
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
+            loading={compact ? 'lazy' : 'eager'}
             decoding="async"
-            className={`${sizeClass} object-contain object-left-top drop-shadow-[0_4px_10px_rgba(32,24,18,0.14)] ${
-              floralAsset.flipBaseX ? 'scale-x-[-1]' : ''
-            }`}
+            className={`${sizeClass} object-contain object-left-top ${
+              compact ? '' : 'drop-shadow-[0_4px_10px_rgba(32,24,18,0.14)]'
+            } ${floralAsset.flipBaseX ? 'scale-x-[-1]' : ''}`}
           />
         </div>
       </div>

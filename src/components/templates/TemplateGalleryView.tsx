@@ -45,6 +45,7 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [confirmTemplate, setConfirmTemplate] = useState<TemplateConfig | null>(null);
   const [notice, setNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const [showAllTemplates, setShowAllTemplates] = useState(false);
 
   const favSet = useMemo(() => new Set(user.favoriteTemplates || []), [user.favoriteTemplates]);
 
@@ -190,17 +191,22 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {filtered.map((tpl) => {
-            const isFav = favSet.has(tpl.id);
-            const isSelected = activeInvitation?.templateId === tpl.id;
-            return (
-              <article
-                key={tpl.id}
-                className={`bg-[#FFFDF9] border rounded-2xl overflow-hidden flex flex-col transition-all ${
-                  isSelected ? 'border-[#B8894A] ring-2 ring-[#B8894A]/20' : 'border-[#EAE1D3] hover:border-[#C69C5D]'
-                }`}
-              >
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {(showAllTemplates || search.trim() !== '' || selectedCategory !== 'All' || tierFilter !== 'all'
+              ? filtered
+              : filtered.slice(0, 12)
+            ).map((tpl) => {
+              const isFav = favSet.has(tpl.id);
+              const isSelected = activeInvitation?.templateId === tpl.id;
+              return (
+                <article
+                  key={tpl.id}
+                  style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 520px' }}
+                  className={`bg-[#FFFDF9] border rounded-2xl overflow-hidden flex flex-col transition-all ${
+                    isSelected ? 'border-[#B8894A] ring-2 ring-[#B8894A]/20' : 'border-[#EAE1D3] hover:border-[#C69C5D]'
+                  }`}
+                >
                 {/* Live Mobile Splash-Screen Mockup Thumbnail */}
                 <div
                   onClick={() => setPreviewTemplate(tpl)}
@@ -296,6 +302,22 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
               </article>
             );
           })}
+          </div>
+          {!showAllTemplates &&
+            search.trim() === '' &&
+            selectedCategory === 'All' &&
+            tierFilter === 'all' &&
+            filtered.length > 12 && (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAllTemplates(true)}
+                  className="px-6 py-2.5 rounded-xl bg-[#FFFDF9] border border-[#D8C7AB] text-xs font-semibold text-[#24201C] hover:border-[#B8894A] hover:bg-[#FAF5EB] transition-colors shadow-xs"
+                >
+                  Tampilkan Semua Tema ({filtered.length})
+                </button>
+              </div>
+            )}
         </div>
       )}
 

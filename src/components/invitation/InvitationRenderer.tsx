@@ -53,6 +53,17 @@ import {
   SafeImage,
   SectionDivider,
 } from './TemplateOrnaments';
+import {
+  FRESH_REF_PALETTES,
+  FreshReferenceClosing,
+  FreshReferenceCountdown,
+  FreshReferenceEventCard,
+  FreshReferenceProfiles,
+  FreshReferenceQuote,
+  FreshReferenceSplash,
+  FreshReferenceStory,
+  isFreshReferenceVariant,
+} from './FreshReferenceLayouts';
 import { resolveTemplateBlockDesign } from './TemplateBlockStyles';
 import { GENERATED_ASSETS } from '../../lib/assets';
 import {
@@ -380,7 +391,11 @@ const ScrollRevealSection: React.FC<{
     <div
       ref={ref}
       data-section-id={sectionId}
-      style={style}
+      style={{
+        contentVisibility: sectionId === 'splash' || hasPhotoBackdrop ? undefined : 'auto',
+        containIntrinsicSize: sectionId === 'splash' || hasPhotoBackdrop ? undefined : 'auto 480px',
+        ...style,
+      }}
       className={`reveal-block reveal-mode-${preset} overflow-x-clip ${
         visible ? 'reveal-block-visible' : 'reveal-block-pending'
       } ${hasPhotoBackdrop ? 'relative overflow-hidden' : ''} ${className}`}
@@ -817,6 +832,35 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   // ==================== OPENING SPLASH SCREEN ====================
   if (!isOpened && splashEnabled) {
     const isSandBotanical = !isFreshAi && effectiveHeroVariant === 'sand-botanical';
+    const isFreshRef = !isFreshAi && isFreshReferenceVariant(effectiveHeroVariant);
+
+    if (isFreshRef && isFreshReferenceVariant(effectiveHeroVariant)) {
+      return (
+        <FreshReferenceSplash
+          key={`splash-ref-${template.id}-${animationPreset}`}
+          variant={effectiveHeroVariant}
+          viewportClass={splashViewportClass}
+          typographyWeightClasses={typographyWeightClasses}
+          typographyWeightStyle={typographyWeightStyle}
+          displayFont={displayFont}
+          bodyFont={bodyFont}
+          primaryColor={mergedTheme.primary}
+          textColor={mergedTheme.text}
+          mutedColor={mergedTheme.mutedText}
+          groomName={c.groomName}
+          brideName={c.brideName}
+          coverPhoto={c.coverPhoto}
+          coverTagline={c.coverTagline}
+          ceremonyDate={c.ceremonyDate}
+          ceremonyVenue={c.ceremonyVenue}
+          guestName={guestName}
+          showMusicButton={Boolean(invitation.music?.enabled && hasSection('music'))}
+          isPlaying={audio.playing}
+          onToggleMusic={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
 
     if (isMistyTheme) {
       return (
@@ -1240,6 +1284,35 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         const isFloralOvalHero = blockDesign.heroStyle === 'floral-oval';
         const isPostcardHero = blockDesign.heroStyle === 'postcard-hero';
 
+        if (!isFreshAi && isFreshReferenceVariant(effectiveHeroVariant)) {
+          return (
+            <header
+              key={`splash-hero-${template.id}-${animationPreset}`}
+              data-section-id="splash"
+              className="w-full"
+            >
+              <FreshReferenceSplash
+                variant={effectiveHeroVariant}
+                isHero
+                viewportClass={heroViewportClass}
+                typographyWeightClasses={typographyWeightClasses}
+                typographyWeightStyle={typographyWeightStyle}
+                displayFont={displayFont}
+                bodyFont={bodyFont}
+                primaryColor={mergedTheme.primary}
+                textColor={mergedTheme.text}
+                mutedColor={mergedTheme.mutedText}
+                groomName={c.groomName}
+                brideName={c.brideName}
+                coverPhoto={c.coverPhoto}
+                coverTagline={c.coverTagline}
+                ceremonyDate={c.ceremonyDate}
+                ceremonyVenue={c.ceremonyVenue}
+              />
+            </header>
+          );
+        }
+
         if (isMistyHighlandCover) {
           return (
             <header
@@ -1585,6 +1658,30 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         const bg = getSectionBackdrop('couple_intro');
         const isHighland = isMistyTheme && !bg;
         const isSand = !isFreshAi && effectiveHeroVariant === 'sand-botanical' && !bg;
+        if (!isFreshAi && !bg && isFreshReferenceVariant(effectiveHeroVariant)) {
+          const pal = FRESH_REF_PALETTES[effectiveHeroVariant];
+          return (
+            <ScrollRevealSection
+              key={`${section.id}-${animationPreset}`}
+              preset={animationPreset}
+              sectionId="couple_intro"
+              themeBgColor={pal.bg}
+              className="relative overflow-hidden px-6 py-12"
+              style={{ backgroundColor: pal.bg, color: pal.text }}
+            >
+              <FreshReferenceQuote
+                variant={effectiveHeroVariant}
+                displayFont={displayFont}
+                accentFont={template.typography.accentFont}
+                openingQuote={c.openingQuote}
+                openingQuoteSource={c.openingQuoteSource}
+                invitationHeadline={c.invitationHeadline}
+                groomName={c.groomName}
+                brideName={c.brideName}
+              />
+            </ScrollRevealSection>
+          );
+        }
         return (
           <ScrollRevealSection
             key={`${section.id}-${animationPreset}`}
@@ -1741,6 +1838,26 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             photo: c.bridePhoto?.trim() || GENERATED_ASSETS.avatarBride,
           },
         ];
+
+        if (!isFreshAi && !bg && isFreshReferenceVariant(effectiveHeroVariant)) {
+          const pal = FRESH_REF_PALETTES[effectiveHeroVariant];
+          return (
+            <ScrollRevealSection
+              key={`${section.id}-${animationPreset}`}
+              preset={animationPreset}
+              sectionId="profiles"
+              themeBgColor={pal.bg}
+              className="relative overflow-hidden px-5 py-12"
+              style={{ backgroundColor: pal.surface, color: pal.text }}
+            >
+              <FreshReferenceProfiles
+                variant={effectiveHeroVariant}
+                displayFont={displayFont}
+                people={people}
+              />
+            </ScrollRevealSection>
+          );
+        }
 
         return (
           <ScrollRevealSection
@@ -2409,6 +2526,26 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           { label: 'Detik', value: countdown.seconds },
         ];
 
+        if (!isFreshAi && !bg && isFreshReferenceVariant(effectiveHeroVariant)) {
+          const pal = FRESH_REF_PALETTES[effectiveHeroVariant];
+          return (
+            <ScrollRevealSection
+              key={`${section.id}-${animationPreset}`}
+              preset={animationPreset}
+              sectionId="countdown"
+              themeBgColor={pal.bg}
+              className="relative overflow-hidden px-5 py-10"
+              style={{ backgroundColor: pal.bg, color: pal.text }}
+            >
+              <FreshReferenceCountdown
+                variant={effectiveHeroVariant}
+                displayFont={displayFont}
+                units={units}
+              />
+            </ScrollRevealSection>
+          );
+        }
+
         return (
           <ScrollRevealSection
             key={`${section.id}-${animationPreset}-${blockDesign.countdownStyle}`}
@@ -2578,6 +2715,33 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         const eventPhoto = isCeremony
           ? c.galleryPhotos?.[0] || c.coverPhoto
           : c.galleryPhotos?.[1] || c.coverPhoto;
+
+        if (!isFreshAi && !bg && isFreshReferenceVariant(effectiveHeroVariant)) {
+          const pal = FRESH_REF_PALETTES[effectiveHeroVariant];
+          const mapsLink = c.mapsUrl;
+          return (
+            <ScrollRevealSection
+              key={`${section.id}-${animationPreset}`}
+              preset={animationPreset}
+              sectionId={section.id}
+              themeBgColor={pal.surface}
+              className={`relative overflow-hidden px-5 ${isCeremony ? 'pt-10 pb-4' : 'pt-3 pb-10'}`}
+              style={{ backgroundColor: pal.surface, color: pal.text }}
+            >
+              <FreshReferenceEventCard
+                variant={effectiveHeroVariant}
+                displayFont={displayFont}
+                title={title}
+                date={date}
+                time={time}
+                venue={venue}
+                address={address}
+                mapsUrl={mapsLink}
+                isCeremony={isCeremony}
+              />
+            </ScrollRevealSection>
+          );
+        }
 
         return (
           <ScrollRevealSection
@@ -2847,6 +3011,26 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             ? c.galleryPhotos[idx % c.galleryPhotos.length]
             : c.coverPhoto;
         };
+
+        if (!isFreshAi && !bg && isFreshReferenceVariant(effectiveHeroVariant)) {
+          const pal = FRESH_REF_PALETTES[effectiveHeroVariant];
+          return (
+            <ScrollRevealSection
+              key={`${section.id}-${animationPreset}`}
+              preset={animationPreset}
+              sectionId="love_story"
+              themeBgColor={pal.bg}
+              className="relative overflow-hidden px-5 py-12"
+              style={{ backgroundColor: pal.bg, color: pal.text }}
+            >
+              <FreshReferenceStory
+                variant={effectiveHeroVariant}
+                displayFont={displayFont}
+                stories={c.loveStory || []}
+              />
+            </ScrollRevealSection>
+          );
+        }
 
         return (
           <ScrollRevealSection
@@ -3907,6 +4091,54 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         const st = getSectionTheme('closing');
         const bg = getSectionBackdrop('closing');
         const isMistyHighlandClosing = isMistyTheme && !bg;
+
+        if (!isFreshAi && !bg && isFreshReferenceVariant(effectiveHeroVariant)) {
+          const creditNode = (() => {
+            if (invitation.seo?.whiteLabelEnabled && invitation.seo?.hideWatermark) return null;
+            const isWl = invitation.seo?.whiteLabelEnabled === true;
+            const customBrand = isWl ? (invitation.seo?.brandName || '').trim() : '';
+            const safeUrl = isWl ? resolveSafeBrandUrl(invitation.seo?.brandUrl) : null;
+            if (isWl && customBrand) {
+              return (
+                <p className="text-[10px] opacity-80">
+                  Dibuat dengan{' '}
+                  {safeUrl ? (
+                    <a
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2 hover:opacity-100"
+                    >
+                      {customBrand}
+                    </a>
+                  ) : (
+                    <span>{customBrand}</span>
+                  )}
+                </p>
+              );
+            }
+            return <p className="text-[10px] opacity-75">Dibuat dengan Undangan Digital e-Moment</p>;
+          })();
+
+          return (
+            <ScrollRevealSection
+              key={`${section.id}-${animationPreset}`}
+              preset={animationPreset}
+              sectionId="closing"
+              themeBgColor={FRESH_REF_PALETTES[effectiveHeroVariant].bg}
+              className="w-full"
+            >
+              <FreshReferenceClosing
+                variant={effectiveHeroVariant}
+                displayFont={displayFont}
+                closingMessage={c.closingMessage}
+                closingSignature={c.closingSignature || `${c.groomName} & ${c.brideName}`}
+                ceremonyDate={c.ceremonyDate}
+                creditNode={creditNode}
+              />
+            </ScrollRevealSection>
+          );
+        }
 
         if (isMistyHighlandClosing) {
           return (

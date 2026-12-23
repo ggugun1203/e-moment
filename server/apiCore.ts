@@ -151,6 +151,11 @@ const VALID_TEMPLATE_IDS = [
   'tpl-botanical-peony-herbarium',
   'tpl-botanical-olive-blossom',
   'tpl-botanical-night-camellia',
+  'tpl-heritage-batak-crimson',
+  'tpl-botanical-sage-watercolor',
+  'tpl-luxury-noir-aysha',
+  'tpl-islamic-golden-lantern',
+  'tpl-cultural-phinisi-blush',
 ];
 
 const VALID_DISPLAY_FONTS = [

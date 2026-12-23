@@ -59,6 +59,12 @@ export const GENERATED_ASSETS = {
   botanicalPeonyHerbarium: '/src/assets/images/botanical_peony_herbarium_1797997774897.jpg',
   botanicalOliveBlossom: '/src/assets/images/botanical_olive_blossom_1797997762674.jpg',
   botanicalMidnightCamellia: '/src/assets/images/botanical_midnight_camellia_1797997760809.jpg',
+  refBatakCrimsonBg: '/src/assets/images/ref_batak_crimson_bg_1798003014035.jpg',
+  refSageWatercolorBg: '/src/assets/images/ref_sage_watercolor_bg_1798003014771.jpg',
+  refNoirAyshaBg: '/src/assets/images/ref_noir_aysha_bg_1798003014511.jpg',
+  refIvoryLanternBg: '/src/assets/images/ref_ivory_lantern_bg_1798003015062.jpg',
+  refPhinisiBlushBg: '/src/assets/images/ref_phinisi_blush_bg_1798003015429.jpg',
+  refNoirGoldFloralCorner: '/src/assets/images/ref_noir_gold_floral_corner_transparent.png',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [
@@ -66,6 +72,11 @@ export const ORNAMENT_BACKDROP_PRESETS = [
   { label: 'Sakura Mist', url: GENERATED_ASSETS.sakuraMistBg },
   { label: 'Azure Alpine', url: GENERATED_ASSETS.azureMistBg },
   { label: 'Lavender Valley', url: GENERATED_ASSETS.lavenderMistBg },
+  { label: 'Batak Crimson Ulos', url: GENERATED_ASSETS.refBatakCrimsonBg },
+  { label: 'Sage Watercolor', url: GENERATED_ASSETS.refSageWatercolorBg },
+  { label: 'Noir Aysha Gold', url: GENERATED_ASSETS.refNoirAyshaBg },
+  { label: 'Golden Lantern Ivory', url: GENERATED_ASSETS.refIvoryLanternBg },
+  { label: 'Phinisi Blush Wave', url: GENERATED_ASSETS.refPhinisiBlushBg },
   { label: 'Magnolia Breeze', url: GENERATED_ASSETS.botanicalMagnoliaBreeze },
   { label: 'Jasmine Courtyard', url: GENERATED_ASSETS.botanicalJasmineCourtyard },
   { label: 'Peony Herbarium', url: GENERATED_ASSETS.botanicalPeonyHerbarium },

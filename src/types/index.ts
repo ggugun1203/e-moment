@@ -29,7 +29,12 @@ export type HeroLayoutVariant =
   | 'misty-sage-highland'
   | 'misty-sakura-garden'
   | 'misty-azure-hydrangea'
-  | 'misty-lavender-valley';
+  | 'misty-lavender-valley'
+  | 'batak-ulos-ribbon'
+  | 'sage-watercolor-deck'
+  | 'noir-aysha-spotlight'
+  | 'ivory-lantern-arch'
+  | 'phinisi-blush-ribbon';
 
 export type OrnamentMotif =
   | 'white-roses'

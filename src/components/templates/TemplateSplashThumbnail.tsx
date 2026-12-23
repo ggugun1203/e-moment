@@ -16,6 +16,7 @@ import {
   MonogramWreathCrest,
   SafeImage,
 } from '../invitation/TemplateOrnaments';
+import { FreshReferenceThumbnail, isFreshReferenceVariant } from '../invitation/FreshReferenceLayouts';
 
 interface TemplateSplashThumbnailProps {
   template: TemplateConfig;
@@ -86,6 +87,18 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
   const mistyPack = getMistyVisualPack(variant);
 
   const renderSplashScreen = () => {
+    if (isFreshReferenceVariant(variant)) {
+      return (
+        <FreshReferenceThumbnail
+          template={template}
+          variant={variant}
+          groomName={groomName}
+          brideName={brideName}
+          coverPhoto={coverPhoto}
+        />
+      );
+    }
+
     if (isMisty) {
       return (
         <div

@@ -171,6 +171,66 @@ export function resolveTemplateBlockDesign(
       };
       break;
 
+    case 'batak-ulos-ribbon':
+      base = {
+        heroStyle: 'royal-frame',
+        profileStyle: 'diamond-crest',
+        countdownStyle: 'royal-grid',
+        eventStyle: 'gilded-plaque',
+        storyStyle: 'royal-chronicle',
+        galleryStyle: 'gilded-gallery',
+        sectionKicker: 'Adat Batak Ulos',
+      };
+      break;
+
+    case 'sage-watercolor-deck':
+      base = {
+        heroStyle: 'sanctuary-arch',
+        profileStyle: 'overlap-showcase',
+        countdownStyle: 'botanical-pill',
+        eventStyle: 'garden-card',
+        storyStyle: 'sand-story-spray',
+        galleryStyle: 'masonry-showcase',
+        sectionKicker: 'Sage Watercolor',
+      };
+      break;
+
+    case 'noir-aysha-spotlight':
+      base = {
+        heroStyle: 'editorial-masthead',
+        profileStyle: 'full-photo-card',
+        countdownStyle: 'editorial-strip',
+        eventStyle: 'photo-backdrop-card',
+        storyStyle: 'editorial-chapters',
+        galleryStyle: 'editorial-filmstrip',
+        sectionKicker: 'Noir Couture',
+      };
+      break;
+
+    case 'ivory-lantern-arch':
+      base = {
+        heroStyle: 'sanctuary-arch',
+        profileStyle: 'arch-sanctuary',
+        countdownStyle: 'arch-capsule',
+        eventStyle: 'arched-sanctuary',
+        storyStyle: 'vertical-timeline',
+        galleryStyle: 'arched-mosaic',
+        sectionKicker: 'Walimatul Urs',
+      };
+      break;
+
+    case 'phinisi-blush-ribbon':
+      base = {
+        heroStyle: 'floral-oval',
+        profileStyle: 'polaroid-tilt',
+        countdownStyle: 'botanical-pill',
+        eventStyle: 'garden-card',
+        storyStyle: 'photo-magazine',
+        galleryStyle: 'polaroid-keepsake',
+        sectionKicker: 'Phinisi Blush',
+      };
+      break;
+
     case 'framed-arch':
       base = {
         heroStyle: 'sanctuary-arch',
