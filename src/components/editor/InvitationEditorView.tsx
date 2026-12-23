@@ -3544,6 +3544,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
               >
                 <option value="white-roses">Botani Mawar Putih</option>
                 <option value="garden-butterfly">Taman Bunga &amp; Kupu-kupu</option>
+                <option value="botanical-petals">Botani &amp; Kelopak Jatuh</option>
                 <option value="gold-filigree">Filigree Emas Sampanye</option>
                 <option value="blush-petals">Kelopak Mawar Blush</option>
                 <option value="rustic-wreath">Karangan Bunga Rustic</option>

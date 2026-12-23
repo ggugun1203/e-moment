@@ -51,6 +51,11 @@ export const GENERATED_ASSETS = {
   gardenSunflowerMeadow: '/src/assets/images/garden_sunflower_meadow_1797995473992.jpg',
   gardenTulipPavilion: '/src/assets/images/garden_tulip_pavilion_1797995476329.jpg',
   gardenMoonlightTwilight: '/src/assets/images/garden_moonlight_twilight_1797995476841.jpg',
+  botanicalMagnoliaBreeze: '/src/assets/images/botanical_magnolia_breeze_1797997760428.jpg',
+  botanicalJasmineCourtyard: '/src/assets/images/botanical_jasmine_courtyard_1797997760812.jpg',
+  botanicalPeonyHerbarium: '/src/assets/images/botanical_peony_herbarium_1797997774897.jpg',
+  botanicalOliveBlossom: '/src/assets/images/botanical_olive_blossom_1797997762674.jpg',
+  botanicalMidnightCamellia: '/src/assets/images/botanical_midnight_camellia_1797997760809.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [
@@ -58,6 +63,11 @@ export const ORNAMENT_BACKDROP_PRESETS = [
   { label: 'Sakura Mist', url: GENERATED_ASSETS.sakuraMistBg },
   { label: 'Azure Alpine', url: GENERATED_ASSETS.azureMistBg },
   { label: 'Lavender Valley', url: GENERATED_ASSETS.lavenderMistBg },
+  { label: 'Magnolia Breeze', url: GENERATED_ASSETS.botanicalMagnoliaBreeze },
+  { label: 'Jasmine Courtyard', url: GENERATED_ASSETS.botanicalJasmineCourtyard },
+  { label: 'Peony Herbarium', url: GENERATED_ASSETS.botanicalPeonyHerbarium },
+  { label: 'Olive Blossom', url: GENERATED_ASSETS.botanicalOliveBlossom },
+  { label: 'Midnight Camellia', url: GENERATED_ASSETS.botanicalMidnightCamellia },
   { label: 'Wisteria Garden', url: GENERATED_ASSETS.gardenWisteriaDream },
   { label: 'Rose Conservatory', url: GENERATED_ASSETS.gardenRoseConservatory },
   { label: 'Sunflower Meadow', url: GENERATED_ASSETS.gardenSunflowerMeadow },

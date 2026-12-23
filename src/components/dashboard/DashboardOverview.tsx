@@ -356,7 +356,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                         brideName={activeInvitation?.content.brideName || 'Sinta'}
                         coverPhoto={activeInvitation?.content.coverPhoto || undefined}
                         showPhoneFrame
-                        animated={tpl.decorations.motif === 'garden-butterfly'}
+                        animated={
+                          tpl.decorations.motif === 'garden-butterfly' ||
+                          tpl.decorations.motif === 'botanical-petals'
+                        }
                       />
                     </div>
                     {selected && (

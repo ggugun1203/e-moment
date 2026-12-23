@@ -45,6 +45,7 @@ import {
 import {
   BotanicalHeaderCrown,
   CornerOrnament,
+  FallingPetalsOverlay,
   FloatingAmbientParticles,
   MonogramWreathCrest,
   RoamingButterfliesOverlay,
@@ -1062,10 +1063,10 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   ? mergedTheme.isDark
                     ? 0.34
                     : 0.28
-                  : ornamentMotif === 'garden-butterfly'
+                  : ornamentMotif === 'garden-butterfly' || ornamentMotif === 'botanical-petals'
                     ? mergedTheme.isDark
-                      ? 0.38
-                      : 0.42
+                      ? 0.34
+                      : 0.38
                     : mergedTheme.isDark
                       ? 0.62
                       : 0.65,
@@ -1087,6 +1088,14 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             secondaryColor={mergedTheme.accent}
             mode={mode === 'public' ? 'fixed' : 'absolute'}
             count={mode === 'public' ? 6 : 5}
+          />
+        )}
+        {ornamentMotif === 'botanical-petals' && (
+          <FallingPetalsOverlay
+            color={mergedTheme.primary}
+            secondaryColor={mergedTheme.accent}
+            mode={mode === 'public' ? 'fixed' : 'absolute'}
+            count={mode === 'public' ? 18 : 12}
           />
         )}
         <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-left" />
@@ -1379,10 +1388,10 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   style={{
                     backgroundColor: mergedTheme.background,
                     opacity:
-                      ornamentMotif === 'garden-butterfly'
+                      ornamentMotif === 'garden-butterfly' || ornamentMotif === 'botanical-petals'
                         ? mergedTheme.isDark
-                          ? 0.42
-                          : 0.46
+                          ? 0.38
+                          : 0.42
                         : mergedTheme.isDark
                           ? 0.68
                           : 0.72,
@@ -4060,6 +4069,15 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           secondaryColor={mergedTheme.accent}
           mode={mode === 'public' ? 'fixed' : 'sticky'}
           count={mode === 'public' ? 6 : 5}
+        />
+      )}
+      {/* Continuous sticky/fixed falling flower petals drifting across every section */}
+      {ornamentMotif === 'botanical-petals' && (
+        <FallingPetalsOverlay
+          color={mergedTheme.primary}
+          secondaryColor={mergedTheme.accent}
+          mode={mode === 'public' ? 'fixed' : 'sticky'}
+          count={mode === 'public' ? 18 : 12}
         />
       )}
 

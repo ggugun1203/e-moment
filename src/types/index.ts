@@ -42,7 +42,8 @@ export type OrnamentMotif =
   | 'islamic-arch'
   | 'editorial-rule'
   | 'songket-crest'
-  | 'garden-butterfly';
+  | 'garden-butterfly'
+  | 'botanical-petals';
 
 export type AnimationPreset =
   | 'fade-up'

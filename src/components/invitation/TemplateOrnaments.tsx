@@ -944,6 +944,331 @@ export const RoamingButterfliesOverlay: React.FC<{
   return fixedLayer;
 };
 
+/** Delicate translucent SVG flower petal with natural vein highlight (3 botanical shapes) */
+export const PetalGlyph: React.FC<{
+  primaryColor: string;
+  secondaryColor?: string;
+  size?: number;
+  variant?: 0 | 1 | 2;
+}> = ({ primaryColor, secondaryColor = '#FFF8F2', size = 16, variant = 0 }) => {
+  if (variant === 1) {
+    // Elongated magnolia / jasmine petal
+    return (
+      <svg width={size} height={Math.round(size * 1.25)} viewBox="0 0 20 25" fill="none" aria-hidden="true">
+        <path
+          d="M10 1.5C15.5 5 18 11.5 14.5 19C12.8 22.6 10.6 24 9.5 23.5C6.2 21.8 2.5 14.5 4.2 8.2C5.2 4.6 7.5 2.4 10 1.5Z"
+          fill={primaryColor}
+          fillOpacity="0.72"
+          stroke={secondaryColor}
+          strokeOpacity="0.82"
+          strokeWidth="0.75"
+        />
+        <path
+          d="M10 4.5C11.2 10 11 16 9.8 21"
+          stroke={secondaryColor}
+          strokeOpacity="0.65"
+          strokeWidth="0.7"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (variant === 2) {
+    // Soft olive / botanical leaf-petal
+    return (
+      <svg width={size} height={Math.round(size * 1.15)} viewBox="0 0 20 23" fill="none" aria-hidden="true">
+        <path
+          d="M10 1.2C14.8 4.2 17.5 10.8 14.2 17.5C12.4 20.8 10.2 22 10 22C9.8 22 7.6 20.8 5.8 17.5C2.5 10.8 5.2 4.2 10 1.2Z"
+          fill={secondaryColor}
+          fillOpacity="0.74"
+          stroke={primaryColor}
+          strokeOpacity="0.6"
+          strokeWidth="0.75"
+        />
+        <path
+          d="M10 3.5V19.5"
+          stroke={primaryColor}
+          strokeOpacity="0.45"
+          strokeWidth="0.65"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  // Rounded peony / camellia petal
+  return (
+    <svg width={size} height={size} viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path
+        d="M11 2C15.8 2.2 19.6 6.8 18.8 12.2C18.1 17 13.8 20.4 10.6 20C6.5 19.5 2.4 15.2 3.2 10.2C3.9 5.5 7 1.8 11 2Z"
+        fill={primaryColor}
+        fillOpacity="0.78"
+        stroke={secondaryColor}
+        strokeOpacity="0.85"
+        strokeWidth="0.75"
+      />
+      <path
+        d="M11.2 4.8C10.8 9.2 10.2 14 10.6 18"
+        stroke={secondaryColor}
+        strokeOpacity="0.58"
+        strokeWidth="0.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+};
+
+/** Compact CSS-only falling petals preview for phone thumbnails in Dashboard & Gallery */
+export const FallingPetalsThumbOverlay: React.FC<{
+  color: string;
+  secondaryColor?: string;
+}> = ({ color, secondaryColor = '#FFF5EA' }) => {
+  const petals = [
+    { left: '8%', top: '2%', delay: '-1.2s', duration: '7.5s', size: 11, variant: 0 as const },
+    { left: '24%', top: '14%', delay: '-4.1s', duration: '9.2s', size: 9, variant: 1 as const },
+    { left: '44%', top: '0%', delay: '-2.6s', duration: '8.4s', size: 10, variant: 2 as const },
+    { left: '66%', top: '10%', delay: '-5.8s', duration: '9.8s', size: 12, variant: 0 as const },
+    { left: '84%', top: '4%', delay: '-0.8s', duration: '8.0s', size: 9, variant: 1 as const },
+    { left: '16%', top: '32%', delay: '-6.2s', duration: '10.2s', size: 10, variant: 2 as const },
+    { left: '74%', top: '28%', delay: '-3.4s', duration: '8.6s', size: 10, variant: 0 as const },
+  ];
+
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden z-[3]" aria-hidden="true">
+      {petals.map((p, idx) => (
+        <div
+          key={`thumb-petal-${idx}`}
+          className="absolute animate-petal-fall"
+          style={{
+            left: p.left,
+            top: p.top,
+            animationDelay: p.delay,
+            animationDuration: p.duration,
+          }}
+        >
+          <PetalGlyph
+            primaryColor={idx % 2 === 0 ? color : secondaryColor}
+            secondaryColor={idx % 2 === 0 ? secondaryColor : color}
+            size={p.size}
+            variant={p.variant}
+          />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * Sticky / Fixed falling flower petals overlay across every section as the guest scrolls.
+ * Driven 100% on the GPU compositor thread via Web Animations API (element.animate) so petals
+ * keep drifting, swaying, and tumbling smoothly even during fast touch scrolling on mobile.
+ */
+export const FallingPetalsOverlay: React.FC<{
+  color: string;
+  secondaryColor?: string;
+  mode?: 'fixed' | 'sticky' | 'absolute';
+  count?: number;
+}> = ({ color, secondaryColor = '#FFF4E8', mode = 'fixed', count = 18 }) => {
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  const petalRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const boundsRef = useRef<{ w: number; h: number }>({ w: 390, h: 720 });
+  const [stickyHeight, setStickyHeight] = useState<number>(600);
+
+  const specs = useMemo(() => {
+    const sizes = [14, 11, 16, 12, 18, 13, 15, 10, 17];
+    const palette = [
+      { primary: color, secondary: secondaryColor },
+      { primary: secondaryColor, secondary: color },
+      { primary: color, secondary: '#FFFDF9' },
+      { primary: '#FFF7EE', secondary: color },
+      { primary: secondaryColor, secondary: '#FFF8F0' },
+    ];
+    return Array.from({ length: count }, (_, idx) => {
+      const p = palette[idx % palette.length];
+      return {
+        id: idx,
+        size: sizes[idx % sizes.length],
+        variant: (idx % 3) as 0 | 1 | 2,
+        primary: p.primary,
+        secondary: p.secondary,
+        opacity: 0.58 + (idx % 4) * 0.1,
+      };
+    });
+  }, [color, secondaryColor, count]);
+
+  useEffect(() => {
+    const node = layerRef.current;
+    if (!node) return;
+    const scrollParent = mode === 'sticky' ? findScrollAncestor(node) : null;
+
+    const updateBounds = () => {
+      if (mode === 'fixed') {
+        boundsRef.current = {
+          w: Math.max(240, window.innerWidth),
+          h: Math.max(320, window.innerHeight),
+        };
+      } else if (mode === 'sticky') {
+        const h = Math.max(320, scrollParent ? scrollParent.clientHeight : window.innerHeight);
+        const w = Math.max(240, node.clientWidth || (scrollParent ? scrollParent.clientWidth : window.innerWidth));
+        boundsRef.current = { w, h };
+        setStickyHeight(h);
+      } else {
+        boundsRef.current = {
+          w: Math.max(240, node.clientWidth || window.innerWidth),
+          h: Math.max(320, node.clientHeight || window.innerHeight),
+        };
+      }
+    };
+
+    updateBounds();
+    const ro = new ResizeObserver(updateBounds);
+    ro.observe(scrollParent || node);
+    window.addEventListener('resize', updateBounds, { passive: true });
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateBounds);
+    };
+  }, [mode]);
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const { w: initW, h: initH } = boundsRef.current;
+    const activeAnims: Array<Animation | null> = specs.map(() => null);
+
+    specs.forEach((spec, idx) => {
+      const el = petalRefs.current[idx];
+      if (!el) return;
+      const startX = Math.random() * initW;
+      if (prefersReduced) {
+        el.style.transform = `translate3d(${startX.toFixed(1)}px, ${(Math.random() * initH).toFixed(1)}px, 0) rotate(${Math.round(Math.random() * 360)}deg)`;
+        return;
+      }
+
+      if (typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function') {
+        const durationMs = 7500 + Math.random() * 6800; // 7.5s - 14.3s gentle fall
+        const negativeDelay = -Math.random() * durationMs; // immediately populate whole screen
+        const driftX = (Math.random() - 0.5) * Math.min(180, initW * 0.42);
+        const swayAmp = 22 + Math.random() * 36;
+        const swaySign = Math.random() > 0.5 ? 1 : -1;
+        const spinDir = Math.random() > 0.5 ? 1 : -1;
+        const spinTotal = spinDir * (220 + Math.random() * 280);
+        const startRot = Math.random() * 360;
+        const steps = 6;
+        const keyframes: Keyframe[] = [];
+
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = startX + driftX * t + Math.sin(t * Math.PI * 2.2) * swayAmp * swaySign;
+          const y = -36 + (initH + 90) * t;
+          const rotZ = startRot + spinTotal * t;
+          const tiltScale = 0.72 + Math.abs(Math.cos(t * Math.PI * 2.5)) * 0.28;
+          const opacity = t < 0.08 ? t / 0.08 : t > 0.88 ? (1 - t) / 0.12 : 1;
+          keyframes.push({
+            transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${rotZ.toFixed(1)}deg) scaleX(${tiltScale.toFixed(3)})`,
+            opacity: Number((opacity * spec.opacity).toFixed(3)),
+            offset: t,
+          });
+        }
+
+        const anim = el.animate(keyframes, {
+          duration: Math.round(durationMs),
+          delay: Math.round(negativeDelay),
+          iterations: Infinity,
+          easing: 'linear',
+        });
+        activeAnims[idx] = anim;
+      }
+    });
+
+    return () => {
+      activeAnims.forEach((a) => a?.cancel());
+    };
+  }, [specs]);
+
+  const petalNodes = specs.map((spec, idx) => (
+    <div
+      key={spec.id}
+      ref={(el) => {
+        petalRefs.current[idx] = el;
+      }}
+      className="absolute top-0 left-0 will-change-transform"
+      style={{
+        opacity: spec.opacity,
+        backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
+      }}
+    >
+      <PetalGlyph
+        primaryColor={spec.primary}
+        secondaryColor={spec.secondary}
+        size={spec.size}
+        variant={spec.variant}
+      />
+    </div>
+  ));
+
+  if (mode === 'sticky') {
+    return (
+      <div
+        className="sticky top-0 left-0 w-full h-0 pointer-events-none z-[24] overflow-visible"
+        aria-hidden="true"
+      >
+        <div
+          ref={layerRef}
+          className="relative w-full overflow-hidden pointer-events-none"
+          style={{
+            height: `${stickyHeight}px`,
+            contain: 'layout style size',
+            transform: 'translateZ(0)',
+          }}
+        >
+          {petalNodes}
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'absolute') {
+    return (
+      <div
+        ref={layerRef}
+        className="absolute inset-0 pointer-events-none overflow-hidden z-[24]"
+        style={{ contain: 'layout style size', transform: 'translateZ(0)' }}
+        aria-hidden="true"
+      >
+        {petalNodes}
+      </div>
+    );
+  }
+
+  const fixedLayer = (
+    <div
+      ref={layerRef}
+      className="fixed inset-0 pointer-events-none overflow-hidden z-[24]"
+      style={{
+        contain: 'layout style size',
+        transform: 'translateZ(0)',
+        backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
+      }}
+      aria-hidden="true"
+    >
+      {petalNodes}
+    </div>
+  );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(fixedLayer, document.body);
+  }
+
+  return fixedLayer;
+};
+
 /** Subtle animated floating botanical petals or champagne sparkles overlay */
 export const FloatingAmbientParticles: React.FC<{
   color: string;
@@ -953,6 +1278,10 @@ export const FloatingAmbientParticles: React.FC<{
   hideButterflies?: boolean;
 }> = ({ color, accentColor, preset, motif, hideButterflies = false }) => {
   if (preset === 'minimal-clean' || motif === 'minimal-line') {
+    return null;
+  }
+
+  if (motif === 'botanical-petals' && hideButterflies) {
     return null;
   }
 

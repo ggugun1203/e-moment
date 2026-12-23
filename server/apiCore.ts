@@ -146,6 +146,11 @@ const VALID_TEMPLATE_IDS = [
   'tpl-garden-sunflower-meadow',
   'tpl-garden-tulip-aurora',
   'tpl-garden-lotus-pond',
+  'tpl-botanical-magnolia-breeze',
+  'tpl-botanical-jasmine-courtyard',
+  'tpl-botanical-peony-herbarium',
+  'tpl-botanical-olive-blossom',
+  'tpl-botanical-night-camellia',
 ];
 
 const VALID_DISPLAY_FONTS = [

@@ -11,6 +11,7 @@ import {
   BotanicalHeaderCrown,
   ButterflyGardenOverlay,
   CornerOrnament,
+  FallingPetalsThumbOverlay,
   MonogramWreathCrest,
   SafeImage,
 } from '../invitation/TemplateOrnaments';
@@ -299,10 +300,10 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
               style={{
                 backgroundColor: theme.background,
                 opacity:
-                  motif === 'garden-butterfly'
+                  motif === 'garden-butterfly' || motif === 'botanical-petals'
                     ? theme.isDark
-                      ? 0.36
-                      : 0.38
+                      ? 0.34
+                      : 0.36
                     : theme.isDark
                       ? 0.64
                       : 0.68,
@@ -313,6 +314,9 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
 
         {motif === 'garden-butterfly' && (
           <ButterflyGardenOverlay color={theme.primary} secondaryColor={theme.accent} compact />
+        )}
+        {motif === 'botanical-petals' && (
+          <FallingPetalsThumbOverlay color={theme.primary} secondaryColor={theme.accent} />
         )}
 
         <div className="scale-[0.42] origin-top-left absolute top-0 left-0 pointer-events-none">
