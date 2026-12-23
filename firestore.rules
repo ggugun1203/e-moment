@@ -389,6 +389,25 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidMusicTrack(data) {
+      return data.keys().hasAll(['id', 'title', 'artist', 'category', 'audioUrl', 'r2Key', 'fileSizeBytes', 'mimeType', 'isPublicLibrary', 'uploadedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'artist', 'category', 'mood', 'audioUrl', 'r2Key', 'fileSizeBytes', 'mimeType', 'isPublicLibrary', 'uploadedBy', 'uploadedByEmail', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120
+        && data.category in ['Romantic', 'Piano', 'Acoustic', 'Classic', 'Islamic', 'Traditional']
+        && isValidOptionalString(data, 'mood', 80)
+        && data.audioUrl is string && data.audioUrl.size() >= 8 && data.audioUrl.size() <= 500 && data.audioUrl.matches('^https?://.*')
+        && data.r2Key is string && data.r2Key.size() >= 8 && data.r2Key.size() <= 300 && data.r2Key.matches('^music/[a-zA-Z0-9._\\-/]+$')
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 100 && data.fileSizeBytes <= 12582912
+        && data.mimeType is string && data.mimeType.size() >= 5 && data.mimeType.size() <= 80
+        && data.isPublicLibrary is bool
+        && isValidId(data.uploadedBy)
+        && isValidOptionalString(data, 'uploadedByEmail', 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ==================== COLLECTION RULES ====================
 
     match /test/connection {
@@ -849,6 +868,32 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'metaTitle', 'metaDescription', 'focusKeyword', 'keywords', 'category', 'excerpt', 'contentMarkdown', 'coverImage', 'coverAlt', 'authorName', 'readingMinutes', 'status', 'publishAt', 'faqs', 'updatedAt']);
       allow delete: if isValidId(postId) && isAdmin();
+    }
+
+    match /musicTracks/{trackId} {
+      allow get: if isValidId(trackId) && (existing().isPublicLibrary == true || (isVerified() && existing().uploadedBy == request.auth.uid) || isAdmin());
+      allow list: if existing().isPublicLibrary == true || (isVerified() && existing().uploadedBy == request.auth.uid) || isAdmin();
+      allow create: if isValidId(trackId) && isVerified()
+        && isValidMusicTrack(incoming())
+        && incoming().id == trackId
+        && incoming().uploadedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().r2Key.split('/').size() >= 3 && incoming().r2Key.split('/')[0] == 'music' && incoming().r2Key.split('/')[1] == request.auth.uid)
+        && (incoming().isPublicLibrary == false || isAdmin());
+      allow update: if isValidId(trackId) && isVerified()
+        && isValidMusicTrack(incoming())
+        && incoming().id == existing().id
+        && incoming().uploadedBy == existing().uploadedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'category', 'mood', 'isPublicLibrary', 'updatedAt']))
+          || (existing().uploadedBy == request.auth.uid
+            && incoming().isPublicLibrary == existing().isPublicLibrary
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'category', 'mood', 'updatedAt']))
+        );
+      allow delete: if isValidId(trackId) && isVerified() && (existing().uploadedBy == request.auth.uid || isAdmin());
     }
   }
 }

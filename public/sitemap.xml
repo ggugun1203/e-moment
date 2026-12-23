@@ -62,4 +62,14 @@
       <image:title>Cara Membuat Undangan Website di e-moment.web.id dari Awal Sampai Siap Sebar</image:title>
     </image:image>
   </url>
+  <url>
+    <loc>https://e-moment.web.id/blog/kalkulator-wedding</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://e-moment.web.id/assets/blog/blog_wedding_budget.jpg</image:loc>
+      <image:title>Kalkulator Budget &amp; Katering Pernikahan Indonesia e-Moment</image:title>
+    </image:image>
+  </url>
 </urlset>

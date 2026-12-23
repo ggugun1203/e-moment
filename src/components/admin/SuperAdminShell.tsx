@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Menu,
+  Music,
   Package,
   ScrollText,
   Search,
@@ -82,6 +83,7 @@ import {
 import { AdminAffiliateModule } from './AdminAffiliateModule';
 import { AdminPromoVideoStudio } from './AdminPromoVideoStudio';
 import { AdminBlogManager } from './AdminBlogManager';
+import { AdminMusicLibrary } from './AdminMusicLibrary';
 
 interface SuperAdminShellProps {
   user: UserProfile;
@@ -107,6 +109,7 @@ const ADMIN_NAV_ITEMS: Array<{ id: AdminNavSection; label: string; icon: React.C
   { id: 'admin-website', label: 'Pengaturan Situs', icon: Globe },
   { id: 'admin-seo', label: 'Manajemen SEO', icon: Search },
   { id: 'admin-blog', label: 'Blog & Jadwal Artikel', icon: BookOpen },
+  { id: 'admin-music', label: 'Perpustakaan Musik', icon: Music },
   { id: 'admin-media', label: 'Pustaka Media', icon: ImageIcon },
   { id: 'admin-support', label: 'Bantuan & Keluhan', icon: LifeBuoy },
   { id: 'admin-logs', label: 'Log Sistem', icon: ScrollText },
@@ -394,6 +397,7 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
                 <AdminWebsiteAndSeo mode="seo" settings={settings} onRefresh={loadAll} />
               )}
               {section === 'admin-blog' && <AdminBlogManager />}
+              {section === 'admin-music' && <AdminMusicLibrary actor={user} />}
               {section === 'admin-media' && (
                 <AdminOpsModules
                   mode="media"

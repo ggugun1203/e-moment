@@ -200,7 +200,7 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
             {(showAllTemplates || search.trim() !== '' || selectedCategory !== 'All' || tierFilter !== 'all'
               ? filtered
               : filtered.slice(0, 12)
@@ -211,8 +211,8 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
               return (
                 <article
                   key={tpl.id}
-                  style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 520px' }}
-                  className={`bg-[#FFFDF9] border rounded-2xl overflow-hidden flex flex-col transition-all ${
+                  style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 380px' }}
+                  className={`bg-[#FFFDF9] border rounded-xl sm:rounded-2xl overflow-hidden flex flex-col transition-all ${
                     isSelected ? 'border-[#B8894A] ring-2 ring-[#B8894A]/20' : 'border-[#EAE1D3] hover:border-[#C69C5D]'
                   }`}
                 >
@@ -249,26 +249,27 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
                       onToggleFavorite(tpl.id);
                     }}
                     aria-label={isFav ? 'Hapus dari favorit' : 'Simpan ke favorit'}
-                    className="absolute top-3 right-3 z-20 w-8 h-8 rounded-full bg-white/92 border border-[#E6DCCB] flex items-center justify-center text-[#24201C] hover:scale-105 transition-transform shadow-sm"
+                    className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/92 border border-[#E6DCCB] flex items-center justify-center text-[#24201C] hover:scale-105 transition-transform shadow-sm"
                   >
-                    <Heart className={`w-4 h-4 ${isFav ? 'fill-[#C84B5A] text-[#C84B5A]' : 'text-[#756B61]'}`} />
+                    <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isFav ? 'fill-[#C84B5A] text-[#C84B5A]' : 'text-[#756B61]'}`} />
                   </button>
                 </div>
 
                 {/* Metadata & Actions */}
-                <div className="p-4 flex-1 flex flex-col">
-                  <div className="flex items-center justify-between gap-2 text-xs text-[#8C8073] mb-1">
-                    <span>{TEMPLATE_CATEGORY_LABELS[tpl.category] || tpl.category}</span>
-                    <span className="inline-flex items-center gap-1 font-medium text-[#A67C3D]">
-                      {tpl.isPremium && <Crown className="w-3.5 h-3.5" />}
+                <div className="p-2.5 sm:p-4 flex-1 flex flex-col">
+                  <div className="flex items-center justify-between gap-1 text-[10px] sm:text-xs text-[#8C8073] mb-0.5 sm:mb-1">
+                    <span className="truncate">{TEMPLATE_CATEGORY_LABELS[tpl.category] || tpl.category}</span>
+                    <span className="inline-flex items-center gap-0.5 sm:gap-1 font-medium text-[#A67C3D] shrink-0">
+                      {tpl.isPremium && <Crown className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
                       {tpl.isPremium ? 'Premium' : 'Gratis'}
                     </span>
                   </div>
-                  <h4 className="font-serif text-base font-semibold text-[#24201C]">{tpl.name}</h4>
-                  <p className="text-xs text-[#756B61] mt-1 line-clamp-2 flex-1">{tpl.description}</p>
+                  <h4 className="font-serif text-xs sm:text-base font-semibold text-[#24201C] truncate">
+                    {tpl.name}
+                  </h4>
 
-                  {/* Color Swatches */}
-                  <div className="flex items-center gap-1.5 mt-3 mb-4">
+                  {/* Color Swatches (desktop/tablet) */}
+                  <div className="hidden sm:flex items-center gap-1.5 mt-3 mb-4">
                     {[tpl.theme.background, tpl.theme.primary, tpl.theme.secondary, tpl.theme.text].map(
                       (hex, idx) => (
                         <span
@@ -284,14 +285,15 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-2.5 sm:mt-auto">
                     <button
                       type="button"
                       onClick={() => setPreviewTemplate(tpl)}
-                      className="py-2 px-3 rounded-xl border border-[#E4D9C7] text-xs font-medium text-[#24201C] hover:border-[#C69C5D] inline-flex items-center justify-center gap-1.5"
+                      className="py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-lg sm:rounded-xl border border-[#E4D9C7] text-[11px] sm:text-xs font-medium text-[#24201C] hover:border-[#C69C5D] inline-flex items-center justify-center gap-1 whitespace-nowrap"
                     >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Pratinjau</span>
+                      <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                      <span className="hidden sm:inline">Pratinjau</span>
+                      <span className="sm:hidden">Lihat</span>
                     </button>
                     <button
                       type="button"
@@ -307,7 +309,7 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
                         }
                         setConfirmTemplate(tpl);
                       }}
-                      className={`py-2 px-3 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+                      className={`py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors ${
                         isSelected
                           ? 'bg-[#2F7D57] text-white'
                           : isLocked
@@ -316,20 +318,20 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
                       }`}
                     >
                       {isSelected ? (
-                        <Check className="w-3.5 h-3.5" />
+                        <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                       ) : isLocked ? (
-                        <Crown className="w-3.5 h-3.5" />
+                        <Crown className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                       ) : (
-                        <Sparkles className="w-3.5 h-3.5" />
+                        <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                       )}
                       <span>
                         {applyingId === tpl.id
-                          ? 'Menerapkan...'
+                          ? 'Memproses'
                           : isSelected
                             ? 'Aktif'
                             : isLocked
                               ? 'Upgrade'
-                              : 'Gunakan'}
+                              : 'Pakai'}
                       </span>
                     </button>
                   </div>

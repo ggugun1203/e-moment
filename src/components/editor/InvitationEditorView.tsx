@@ -47,6 +47,8 @@ import {
   InvitationContent,
   InvitationDoc,
   LoveStoryItem,
+  MusicTrackCategory,
+  MusicTrackDoc,
   OrnamentMotif,
   ProfileBlockStyle,
   SectionBackgroundConfig,
@@ -55,10 +57,15 @@ import {
   StoryPhotoMode,
   TemplateConfig,
 } from '../../types';
+import { auth, BOOTSTRAPPED_SUPER_ADMIN_EMAIL } from '../../lib/firebase';
+import { fetchMusicLibraryTracks, saveMusicTrackDoc } from '../../services/firestoreService';
+import { fetchR2Status, R2StatusResponse, uploadAudioToR2 } from '../../services/r2Client';
 import { GENERATED_ASSETS, ORNAMENT_BACKDROP_PRESETS } from '../../lib/assets';
 import { compressImageFile, formatFileSize, ImageCompressionOptions } from '../../lib/imageCompressor';
 import {
+  getAudioUrlHint,
   isValidAudioUrl,
+  normalizeAudioUrl,
   WEDDING_MUSIC_LIBRARY,
   WeddingAudioController,
 } from '../../lib/musicLibrary';
@@ -163,6 +170,14 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   const [compressingPhoto, setCompressingPhoto] = useState(false);
   const [musicNotice, setMusicNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [previewPlayingKey, setPreviewPlayingKey] = useState<string | null>(null);
+  const [r2Status, setR2Status] = useState<R2StatusResponse | null>(null);
+  const [r2Tracks, setR2Tracks] = useState<MusicTrackDoc[]>([]);
+  const [loadingR2Tracks, setLoadingR2Tracks] = useState(false);
+  const [uploadingAudioR2, setUploadingAudioR2] = useState(false);
+  const [uploadAudioTitle, setUploadAudioTitle] = useState('');
+  const [uploadAudioArtist, setUploadAudioArtist] = useState('');
+  const [uploadAudioCategory, setUploadAudioCategory] = useState<MusicTrackCategory>('Romantic');
+  const [uploadAsPublicLib, setUploadAsPublicLib] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
@@ -198,13 +213,49 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   };
 
   useEffect(() => {
-    editorAudioRef.current = new WeddingAudioController((playing) => {
-      if (!playing) setPreviewPlayingKey(null);
-    });
+    editorAudioRef.current = new WeddingAudioController(
+      (playing) => {
+        if (!playing) setPreviewPlayingKey(null);
+      },
+      (errMessage) => {
+        setPreviewPlayingKey(null);
+        setMusicNotice({ type: 'error', text: errMessage });
+      }
+    );
     return () => {
       editorAudioRef.current?.stop();
     };
   }, []);
+
+  const refreshR2MusicLibrary = async () => {
+    setLoadingR2Tracks(true);
+    try {
+      const uid = auth.currentUser?.uid || invitation?.ownerId;
+      const tracks = await fetchMusicLibraryTracks(uid);
+      setR2Tracks(tracks);
+    } finally {
+      setLoadingR2Tracks(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetchR2Status().then((st) => {
+      if (active) setR2Status(st);
+    });
+    const uid = auth.currentUser?.uid || invitation?.ownerId;
+    setLoadingR2Tracks(true);
+    fetchMusicLibraryTracks(uid)
+      .then((tracks) => {
+        if (active) setR2Tracks(tracks);
+      })
+      .finally(() => {
+        if (active) setLoadingR2Tracks(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [invitation?.ownerId]);
 
   const toggleEditorAudioPreview = (
     key: string,
@@ -212,6 +263,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   ) => {
     const ctrl = editorAudioRef.current;
     if (!ctrl) return;
+    setMusicNotice(null);
     if (previewPlayingKey === key && ctrl.isPlaying()) {
       ctrl.stop();
       setPreviewPlayingKey(null);
@@ -517,7 +569,82 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
     }
   };
 
-  /** Handle local MP3/M4A/OGG audio upload with Firestore payload safety check */
+  /** Upload audio directly to Cloudflare R2 and save to Firestore musicTracks library */
+  const handleR2AudioUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setMusicNotice(null);
+    const maxBytes = r2Status?.maxAudioBytes || 10 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setMusicNotice({
+        type: 'error',
+        text: `Ukuran file ${formatFileSize(file.size)} melebihi batas maksimal ${formatFileSize(maxBytes)}.`,
+      });
+      return;
+    }
+
+    const user = auth.currentUser;
+    if (!user) {
+      setMusicNotice({
+        type: 'error',
+        text: 'Silakan masuk ke akun Anda terlebih dahulu untuk mengunggah musik ke Cloudflare R2.',
+      });
+      return;
+    }
+
+    const isSuperAdminEmail =
+      (user.email || '').trim().toLowerCase() === BOOTSTRAPPED_SUPER_ADMIN_EMAIL;
+    const cleanFallbackTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    const finalTitle = uploadAudioTitle.trim() || cleanFallbackTitle || 'Musik Undangan';
+    const finalArtist = uploadAudioArtist.trim() || (isSuperAdminEmail ? 'e-Moment Library' : 'Audio Unggahan');
+
+    setUploadingAudioR2(true);
+    try {
+      const uploaded = await uploadAudioToR2(file, { title: finalTitle });
+      const savedTrack = await saveMusicTrackDoc({
+        title: uploaded.suggestedTitle || finalTitle,
+        artist: finalArtist,
+        category: uploadAudioCategory,
+        mood: 'Cloudflare R2',
+        audioUrl: uploaded.audioUrl,
+        r2Key: uploaded.r2Key,
+        fileSizeBytes: uploaded.fileSizeBytes,
+        mimeType: uploaded.mimeType,
+        isPublicLibrary: isSuperAdminEmail && uploadAsPublicLib,
+        uploadedBy: user.uid,
+        uploadedByEmail: user.email || '',
+      });
+
+      commitChange((p) => ({
+        ...p,
+        music: {
+          enabled: true,
+          autoplayOnOpen: p.music?.autoplayOnOpen ?? true,
+          sourceType: 'url',
+          audioUrl: savedTrack.audioUrl,
+          trackId: savedTrack.id,
+          trackTitle: savedTrack.title,
+          artist: savedTrack.artist,
+        },
+      }));
+
+      setUploadAudioTitle('');
+      setUploadAudioArtist('');
+      await refreshR2MusicLibrary();
+      setMusicNotice({
+        type: 'success',
+        text: `Lagu "${savedTrack.title}" (${formatFileSize(savedTrack.fileSizeBytes)}) tersimpan di Cloudflare R2 & masuk ke Perpustakaan Musik! Jangan lupa klik Simpan pada undangan.`,
+      });
+    } catch (err) {
+      setMusicNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal mengunggah file musik ke Cloudflare R2.',
+      });
+    } finally {
+      setUploadingAudioR2(false);
+    }
+  };
+
+  /** Handle local MP3/M4A/OGG audio upload with Firestore payload safety check (fallback if R2 not configured) */
   const handleLocalAudioUpload = (file: File | undefined) => {
     if (!file) return;
     setMusicNotice(null);
@@ -525,7 +652,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
     if (file.size > maxAudioBytes) {
       setMusicNotice({
         type: 'error',
-        text: `Ukuran file ${formatFileSize(file.size)} melebihi batas unggah langsung 500 KB. Kompres MP3 ke bitrate 64–96 kbps (durasi 30–60 dtk) atau gunakan tab "Link URL Audio" untuk file lebih besar.`,
+        text: `Ukuran file ${formatFileSize(file.size)} melebihi batas unggah langsung 500 KB. Aktifkan Cloudflare R2 di server untuk unggah hingga 10 MB atau gunakan tab "Link URL".`,
       });
       return;
     }
@@ -2695,196 +2822,439 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
 
                 {/* LIBRARY MODE */}
                 {(draft.music?.sourceType || 'library') === 'library' && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-[#24201C]">
-                        Perpustakaan Musik ({WEDDING_MUSIC_LIBRARY.length} Lagu)
-                      </span>
-                      <span className="text-[10px] text-[#8C8073]">Klik putar untuk pratinjau</span>
-                    </div>
-                    <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-0.5">
-                      {WEDDING_MUSIC_LIBRARY.map((track) => {
-                        const selected =
-                          (draft.music?.trackId || WEDDING_MUSIC_LIBRARY[0].id) === track.id;
-                        const isPlayingThis = previewPlayingKey === `lib-${track.id}`;
-                        return (
-                          <div
-                            key={track.id}
-                            className={`flex items-center gap-2 p-2.5 rounded-xl border transition-colors ${
-                              selected
-                                ? 'bg-[#FBF6EC] border-[#B8894A] ring-1 ring-[#B8894A]/40'
-                                : 'bg-white border-[#EAE1D3] hover:border-[#D4C4AC]'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                toggleEditorAudioPreview(`lib-${track.id}`, {
-                                  sourceType: 'library',
-                                  trackId: track.id,
-                                  trackTitle: track.title,
-                                })
-                              }
-                              aria-label={isPlayingThis ? `Jeda ${track.title}` : `Putar ${track.title}`}
-                              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                                isPlayingThis
-                                  ? 'bg-[#B8894A] text-white'
-                                  : 'bg-[#FAF7F2] text-[#24201C] border border-[#E4D9C7] hover:bg-[#EFE7DA]'
+                  <div className="space-y-3">
+                    {/* Cloudflare R2 Music Library */}
+                    {(loadingR2Tracks || r2Tracks.length > 0) && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-[#24201C]">
+                            Perpustakaan Cloudflare R2 ({r2Tracks.length})
+                          </span>
+                          <span className="text-[10px] text-[#B8894A] font-medium">MP3 Asli</span>
+                        </div>
+                        {loadingR2Tracks && r2Tracks.length === 0 ? (
+                          <div className="p-3 rounded-xl border border-[#EAE1D3] bg-white text-[11px] text-[#756B61]">
+                            Memuat daftar lagu Cloudflare R2...
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5 max-h-[240px] overflow-y-auto pr-0.5">
+                            {r2Tracks.map((track) => {
+                              const selected =
+                                draft.music?.trackId === track.id ||
+                                (Boolean(draft.music?.audioUrl) && draft.music?.audioUrl === track.audioUrl);
+                              const isPlayingThis = previewPlayingKey === `r2-${track.id}`;
+                              return (
+                                <div
+                                  key={track.id}
+                                  className={`flex items-center gap-2 p-2.5 rounded-xl border transition-colors ${
+                                    selected
+                                      ? 'bg-[#FBF6EC] border-[#B8894A] ring-1 ring-[#B8894A]/40'
+                                      : 'bg-white border-[#EAE1D3] hover:border-[#D4C4AC]'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      toggleEditorAudioPreview(`r2-${track.id}`, {
+                                        sourceType: 'url',
+                                        audioUrl: track.audioUrl,
+                                        trackTitle: track.title,
+                                      })
+                                    }
+                                    aria-label={isPlayingThis ? `Jeda ${track.title}` : `Putar ${track.title}`}
+                                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                                      isPlayingThis
+                                        ? 'bg-[#B8894A] text-white'
+                                        : 'bg-[#FAF7F2] text-[#24201C] border border-[#E4D9C7] hover:bg-[#EFE7DA]'
+                                    }`}
+                                  >
+                                    {isPlayingThis ? (
+                                      <Pause className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <Play className="w-3.5 h-3.5 ml-0.5" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      commitChange((p) => ({
+                                        ...p,
+                                        music: {
+                                          enabled: true,
+                                          autoplayOnOpen: p.music?.autoplayOnOpen ?? true,
+                                          sourceType: 'url',
+                                          audioUrl: track.audioUrl,
+                                          trackId: track.id,
+                                          trackTitle: track.title,
+                                          artist: track.artist,
+                                        },
+                                      }))
+                                    }
+                                    className="min-w-0 flex-1 text-left"
+                                  >
+                                    <p className="text-[11px] font-semibold text-[#24201C] truncate">
+                                      {track.title}
+                                    </p>
+                                    <p className="text-[10px] text-[#8C8073] truncate">
+                                      {track.artist} • {track.isPublicLibrary ? 'Publik' : 'Milik Anda'} • {formatFileSize(track.fileSizeBytes)}
+                                    </p>
+                                  </button>
+                                  {selected && (
+                                    <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#1E1B18] text-white text-[9px] font-medium shrink-0">
+                                      <Check className="w-2.5 h-2.5" /> Dipilih
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Built-in Instrumental Library */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-[#24201C]">
+                          Musik Instrumental Bawaan ({WEDDING_MUSIC_LIBRARY.length} Lagu)
+                        </span>
+                        <span className="text-[10px] text-[#8C8073]">Klik putar untuk pratinjau</span>
+                      </div>
+                      <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-0.5">
+                        {WEDDING_MUSIC_LIBRARY.map((track) => {
+                          const selected =
+                            (draft.music?.sourceType || 'library') === 'library' &&
+                            (draft.music?.trackId || WEDDING_MUSIC_LIBRARY[0].id) === track.id;
+                          const isPlayingThis = previewPlayingKey === `lib-${track.id}`;
+                          return (
+                            <div
+                              key={track.id}
+                              className={`flex items-center gap-2 p-2.5 rounded-xl border transition-colors ${
+                                selected
+                                  ? 'bg-[#FBF6EC] border-[#B8894A] ring-1 ring-[#B8894A]/40'
+                                  : 'bg-white border-[#EAE1D3] hover:border-[#D4C4AC]'
                               }`}
                             >
-                              {isPlayingThis ? (
-                                <Pause className="w-3.5 h-3.5" />
-                              ) : (
-                                <Play className="w-3.5 h-3.5 ml-0.5" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                commitChange((p) => ({
-                                  ...p,
-                                  music: {
-                                    enabled: true,
-                                    autoplayOnOpen: p.music?.autoplayOnOpen ?? true,
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  toggleEditorAudioPreview(`lib-${track.id}`, {
                                     sourceType: 'library',
                                     trackId: track.id,
                                     trackTitle: track.title,
-                                    artist: track.artist,
-                                  },
-                                }))
-                              }
-                              className="min-w-0 flex-1 text-left"
-                            >
-                              <p className="text-[11px] font-semibold text-[#24201C] truncate">
-                                {track.title}
-                              </p>
-                              <p className="text-[10px] text-[#8C8073] truncate">
-                                {track.category} • {track.mood}
-                              </p>
-                            </button>
-                            {selected && (
-                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#1E1B18] text-white text-[9px] font-medium shrink-0">
-                                <Check className="w-2.5 h-2.5" /> Dipilih
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
+                                  })
+                                }
+                                aria-label={isPlayingThis ? `Jeda ${track.title}` : `Putar ${track.title}`}
+                                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                                  isPlayingThis
+                                    ? 'bg-[#B8894A] text-white'
+                                    : 'bg-[#FAF7F2] text-[#24201C] border border-[#E4D9C7] hover:bg-[#EFE7DA]'
+                                }`}
+                              >
+                                {isPlayingThis ? (
+                                  <Pause className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Play className="w-3.5 h-3.5 ml-0.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  commitChange((p) => ({
+                                    ...p,
+                                    music: {
+                                      enabled: true,
+                                      autoplayOnOpen: p.music?.autoplayOnOpen ?? true,
+                                      sourceType: 'library',
+                                      audioUrl: undefined,
+                                      trackId: track.id,
+                                      trackTitle: track.title,
+                                      artist: track.artist,
+                                    },
+                                  }))
+                                }
+                                className="min-w-0 flex-1 text-left"
+                              >
+                                <p className="text-[11px] font-semibold text-[#24201C] truncate">
+                                  {track.title}
+                                </p>
+                                <p className="text-[10px] text-[#8C8073] truncate">
+                                  {track.category} • {track.mood}
+                                </p>
+                              </button>
+                              {selected && (
+                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#1E1B18] text-white text-[9px] font-medium shrink-0">
+                                  <Check className="w-2.5 h-2.5" /> Dipilih
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 )}
 
                 {/* UPLOAD AUDIO MODE */}
-                {draft.music?.sourceType === 'upload' && (
-                  <div className="p-3 rounded-xl border border-[#EAE1D3] bg-[#FAF7F2]/70 space-y-2.5">
-                    <p className="text-[11px] font-semibold text-[#24201C]">
-                      Unggah File Musik (MP3 / M4A / OGG)
-                    </p>
-                    <p className="text-[10px] text-[#756B61] leading-relaxed">
-                      Unggah potongan musik latar hingga <strong>500 KB</strong> agar tersimpan langsung di undangan publik. Untuk lagu penuh (&gt;500 KB), gunakan tab <strong>Link URL</strong>.
-                    </p>
-                    <label className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#B8894A] bg-white text-[#24201C] font-medium text-xs flex items-center justify-center gap-2 cursor-pointer hover:bg-[#FBF6EC]">
-                      <Upload className="w-3.5 h-3.5 text-[#B8894A]" />
-                      <span>Pilih File Audio dari Perangkat</span>
-                      <input
-                        type="file"
-                        accept="audio/mpeg,audio/mp3,audio/mp4,audio/ogg,audio/wav,audio/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          handleLocalAudioUpload(e.target.files?.[0]);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
-                    {draft.music?.audioUrl?.startsWith('data:audio/') && (
-                      <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[#E4D9C7]">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[11px] font-semibold text-[#24201C] truncate">
-                            {draft.music.trackTitle}
-                          </p>
-                          <p className="text-[10px] text-emerald-700">Audio kustom aktif</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            toggleEditorAudioPreview('custom-upload', {
-                              sourceType: 'upload',
-                              audioUrl: draft.music?.audioUrl,
-                            })
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1E1B18] text-white text-[10px] font-medium"
-                        >
-                          {previewPlayingKey === 'custom-upload' ? (
-                            <>
-                              <Pause className="w-3 h-3" /> Jeda
-                            </>
-                          ) : (
-                            <>
-                              <Volume2 className="w-3 h-3" /> Tes Putar
-                            </>
-                          )}
-                        </button>
+                {draft.music?.sourceType === 'upload' && (() => {
+                  const isR2Ready = Boolean(r2Status?.configured);
+                  const isSuperAdminEmail =
+                    (auth.currentUser?.email || '').trim().toLowerCase() ===
+                    BOOTSTRAPPED_SUPER_ADMIN_EMAIL;
+                  return (
+                    <div className="p-3 rounded-xl border border-[#EAE1D3] bg-[#FAF7F2]/70 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-semibold text-[#24201C]">
+                          Unggah File Musik (MP3 / M4A / OGG / WAV)
+                        </p>
+                        {isR2Ready && (
+                          <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Cloudflare R2 Aktif
+                          </span>
+                        )}
                       </div>
-                    )}
-                  </div>
-                )}
+
+                      {isR2Ready ? (
+                        <>
+                          <p className="text-[10px] text-[#756B61] leading-relaxed">
+                            File langsung tersimpan ke <strong>Cloudflare R2 ({r2Status?.bucketName})</strong> hingga <strong>10 MB</strong> dan otomatis masuk ke <strong>Perpustakaan Musik</strong>.
+                          </p>
+                          <div className="space-y-2">
+                            <div>
+                              <label className="text-[10px] text-[#756B61]">Judul Lagu (Opsional)</label>
+                              <input
+                                type="text"
+                                value={uploadAudioTitle}
+                                onChange={(e) => setUploadAudioTitle(e.target.value)}
+                                placeholder="Contoh: A Thousand Years (Piano)"
+                                className={inputCls}
+                              />
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="text-[10px] text-[#756B61]">Artis / Penyanyi</label>
+                                <input
+                                  type="text"
+                                  value={uploadAudioArtist}
+                                  onChange={(e) => setUploadAudioArtist(e.target.value)}
+                                  placeholder="Christina Perri"
+                                  className={inputCls}
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[10px] text-[#756B61]">Kategori</label>
+                                <select
+                                  value={uploadAudioCategory}
+                                  onChange={(e) =>
+                                    setUploadAudioCategory(e.target.value as MusicTrackCategory)
+                                  }
+                                  className={inputCls}
+                                >
+                                  <option value="Romantic">Romantic</option>
+                                  <option value="Piano">Piano</option>
+                                  <option value="Acoustic">Acoustic</option>
+                                  <option value="Classic">Classic</option>
+                                  <option value="Islamic">Islamic</option>
+                                  <option value="Traditional">Traditional</option>
+                                </select>
+                              </div>
+                            </div>
+                            {isSuperAdminEmail && (
+                              <label className="flex items-center gap-2 text-[10px] text-[#4D443B] cursor-pointer pt-0.5">
+                                <input
+                                  type="checkbox"
+                                  checked={uploadAsPublicLib}
+                                  onChange={(e) => setUploadAsPublicLib(e.target.checked)}
+                                />
+                                <span>Tambahkan ke Perpustakaan Musik Publik (semua pengguna)</span>
+                              </label>
+                            )}
+                          </div>
+                          <label
+                            className={`w-full py-2.5 px-3 rounded-xl border border-dashed border-[#B8894A] bg-white text-[#24201C] font-medium text-xs flex items-center justify-center gap-2 transition-colors ${
+                              uploadingAudioR2 ? 'opacity-60 pointer-events-none' : 'cursor-pointer hover:bg-[#FBF6EC]'
+                            }`}
+                          >
+                            <Upload className="w-3.5 h-3.5 text-[#B8894A]" />
+                            <span>
+                              {uploadingAudioR2
+                                ? 'Mengunggah ke Cloudflare R2...'
+                                : 'Pilih & Unggah MP3 ke Cloudflare R2'}
+                            </span>
+                            <input
+                              type="file"
+                              accept="audio/mpeg,audio/mp3,audio/mp4,audio/ogg,audio/wav,audio/aac,audio/webm,audio/*"
+                              className="hidden"
+                              disabled={uploadingAudioR2}
+                              onChange={(e) => {
+                                void handleR2AudioUpload(e.target.files?.[0]);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        </>
+                      ) : (
+                        <>
+                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[10px] text-amber-900 leading-relaxed space-y-1">
+                            <p className="font-semibold">
+                              Upload otomatis ke Cloudflare R2 belum aktif di server.
+                            </p>
+                            <p>
+                              Isi variabel rahasia berikut di <strong>Settings → Secrets</strong> (tanpa awalan <code>VITE_</code>):{' '}
+                              <code>R2_ACCOUNT_ID</code>, <code>R2_ACCESS_KEY_ID</code>, <code>R2_SECRET_ACCESS_KEY</code>, <code>R2_BUCKET_NAME</code>, <code>R2_PUBLIC_URL</code>.
+                            </p>
+                          </div>
+                          <p className="text-[10px] text-[#756B61] leading-relaxed">
+                            Sementara menunggu R2 terhubung, Anda tetap bisa mengunggah potongan musik <strong>≤ 500 KB</strong> atau memakai tab <strong>Link URL</strong>.
+                          </p>
+                          <label className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#B8894A] bg-white text-[#24201C] font-medium text-xs flex items-center justify-center gap-2 cursor-pointer hover:bg-[#FBF6EC]">
+                            <Upload className="w-3.5 h-3.5 text-[#B8894A]" />
+                            <span>Pilih Audio Cadangan (Maks. 500 KB)</span>
+                            <input
+                              type="file"
+                              accept="audio/mpeg,audio/mp3,audio/mp4,audio/ogg,audio/wav,audio/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                handleLocalAudioUpload(e.target.files?.[0]);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        </>
+                      )}
+
+                      {draft.music?.audioUrl && (
+                        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[#E4D9C7]">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-semibold text-[#24201C] truncate">
+                              {draft.music.trackTitle}
+                            </p>
+                            <p className="text-[10px] text-emerald-700">
+                              {draft.music.audioUrl.startsWith('data:audio/')
+                                ? 'Audio inline aktif'
+                                : 'Audio R2 / URL aktif'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              toggleEditorAudioPreview('custom-upload', {
+                                sourceType: draft.music?.audioUrl?.startsWith('data:audio/')
+                                  ? 'upload'
+                                  : 'url',
+                                audioUrl: draft.music?.audioUrl,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1E1B18] text-white text-[10px] font-medium"
+                          >
+                            {previewPlayingKey === 'custom-upload' ? (
+                              <>
+                                <Pause className="w-3 h-3" /> Jeda
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="w-3 h-3" /> Tes Putar
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* DIRECT URL AUDIO MODE */}
-                {draft.music?.sourceType === 'url' && (
-                  <div className="p-3 rounded-xl border border-[#EAE1D3] bg-[#FAF7F2]/70 space-y-2.5">
-                    <label className="text-[11px] font-semibold text-[#24201C]">
-                      Tautan Langsung File Audio (MP3 / OGG / M4A)
-                    </label>
-                    <input
-                      type="url"
-                      value={
-                        draft.music?.audioUrl?.startsWith('data:')
-                          ? ''
-                          : draft.music?.audioUrl || ''
-                      }
-                      onChange={(e) =>
-                        commitChange((p) => ({
-                          ...p,
-                          music: {
-                            enabled: true,
-                            autoplayOnOpen: p.music?.autoplayOnOpen ?? true,
-                            trackId: p.music?.trackId,
-                            trackTitle: p.music?.trackTitle || 'Musik Pilihan Mempelai',
-                            artist: p.music?.artist || 'Audio Kustom',
-                            sourceType: 'url',
-                            audioUrl: e.target.value,
-                          },
-                        }))
-                      }
-                      placeholder="https://contoh-cdn.com/lagu-pernikahan.mp3"
-                      className={inputCls}
-                    />
-                    {draft.music?.audioUrl &&
-                      !draft.music.audioUrl.startsWith('data:') &&
-                      isValidAudioUrl(draft.music.audioUrl) && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            toggleEditorAudioPreview('custom-url', {
+                {draft.music?.sourceType === 'url' && (() => {
+                  const rawUrl = draft.music?.audioUrl?.startsWith('data:') ? '' : draft.music?.audioUrl || '';
+                  const urlHint = getAudioUrlHint(rawUrl);
+                  const urlValid = Boolean(rawUrl.trim()) && isValidAudioUrl(rawUrl) && !urlHint;
+                  return (
+                    <div className="p-3 rounded-xl border border-[#EAE1D3] bg-[#FAF7F2]/70 space-y-2.5">
+                      <label className="text-[11px] font-semibold text-[#24201C]">
+                        Tautan Langsung File Audio (MP3 / OGG / M4A)
+                      </label>
+                      <input
+                        type="url"
+                        value={rawUrl}
+                        onChange={(e) => {
+                          setMusicNotice(null);
+                          const nextUrl = e.target.value;
+                          commitChange((p) => ({
+                            ...p,
+                            music: {
+                              enabled: true,
+                              autoplayOnOpen: p.music?.autoplayOnOpen ?? true,
+                              trackId: undefined,
+                              trackTitle:
+                                p.music?.sourceType === 'url' && p.music?.trackTitle
+                                  ? p.music.trackTitle
+                                  : 'Musik Pilihan Mempelai',
+                              artist:
+                                p.music?.sourceType === 'url' && p.music?.artist
+                                  ? p.music.artist
+                                  : 'Audio Kustom',
                               sourceType: 'url',
-                              audioUrl: draft.music?.audioUrl,
-                            })
+                              audioUrl: nextUrl,
+                            },
+                          }));
+                        }}
+                        onBlur={(e) => {
+                          const normalized = normalizeAudioUrl(e.target.value);
+                          if (normalized !== e.target.value) {
+                            commitChange((p) => ({
+                              ...p,
+                              music: {
+                                ...(p.music || {
+                                  enabled: true,
+                                  autoplayOnOpen: true,
+                                  trackTitle: 'Musik Pilihan Mempelai',
+                                  artist: 'Audio Kustom',
+                                }),
+                                sourceType: 'url',
+                                trackId: undefined,
+                                audioUrl: normalized,
+                              },
+                            }));
                           }
-                          className="w-full py-2 rounded-xl bg-[#1E1B18] text-white text-[11px] font-medium inline-flex items-center justify-center gap-1.5"
-                        >
-                          {previewPlayingKey === 'custom-url' ? (
-                            <>
-                              <Pause className="w-3.5 h-3.5" /> Jeda Pratinjau Audio
-                            </>
-                          ) : (
-                            <>
-                              <Volume2 className="w-3.5 h-3.5" /> Tes Putar URL Audio
-                            </>
-                          )}
-                        </button>
+                        }}
+                        placeholder="https://pub-xxxx.r2.dev/lagu-pernikahan.mp3"
+                        className={inputCls}
+                      />
+                      {urlHint && (
+                        <p className="text-[10px] leading-relaxed text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
+                          {urlHint}
+                        </p>
                       )}
-                  </div>
-                )}
+                      {urlValid && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              toggleEditorAudioPreview('custom-url', {
+                                sourceType: 'url',
+                                audioUrl: rawUrl,
+                              })
+                            }
+                            className="w-full py-2 rounded-xl bg-[#1E1B18] text-white text-[11px] font-medium inline-flex items-center justify-center gap-1.5"
+                          >
+                            {previewPlayingKey === 'custom-url' ? (
+                              <>
+                                <Pause className="w-3.5 h-3.5" /> Jeda Pratinjau Audio
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="w-3.5 h-3.5" /> Tes Putar URL Audio
+                              </>
+                            )}
+                          </button>
+                          <p className="text-[10px] text-[#756B61]">
+                            Jangan lupa tekan <strong>Simpan</strong> di atas agar tautan undangan publik ikut memakai lagu ini.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Track Title & Artist Display Metadata */}
                 <div className="pt-2 border-t border-[#EFE7DA] space-y-2">

@@ -534,6 +534,31 @@ export interface MediaAssetDoc {
   createdAt?: unknown;
 }
 
+export type MusicTrackCategory =
+  | 'Romantic'
+  | 'Piano'
+  | 'Acoustic'
+  | 'Classic'
+  | 'Islamic'
+  | 'Traditional';
+
+export interface MusicTrackDoc {
+  id: string;
+  title: string;
+  artist: string;
+  category: MusicTrackCategory;
+  mood?: string;
+  audioUrl: string;
+  r2Key: string;
+  fileSizeBytes: number;
+  mimeType: string;
+  isPublicLibrary: boolean;
+  uploadedBy: string;
+  uploadedByEmail?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface PlatformSettingDoc {
   id: string;
   siteName: string;
@@ -637,6 +662,7 @@ export type AdminNavSection =
   | 'admin-website'
   | 'admin-seo'
   | 'admin-blog'
+  | 'admin-music'
   | 'admin-media'
   | 'admin-support'
   | 'admin-logs'

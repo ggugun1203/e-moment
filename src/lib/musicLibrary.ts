@@ -178,13 +178,63 @@ export function resolveMusicTrack(trackId?: string, trackTitle?: string): Weddin
   return WEDDING_MUSIC_LIBRARY[0];
 }
 
+export function normalizeAudioUrl(raw?: string): string {
+  if (!raw) return '';
+  let trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:audio/')) return trimmed;
+  if (trimmed.startsWith('/')) return trimmed;
+
+  // Auto-convert Dropbox share links to direct streaming URL
+  if (/^https?:\/\/(www\.)?dropbox\.com\//i.test(trimmed)) {
+    try {
+      const u = new URL(trimmed);
+      u.searchParams.delete('dl');
+      u.searchParams.set('raw', '1');
+      trimmed = u.toString();
+    } catch {
+      // keep trimmed
+    }
+  }
+
+  // Encode raw spaces in URL so HTMLAudioElement never fails on filenames with spaces
+  return trimmed.replace(/ /g, '%20');
+}
+
+export function getAudioUrlHint(raw?: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('data:audio/')) return null;
+
+  if (!/^https?:\/\//i.test(trimmed) && !trimmed.startsWith('/')) {
+    return 'Link harus diawali https:// (contoh: https://pub-xxxx.r2.dev/lagu.mp3).';
+  }
+  if (/dash\.cloudflare\.com/i.test(trimmed)) {
+    return 'Itu link dashboard Cloudflare, bukan link file MP3. Aktifkan Public Development URL lalu salin link pub-xxxx.r2.dev/nama-file.mp3.';
+  }
+  if (/\.r2\.cloudflarestorage\.com/i.test(trimmed)) {
+    return 'Itu link S3 API privat (tidak bisa diputar langsung). Gunakan Public Development URL yang berawalan https://pub-xxxx.r2.dev/...';
+  }
+  if (/youtu\.be|youtube\.com/i.test(trimmed)) {
+    return 'Link YouTube tidak bisa diputar langsung sebagai musik latar. Gunakan tautan langsung file .mp3.';
+  }
+  if (/open\.spotify\.com|spotify\.com/i.test(trimmed)) {
+    return 'Link Spotify dilindungi DRM dan tidak bisa diputar langsung. Gunakan tautan langsung file .mp3.';
+  }
+  if (/drive\.google\.com/i.test(trimmed)) {
+    return 'Link Google Drive sering diblokir browser. Gunakan Cloudflare R2, Archive.org, atau Dropbox (?raw=1).';
+  }
+  return null;
+}
+
 export function isValidAudioUrl(url?: string): boolean {
-  if (!url) return false;
-  const trimmed = url.trim();
-  if (trimmed.startsWith('data:audio/')) return true;
-  if (trimmed.startsWith('/')) return !trimmed.startsWith('//');
+  const normalized = normalizeAudioUrl(url);
+  if (!normalized) return false;
+  if (normalized.startsWith('data:audio/')) return true;
+  if (normalized.startsWith('/')) return !normalized.startsWith('//');
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(normalized);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
   } catch {
     return false;
@@ -201,10 +251,16 @@ export class WeddingAudioController {
   private timer: number | null = null;
   private htmlAudio: HTMLAudioElement | null = null;
   private playing = false;
+  private playToken = 0;
   private onStateChange?: (playing: boolean) => void;
+  private onError?: (message: string) => void;
 
-  constructor(onStateChange?: (playing: boolean) => void) {
+  constructor(
+    onStateChange?: (playing: boolean) => void,
+    onError?: (message: string) => void
+  ) {
     this.onStateChange = onStateChange;
+    this.onError = onError;
   }
 
   public isPlaying(): boolean {
@@ -212,6 +268,7 @@ export class WeddingAudioController {
   }
 
   public stop(): void {
+    this.playToken += 1;
     if (this.timer) {
       window.clearInterval(this.timer);
       this.timer = null;
@@ -222,8 +279,12 @@ export class WeddingAudioController {
     }
     if (this.htmlAudio) {
       try {
+        this.htmlAudio.oncanplay = null;
+        this.htmlAudio.onerror = null;
         this.htmlAudio.pause();
         this.htmlAudio.currentTime = 0;
+        this.htmlAudio.removeAttribute('src');
+        this.htmlAudio.load();
       } catch {
         // ignore
       }
@@ -242,27 +303,63 @@ export class WeddingAudioController {
     audioUrl?: string;
   }): void {
     this.stop();
+    const myToken = this.playToken;
 
-    const shouldPlayAudioUrl =
-      (options.sourceType === 'upload' || options.sourceType === 'url') &&
-      isValidAudioUrl(options.audioUrl);
+    const normalizedUrl = normalizeAudioUrl(options.audioUrl);
+    const wantsCustomAudio = options.sourceType === 'upload' || options.sourceType === 'url';
+    const shouldPlayAudioUrl = wantsCustomAudio && isValidAudioUrl(normalizedUrl);
 
-    if (shouldPlayAudioUrl && options.audioUrl) {
+    if (wantsCustomAudio && !shouldPlayAudioUrl) {
+      // Do NOT silently play library synth when user explicitly selected URL/Upload mode
+      this.playing = false;
+      this.onStateChange?.(false);
+      this.onError?.(
+        getAudioUrlHint(options.audioUrl) ||
+          'Tautan audio belum valid atau kosong. Pastikan diawali https:// dan mengarah langsung ke file .mp3 / .m4a / .ogg.'
+      );
+      return;
+    }
+
+    if (shouldPlayAudioUrl && normalizedUrl) {
       try {
-        const audioEl = new Audio(options.audioUrl);
+        const audioEl = new Audio();
+        audioEl.preload = 'auto';
         audioEl.loop = true;
         audioEl.volume = 0.65;
+        audioEl.src = normalizedUrl;
         this.htmlAudio = audioEl;
         this.playing = true;
         this.onStateChange?.(true);
 
-        audioEl.play().catch(() => {
-          // Graceful fallback to curated library synth if URL cannot play
-          this.startSynth(resolveMusicTrack(options.trackId, options.trackTitle));
+        audioEl.onerror = () => {
+          if (myToken !== this.playToken) return;
+          this.stop();
+          const hint = getAudioUrlHint(normalizedUrl);
+          this.onError?.(
+            hint ||
+              'Gagal memuat file audio dari link tersebut. Pastikan file sudah publik (Public Development URL aktif), CORS diizinkan, dan link berakhiran .mp3 / .m4a / .ogg.'
+          );
+        };
+
+        audioEl.play().catch((err) => {
+          if (myToken !== this.playToken) return;
+          const errName = err instanceof Error ? err.name : '';
+          if (errName === 'AbortError') return;
+          this.stop();
+          const hint = getAudioUrlHint(normalizedUrl);
+          this.onError?.(
+            errName === 'NotAllowedError'
+              ? 'Browser menahan pemutaran otomatis. Tekan tombol musik secara langsung untuk memutar.'
+              : hint ||
+                  'Browser tidak bisa memutar audio dari link tersebut. Cek apakah URL bisa dibuka langsung di tab baru dan langsung memutar lagu.'
+          );
         });
         return;
       } catch {
-        // Fallback to synth below
+        this.playing = false;
+        this.onStateChange?.(false);
+        this.onError?.('Browser gagal membuka pemutar audio untuk link tersebut.');
+        return;
       }
     }
 

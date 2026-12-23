@@ -403,6 +403,28 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "slug", "title", "metaTitle", "metaDescription", "focusKeyword", "category", "excerpt", "contentMarkdown", "coverImage", "coverAlt", "authorName", "readingMinutes", "status", "publishAt", "createdAt", "updatedAt"]
+    },
+    "MusicTrack": {
+      "title": "MusicTrack",
+      "description": "Audio track stored in Cloudflare R2 and indexed for the e-Moment wedding music library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "artist": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Romantic", "Piano", "Acoustic", "Classic", "Islamic", "Traditional"] },
+        "mood": { "type": "string", "maxLength": 80 },
+        "audioUrl": { "type": "string", "maxLength": 500 },
+        "r2Key": { "type": "string", "maxLength": 300 },
+        "fileSizeBytes": { "type": "number" },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "isPublicLibrary": { "type": "boolean" },
+        "uploadedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploadedByEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "artist", "category", "audioUrl", "r2Key", "fileSizeBytes", "mimeType", "isPublicLibrary", "uploadedBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -489,6 +511,10 @@
     "/blogPosts/{postId}": {
       "schema": { "$ref": "#/entities/BlogPost" },
       "description": "SEO-optimized scheduled blog articles readable by public once published and publishAt <= now."
+    },
+    "/musicTracks/{trackId}": {
+      "schema": { "$ref": "#/entities/MusicTrack" },
+      "description": "Cloudflare R2 music library metadata with public read for library tracks and private read for user uploads."
     }
   }
 }

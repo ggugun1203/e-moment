@@ -1,4 +1,5 @@
 import { BLOG_SEED_POSTS } from '../src/data/blogSeed';
+import { CALCULATOR_FAQS } from '../src/lib/weddingCalculator';
 import { BlogFaqItem, BlogPostDoc } from '../src/types';
 import { escapeMetaAttr, injectOpenGraphHtml, OpenGraphPayload } from './openGraph';
 
@@ -484,6 +485,82 @@ export async function injectBlogArticleSeo(
   return { html: injectRootNoscript(out, fallbackBody), found: true };
 }
 
+export function injectWeddingCalculatorSeo(html: string, url: URL): string {
+  const origin = resolveOrigin(url);
+  const canonical = `${origin}/blog/kalkulator-wedding`;
+  const title = 'Kalkulator Budget & Katering Pernikahan Indonesia | e-Moment';
+  const description =
+    'Kalkulator wedding gratis standar Indonesia: hitung RAB pernikahan, porsi katering buffet & gubukan (pax), biaya resmi KUA, target tabungan bulanan, dan unduh CSV.';
+
+  const og: OpenGraphPayload = {
+    title,
+    description,
+    url: canonical,
+    image: `${origin}/assets/blog/blog_wedding_budget.jpg`,
+    imageType: 'image/jpeg',
+    imageAlt: 'Kalkulator Budget dan Katering Pernikahan e-Moment',
+    siteName: 'e-Moment',
+  };
+
+  let out = injectOpenGraphHtml(html, og);
+  out = out.replace(/<meta\s+property="og:type"[^>]*>/i, `<meta property="og:type" content="website" />`);
+
+  const jsonLd: Array<Record<string, unknown>> = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: 'Kalkulator Wedding e-Moment',
+      url: canonical,
+      applicationCategory: 'FinanceApplication',
+      operatingSystem: 'Web',
+      inLanguage: 'id-ID',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR' },
+      description,
+      publisher: {
+        '@type': 'Organization',
+        name: 'e-Moment',
+        url: origin,
+        logo: { '@type': 'ImageObject', url: `${origin}/emoment-icon-512.png` },
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Beranda', item: origin },
+        { '@type': 'ListItem', position: 2, name: 'Blog', item: `${origin}/blog` },
+        { '@type': 'ListItem', position: 3, name: 'Kalkulator Wedding', item: canonical },
+      ],
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: CALCULATOR_FAQS.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: { '@type': 'Answer', text: f.answer },
+      })),
+    },
+  ];
+
+  out = injectJsonLd(out, jsonLd);
+
+  const fallbackBody =
+    `<p><a href="/blog">← Kembali ke Blog e-Moment</a></p>` +
+    `<h1>${escapeHtmlText(title)}</h1>` +
+    `<p>${escapeHtmlText(description)}</p>` +
+    `<h2>Fitur Utama</h2>` +
+    `<ul>` +
+    `<li>Simulasi konsep pernikahan KUA &amp; Intimate, Rumah &amp; Tenda, Gedung Modern, Adat Nusantara, hingga Hotel All-In.</li>` +
+    `<li>Hitung porsi katering buffet &amp; gubukan (stall) resepsi siang 60:40 dan malam 50:50 beserta cadangan tamu dan panitia.</li>` +
+    `<li>Pencatatan DP/realisasi pembayaran per kategori RAB dengan penyimpanan otomatis di perangkat.</li>` +
+    `<li>Target tabungan bulanan bersama pasangan (patungan 50/50, kustom, atau satu sumber).</li>` +
+    `<li>Ekspor file CSV Excel, cetak PDF, dan bagikan ringkasan ke WhatsApp.</li>` +
+    `</ul>`;
+
+  return injectRootNoscript(out, fallbackBody);
+}
+
 export async function buildSitemapXml(url: URL): Promise<string> {
   const origin = resolveOrigin(url);
   const posts = await getMergedLiveBlogPosts();
@@ -492,6 +569,7 @@ export async function buildSitemapXml(url: URL): Promise<string> {
   const urls: string[] = [
     `  <url>\n    <loc>${escapeXml(`${origin}/`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/blog`)}</loc>\n    <lastmod>${posts[0]?.publishAt?.slice(0, 10) || today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+    `  <url>\n    <loc>${escapeXml(`${origin}/blog/kalkulator-wedding`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n    <image:image>\n      <image:loc>${escapeXml(`${origin}/assets/blog/blog_wedding_budget.jpg`)}</image:loc>\n      <image:title>Kalkulator Budget &amp; Katering Pernikahan Indonesia e-Moment</image:title>\n    </image:image>\n  </url>`,
   ];
 
   for (const post of posts) {

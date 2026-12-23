@@ -398,11 +398,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
           {visibleTemplates.map((tpl) => (
             <article
               key={tpl.id}
-              className="bg-[#FFFDF9] border border-[#E7DEC9] hover:border-[#C69C5D] rounded-2xl overflow-hidden flex flex-col transition-all"
+              className="bg-[#FFFDF9] border border-[#E7DEC9] hover:border-[#C69C5D] rounded-xl sm:rounded-2xl overflow-hidden flex flex-col transition-all"
             >
               <div
                 onClick={() => setPreviewTemplate(tpl)}
@@ -421,31 +421,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 flex-1 flex flex-col">
-                <div className="flex items-center justify-between text-[11px] text-[#7E7367] mb-1">
-                  <span>{TEMPLATE_CATEGORY_LABELS[tpl.category] || tpl.category}</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-[#9A7136]">
+              <div className="p-2.5 sm:p-4 flex-1 flex flex-col">
+                <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[#7E7367] mb-0.5 sm:mb-1">
+                  <span className="truncate">{TEMPLATE_CATEGORY_LABELS[tpl.category] || tpl.category}</span>
+                  <span className="inline-flex items-center gap-0.5 sm:gap-1 font-medium text-[#9A7136] shrink-0">
                     {tpl.isPremium && <Crown className="w-3 h-3" />}
                     {tpl.isPremium ? 'Premium' : 'Gratis'}
                   </span>
                 </div>
-                <h3 className="font-serif text-base font-semibold text-[#1C1917]">{tpl.name}</h3>
-                <p className="text-xs text-[#6B6156] mt-1 line-clamp-2 flex-1">{tpl.description}</p>
-                <div className="grid grid-cols-2 gap-2 mt-4">
+                <h3 className="font-serif text-xs sm:text-base font-semibold text-[#1C1917] truncate">
+                  {tpl.name}
+                </h3>
+                <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-2.5 sm:mt-4">
                   <button
                     type="button"
                     onClick={() => setPreviewTemplate(tpl)}
-                    className="py-2 px-3 rounded-xl border border-[#E4D9C7] text-xs font-medium text-[#1C1917] hover:border-[#B8894A] inline-flex items-center justify-center gap-1.5"
+                    className="py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-lg sm:rounded-xl border border-[#E4D9C7] text-[11px] sm:text-xs font-medium text-[#1C1917] hover:border-[#B8894A] inline-flex items-center justify-center gap-1 whitespace-nowrap"
                   >
-                    <Eye className="w-3.5 h-3.5" />
-                    Pratinjau
+                    <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Pratinjau</span>
+                    <span className="sm:hidden">Lihat</span>
                   </button>
                   <button
                     type="button"
                     onClick={onOpenAuth}
-                    className="py-2 px-3 rounded-xl bg-[#1C1917] hover:bg-[#322C27] text-white text-xs font-medium transition-colors"
+                    className="py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#1C1917] hover:bg-[#322C27] text-white text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap"
                   >
-                    Pakai Tema
+                    Pakai
                   </button>
                 </div>
               </div>

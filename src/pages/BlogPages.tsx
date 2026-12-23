@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Calculator,
   Calendar,
   Check,
   ChevronDown,
@@ -16,6 +17,8 @@ import { BlogPostDoc } from '../types';
 import { BLOG_CATEGORIES } from '../data/blogSeed';
 import { fetchLiveBlogPosts } from '../services/firestoreService';
 import { BrandLogo } from '../components/ui/BrandLogo';
+import { WeddingCalculatorTool } from '../components/blog/WeddingCalculatorTool';
+import { CALCULATOR_FAQS } from '../lib/weddingCalculator';
 
 function formatIndoDate(iso: string): string {
   const d = new Date(iso);
@@ -336,7 +339,35 @@ export const PublicBlogPage: React.FC<{
     [slug, posts]
   );
 
+  const isCalculatorRoute = (slug || '').toLowerCase() === 'kalkulator-wedding';
+
   useEffect(() => {
+    if (isCalculatorRoute) {
+      syncDocumentSeo({
+        title: 'Kalkulator Budget & Katering Pernikahan Indonesia | e-Moment',
+        description:
+          'Kalkulator wedding gratis standar Indonesia: hitung RAB pernikahan, porsi buffet & gubukan (pax), biaya KUA, serta simulasi target tabungan bulanan bersama pasangan.',
+        canonicalPath: '/blog/kalkulator-wedding',
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: 'Kalkulator Wedding e-Moment',
+          applicationCategory: 'FinanceApplication',
+          operatingSystem: 'Web',
+          inLanguage: 'id-ID',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR' },
+          description:
+            'Alat perencana RAB pernikahan, estimasi porsi katering buffet & gubukan, serta target tabungan bulanan sesuai standar pernikahan Indonesia.',
+          mainEntity: CALCULATOR_FAQS.map((f) => ({
+            '@type': 'Question',
+            name: f.question,
+            acceptedAnswer: { '@type': 'Answer', text: f.answer },
+          })),
+        },
+      });
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      return;
+    }
     if (slug && activePost) {
       syncDocumentSeo({
         title: activePost.metaTitle || `${activePost.title} | e-Moment`,
@@ -361,7 +392,7 @@ export const PublicBlogPage: React.FC<{
         canonicalPath: '/blog',
       });
     }
-  }, [slug, activePost]);
+  }, [slug, activePost, isCalculatorRoute]);
 
   const filteredPosts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -394,38 +425,57 @@ export const PublicBlogPage: React.FC<{
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#24201C] flex flex-col">
-      {/* Editorial Top Header */}
-      <header className="sticky top-0 z-30 bg-[#FAF7F2]/92 backdrop-blur-md border-b border-[#E7DFD2]">
-        <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
+      {/* Editorial Top Header (3-zone Top Bar Contract) */}
+      <header className="sticky top-0 z-30 bg-[#FAF7F2]/92 backdrop-blur-md border-b border-[#E7DFD2] print:hidden">
+        <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-8">
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer"
+            aria-label="Beranda e-Moment"
+          >
+            <BrandLogo className="w-7 h-7" />
+            <span className="font-serif text-lg font-semibold tracking-tight text-[#1E1B18]">
+              e-Moment
+            </span>
+          </button>
+
+          <nav className="hidden sm:flex items-center gap-6 text-xs font-medium text-[#5E544B]">
             <button
               type="button"
               onClick={onNavigateHome}
-              className="flex items-center gap-2 shrink-0"
-              aria-label="Beranda e-Moment"
+              className="hover:text-[#1E1B18] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <BrandLogo className="w-7 h-7" />
-              <span className="font-serif text-lg font-semibold tracking-tight text-[#1E1B18]">
-                e-Moment
-              </span>
+              Beranda
             </button>
-            <nav className="hidden sm:flex items-center gap-5 text-xs font-medium text-[#5E544B]">
-              <button type="button" onClick={onNavigateHome} className="hover:text-[#1E1B18]">
-                Beranda
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateBlog()}
-                className="text-[#A67C3D] font-semibold"
-              >
-                Blog &amp; Panduan
-              </button>
-            </nav>
-          </div>
+            <button
+              type="button"
+              onClick={() => onNavigateBlog()}
+              className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                !isCalculatorRoute
+                  ? 'text-[#8E6528] font-semibold underline decoration-[#C69C5D] underline-offset-8'
+                  : 'hover:text-[#1E1B18]'
+              }`}
+            >
+              Blog &amp; Panduan
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateBlog('kalkulator-wedding')}
+              className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                isCalculatorRoute
+                  ? 'text-[#8E6528] font-semibold underline decoration-[#C69C5D] underline-offset-8'
+                  : 'hover:text-[#1E1B18]'
+              }`}
+            >
+              Kalkulator Wedding
+            </button>
+          </nav>
+
           <button
             type="button"
             onClick={onGetStarted}
-            className="px-4 py-2 rounded-full bg-[#1E1B18] hover:bg-[#332D27] text-[#FAF7F2] text-xs font-semibold transition-colors"
+            className="px-4 py-2 rounded-lg bg-[#1E1B18] hover:bg-[#332D27] text-[#FAF7F2] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Buat Undangan
           </button>
@@ -433,7 +483,12 @@ export const PublicBlogPage: React.FC<{
       </header>
 
       <main className="flex-1">
-        {loading ? (
+        {isCalculatorRoute ? (
+          <WeddingCalculatorTool
+            onNavigateBlog={onNavigateBlog}
+            onGetStarted={onGetStarted}
+          />
+        ) : loading ? (
           <div className="max-w-5xl mx-auto px-5 py-20 text-center text-sm text-[#756B61]">
             Memuat artikel terbaru...
           </div>
@@ -694,6 +749,33 @@ export const PublicBlogPage: React.FC<{
               </div>
             </div>
 
+            {/* Featured Tool Strip inside Blog */}
+            <button
+              type="button"
+              onClick={() => onNavigateBlog('kalkulator-wedding')}
+              className="w-full p-5 sm:p-6 rounded-xl border border-[#DFD2BC] bg-[#FFFDF9] hover:border-[#A67C3D] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left cursor-pointer group"
+            >
+              <div className="flex items-start gap-4">
+                <div className="w-10 h-10 rounded-lg bg-[#1E1B18] text-[#DFBA74] flex items-center justify-center shrink-0">
+                  <Calculator className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[11px] font-medium text-[#8E6528]">
+                    Alat Gratis · Standar Pernikahan Indonesia
+                  </p>
+                  <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#1E1B18] group-hover:text-[#8E6528] transition-colors">
+                    Kalkulator Budget, Katering &amp; Tabungan Wedding
+                  </h2>
+                  <p className="text-xs text-[#5E544B]">
+                    Susun RAB otomatis, hitung porsi buffet &amp; gubukan (pax), biaya KUA, dan ekspor CSV atau bagikan ke WhatsApp.
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-[#1E1B18] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                Buka Kalkulator <ArrowRight className="w-4 h-4 text-[#8E6528] group-hover:translate-x-0.5 transition-transform" />
+              </span>
+            </button>
+
             {/* Featured Article */}
             {filteredPosts.length > 0 && category === 'Semua' && !search.trim() && (
               <button
@@ -770,14 +852,21 @@ export const PublicBlogPage: React.FC<{
         )}
       </main>
 
-      <footer className="border-t border-[#E7DFD2] bg-[#F4EFE7] py-8 mt-14">
+      <footer className="border-t border-[#E7DFD2] bg-[#F4EFE7] py-8 mt-14 print:hidden">
         <div className="max-w-6xl mx-auto px-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6B6056]">
           <p>© {new Date().getFullYear()} e-Moment — Platform Undangan Pernikahan Digital.</p>
           <div className="flex items-center gap-5">
+            <button
+              type="button"
+              onClick={() => onNavigateBlog('kalkulator-wedding')}
+              className="hover:text-[#1E1B18] cursor-pointer"
+            >
+              Kalkulator Wedding
+            </button>
             <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:text-[#1E1B18]">
               Sitemap XML
             </a>
-            <button type="button" onClick={onNavigateHome} className="hover:text-[#1E1B18]">
+            <button type="button" onClick={onNavigateHome} className="hover:text-[#1E1B18] cursor-pointer">
               Kembali ke Beranda
             </button>
           </div>

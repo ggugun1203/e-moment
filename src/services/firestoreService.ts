@@ -41,6 +41,8 @@ import {
   GuestDoc,
   InvitationDoc,
   MediaAssetDoc,
+  MusicTrackCategory,
+  MusicTrackDoc,
   PaymentDoc,
   PlatformSettingDoc,
   RsvpDoc,
@@ -1606,3 +1608,135 @@ export async function adminSeedBlogSchedule(overwriteExisting = false): Promise<
     return count;
   }
 }
+
+// ==================== MUSIC LIBRARY (CLOUDFLARE R2 METADATA) ====================
+
+function sortByCreatedDesc<T extends { createdAt?: unknown }>(items: T[]): T[] {
+  return items.sort((a, b) => {
+    const ta =
+      a.createdAt && typeof (a.createdAt as { toMillis?: () => number }).toMillis === 'function'
+        ? (a.createdAt as { toMillis: () => number }).toMillis()
+        : 0;
+    const tb =
+      b.createdAt && typeof (b.createdAt as { toMillis?: () => number }).toMillis === 'function'
+        ? (b.createdAt as { toMillis: () => number }).toMillis()
+        : 0;
+    return tb - ta;
+  });
+}
+
+export async function fetchMusicLibraryTracks(ownerUid?: string): Promise<MusicTrackDoc[]> {
+  const byId = new Map<string, MusicTrackDoc>();
+  try {
+    const publicQuery = query(
+      collection(db, 'musicTracks'),
+      where('isPublicLibrary', '==', true),
+      limit(100)
+    );
+    const pubSnap = await getDocs(publicQuery);
+    pubSnap.docs.forEach((d) => {
+      byId.set(d.id, d.data() as MusicTrackDoc);
+    });
+  } catch (err) {
+    console.warn('Public musicTracks read warning:', err);
+  }
+
+  if (ownerUid) {
+    try {
+      const mineQuery = query(
+        collection(db, 'musicTracks'),
+        where('uploadedBy', '==', ownerUid),
+        limit(100)
+      );
+      const mineSnap = await getDocs(mineQuery);
+      mineSnap.docs.forEach((d) => {
+        byId.set(d.id, d.data() as MusicTrackDoc);
+      });
+    } catch (err) {
+      console.warn('User musicTracks read warning:', err);
+    }
+  }
+
+  return sortByCreatedDesc(Array.from(byId.values()));
+}
+
+export async function adminFetchAllMusicTracks(): Promise<MusicTrackDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'musicTracks'), limit(200)));
+    return sortByCreatedDesc(snap.docs.map((d) => d.data() as MusicTrackDoc));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'musicTracks');
+  }
+}
+
+export async function saveMusicTrackDoc(params: {
+  title: string;
+  artist: string;
+  category: MusicTrackCategory;
+  mood?: string;
+  audioUrl: string;
+  r2Key: string;
+  fileSizeBytes: number;
+  mimeType: string;
+  isPublicLibrary: boolean;
+  uploadedBy: string;
+  uploadedByEmail?: string;
+}): Promise<MusicTrackDoc> {
+  const id = `trk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const payload = {
+    id,
+    title: params.title.trim().slice(0, 120),
+    artist: params.artist.trim().slice(0, 120) || 'e-Moment Library',
+    category: params.category,
+    mood: (params.mood || '').trim().slice(0, 80),
+    audioUrl: params.audioUrl.trim().slice(0, 500),
+    r2Key: params.r2Key.trim().slice(0, 300),
+    fileSizeBytes: params.fileSizeBytes,
+    mimeType: params.mimeType.trim().slice(0, 80),
+    isPublicLibrary: params.isPublicLibrary,
+    uploadedBy: params.uploadedBy,
+    uploadedByEmail: (params.uploadedByEmail || '').trim().slice(0, 200),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'musicTracks', id), payload);
+    return {
+      ...payload,
+      createdAt: undefined,
+      updatedAt: undefined,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `musicTracks/${id}`);
+  }
+}
+
+export async function updateMusicTrackDoc(
+  trackId: string,
+  patch: Partial<Pick<MusicTrackDoc, 'title' | 'artist' | 'category' | 'mood' | 'isPublicLibrary'>>
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if (patch.title !== undefined) payload.title = patch.title.trim().slice(0, 120);
+  if (patch.artist !== undefined) payload.artist = patch.artist.trim().slice(0, 120);
+  if (patch.category !== undefined) payload.category = patch.category;
+  if (patch.mood !== undefined) payload.mood = patch.mood.trim().slice(0, 80);
+  if (patch.isPublicLibrary !== undefined) payload.isPublicLibrary = patch.isPublicLibrary;
+
+  try {
+    await updateDoc(doc(db, 'musicTracks', trackId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `musicTracks/${trackId}`);
+  }
+}
+
+export async function deleteMusicTrackDoc(trackId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'musicTracks', trackId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `musicTracks/${trackId}`);
+  }
+}
+

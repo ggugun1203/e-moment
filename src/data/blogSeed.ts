@@ -305,7 +305,7 @@ Siap merancang undangan Anda sendiri? Jelajahi 50+ tema gratis dan premium di [e
 
 Langkah terpenting dalam merancang **budget pernikahan** adalah menyepakati batas total dana yang benar-benar tersedia bersama pasangan dan keluarga sebelum mulai survei vendor. Dengan angka pasti dan transparan di awal, Anda dapat menyusun prioritas secara tenang tanpa terbebani cicilan setelah acara usai.
 
-Sambil menyusun anggaran, pasangkan catatan dana Anda dengan jadwal kerja rapi pada [checklist persiapan pernikahan 6 bulan](/blog/checklist-persiapan-pernikahan-6-bulan-lengkap) agar tidak terjadi pembayaran mendadak di minggu terakhir.
+Sambil menyusun anggaran, pasangkan catatan dana Anda dengan jadwal kerja rapi pada [checklist persiapan pernikahan 6 bulan](/blog/checklist-persiapan-pernikahan-6-bulan-lengkap) agar tidak terjadi pembayaran mendadak di minggu terakhir. Untuk langsung mensimulasikan angka RAB, porsi katering buffet/gubukan, serta target tabungan bulanan Anda, gunakan alat gratis kami di [Kalkulator Budget & Katering Wedding e-Moment](/blog/kalkulator-wedding).
 
 ## Simulasi Pembagian Persentase Anggaran Ideal
 

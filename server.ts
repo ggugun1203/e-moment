@@ -27,8 +27,10 @@ import {
   buildSitemapXml,
   injectBlogArticleSeo,
   injectBlogIndexSeo,
+  injectWeddingCalculatorSeo,
 } from './server/blogSeo';
 import { handleGenerateBlogArticle } from './server/blogAi';
+import { getR2Status, handleR2DeleteAudio, handleR2UploadAudio } from './server/r2Storage';
 
 export type { AiDesignRequest, AiDesignResponse, AiImageRequest, AiImageResponse } from './server/apiCore';
 
@@ -120,6 +122,35 @@ async function startServer() {
     res.status(result.status).json(result.body);
   });
 
+  // Cloudflare R2 Audio Upload & Library Storage Endpoints
+  app.get('/api/media/r2/status', (_req, res) => {
+    const result = getR2Status();
+    res.status(result.status).json(result.body);
+  });
+
+  app.post(
+    '/api/media/r2/upload-audio',
+    express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '12mb' }),
+    async (req, res) => {
+      const result = await handleR2UploadAudio({
+        authHeader: req.get('authorization'),
+        contentTypeHeader: req.get('content-type'),
+        filenameHeader: req.get('x-audio-filename'),
+        titleHeader: req.get('x-audio-title'),
+        body: req.body,
+      });
+      res.status(result.status).json(result.body);
+    }
+  );
+
+  app.delete('/api/media/r2/audio', async (req, res) => {
+    const result = await handleR2DeleteAudio({
+      authHeader: req.get('authorization'),
+      r2Key: (req.body as { r2Key?: unknown } | undefined)?.r2Key,
+    });
+    res.status(result.status).json(result.body);
+  });
+
   // Dynamic robots.txt and XML sitemap for Google Search indexing
   app.get('/robots.txt', (req, res) => {
     const host = req.get('host') || `localhost:${PORT}`;
@@ -175,12 +206,15 @@ async function startServer() {
       const fullUrl = new URL(req.originalUrl, `${proto}://${host}`);
 
       const invMatch = req.path.match(/^\/i\/([a-z0-9-]+)\/?$/i);
+      const isWeddingCalc = /^\/blog\/kalkulator-wedding\/?$/i.test(req.path);
       const blogArticleMatch = req.path.match(/^\/blog\/([a-z0-9-]+)\/?$/i);
       const isBlogIndex = /^\/blog\/?$/i.test(req.path);
 
       if (invMatch) {
         const og = await buildInvitationOpenGraph(fullUrl, invMatch[1]);
         html = injectOpenGraphHtml(html, og);
+      } else if (isWeddingCalc) {
+        html = injectWeddingCalculatorSeo(html, fullUrl);
       } else if (blogArticleMatch) {
         const result = await injectBlogArticleSeo(html, fullUrl, blogArticleMatch[1]);
         html = result.html;
