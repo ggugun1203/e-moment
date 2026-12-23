@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   Layers,
   Link2,
+  Loader2,
   Lock,
   MapPin,
   MessageSquareHeart,
@@ -339,6 +340,18 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
     }
   }, [draft, savingState]);
 
+  const manualSaveRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        manualSaveRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   if (!draft) {
     return (
       <div className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-12 text-center">
@@ -415,6 +428,9 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
     } catch {
       setSavingState('error');
     }
+  };
+  manualSaveRef.current = () => {
+    void handleManualSave();
   };
 
   const toggleSection = (id: string) => {
@@ -846,31 +862,43 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
     'mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#E4D9C7] bg-white text-xs text-[#24201C] focus:outline-none focus:border-[#B8894A]';
 
   return (
-    <div className="space-y-4 min-w-0 overflow-x-clip">
-      {/* Top Editor Action Bar */}
-      <div className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 min-w-0 overflow-x-clip pb-20 xl:pb-4">
+      {/* Sticky Top Editor Action Bar */}
+      <div
+        className={`sticky top-14 z-20 rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 backdrop-blur-sm transition-colors shadow-sm ${
+          hasUnsavedChanges
+            ? 'bg-[#FFFBF2]/95 border-[#D8B982]'
+            : 'bg-[#FFFDF9]/95 border-[#EAE1D3]'
+        }`}
+      >
         <div className="flex items-center gap-3 min-w-0">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-serif text-lg font-semibold text-[#24201C] leading-tight">
                 Editor Visual Undangan
               </h1>
-              {hasUnsavedChanges && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+              {hasUnsavedChanges ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                   Belum disimpan
                 </span>
-              )}
+              ) : savingState === 'saved' ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                  <Check className="w-3 h-3" />
+                  Tersimpan
+                </span>
+              ) : null}
             </div>
             <p className="text-xs text-[#756B61] truncate">
               {draft.title} · /i/{draft.slug} ·{' '}
               {savingState === 'saving'
                 ? 'Menyimpan perubahan...'
                 : savingState === 'saved'
-                  ? 'Semua perubahan tersimpan'
+                  ? 'Semua perubahan sudah tersimpan'
                   : savingState === 'error'
                     ? 'Gagal menyimpan — coba lagi'
                     : hasUnsavedChanges
-                      ? 'Klik Simpan Draf untuk menyimpan'
+                      ? 'Tekan "Simpan Perubahan" (atau Ctrl+S) agar hasil edit aktif'
                       : 'Siap diedit'}
             </p>
           </div>
@@ -922,35 +950,15 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
           <button
             type="button"
             onClick={() => setPreviewOpened((v) => !v)}
-            className="px-3 py-2 rounded-xl border border-[#EAE1D3] text-xs font-medium text-[#24201C] hover:border-[#C69C5D] whitespace-nowrap"
+            className="px-3 py-2 rounded-xl border border-[#EAE1D3] bg-white text-xs font-medium text-[#24201C] hover:border-[#C69C5D] whitespace-nowrap"
           >
-            {previewOpened ? 'Lihat Sampul Depan' : 'Lihat Isi Undangan'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              requestConfirm({
-                title: 'Simpan Perubahan Draf?',
-                description: `Seluruh perubahan terbaru pada undangan "${draft.title}" akan disimpan ke akun Anda.`,
-                confirmLabel: 'Ya, Simpan',
-                tone: 'default',
-                onConfirm: () => handleManualSave(),
-              })
-            }
-            className={`px-3.5 py-2 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap ${
-              hasUnsavedChanges
-                ? 'border-[#B8894A] bg-[#FBF6EC] text-[#7D5A28]'
-                : 'border-[#E4D9C7] bg-white text-[#24201C] hover:border-[#C69C5D]'
-            }`}
-          >
-            <Save className="w-3.5 h-3.5" /> Simpan Draf
+            {previewOpened ? 'Lihat Sampul' : 'Lihat Isi'}
           </button>
 
           <button
             type="button"
             onClick={() => onOpenPublicSlug(draft.slug)}
-            className="px-3.5 py-2 rounded-xl border border-[#E4D9C7] bg-white text-xs font-medium text-[#24201C] hover:border-[#C69C5D] inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white text-xs font-medium text-[#24201C] hover:border-[#C69C5D] inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <ExternalLink className="w-3.5 h-3.5" /> Pratinjau Link
           </button>
@@ -969,22 +977,52 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                 onConfirm: () => handleManualSave(nextPublish),
               });
             }}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-3 py-2 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap ${
               draft.isPublished
-                ? 'bg-[#2F7D57] text-white hover:opacity-95'
-                : 'bg-[#B8894A] text-white hover:bg-[#A1753A]'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                : 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
             }`}
           >
             {draft.isPublished ? <Check className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
-            <span>{draft.isPublished ? 'Sudah Terbit' : 'Terbitkan Undangan'}</span>
+            <span>{draft.isPublished ? 'Terbit (Aktif)' : 'Terbitkan'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={savingState === 'saving'}
+            onClick={() => void handleManualSave()}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all disabled:opacity-70 ${
+              hasUnsavedChanges
+                ? 'bg-[#B8894A] hover:bg-[#9E7236] text-white shadow-md ring-2 ring-[#B8894A]/35'
+                : savingState === 'saved'
+                  ? 'bg-[#2F7D57] text-white hover:bg-[#266747]'
+                  : 'bg-[#1E1B18] hover:bg-[#332E29] text-white'
+            }`}
+          >
+            {savingState === 'saving' ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Menyimpan...</span>
+              </>
+            ) : savingState === 'saved' && !hasUnsavedChanges ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                <span>Tersimpan</span>
+              </>
+            ) : (
+              <>
+                <Save className="w-3.5 h-3.5" />
+                <span>Simpan Perubahan</span>
+              </>
+            )}
           </button>
         </div>
       </div>
 
-      {/* Three-Panel Editor Workbench */}
+      {/* Three-Panel Editor Workbench (Natural full-page scroll on mobile, viewport-fitted on xl desktop) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT PANEL: Complete Content, Sections, Media, Music, SEO */}
-        <aside className="xl:col-span-4 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl overflow-hidden flex flex-col h-[780px]">
+        <aside className="xl:col-span-4 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl overflow-hidden flex flex-col h-auto xl:h-[calc(100dvh-168px)] xl:min-h-[520px] xl:max-h-[840px]">
           <div className="grid grid-cols-5 border-b border-[#EAE1D3] bg-[#FAF7F2] shrink-0">
             {(
               [
@@ -1014,7 +1052,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
             })}
           </div>
 
-          <div className="flex-1 min-h-0 p-4 overflow-y-auto overscroll-contain space-y-4 text-xs">
+          <div className="xl:flex-1 xl:min-h-0 p-4 xl:overflow-y-auto space-y-4 text-xs">
             {leftTab === 'content' && (
               <>
                 {/* Sub-navigation for Complete Invitation Data */}
@@ -2837,7 +2875,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                             Memuat daftar lagu Cloudflare R2...
                           </div>
                         ) : (
-                          <div className="space-y-1.5 max-h-[240px] overflow-y-auto pr-0.5">
+                          <div className="space-y-1.5">
                             {r2Tracks.map((track) => {
                               const selected =
                                 draft.music?.trackId === track.id ||
@@ -2920,7 +2958,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                         </span>
                         <span className="text-[10px] text-[#8C8073]">Klik putar untuk pratinjau</span>
                       </div>
-                      <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-0.5">
+                      <div className="space-y-1.5">
                         {WEDDING_MUSIC_LIBRARY.map((track) => {
                           const selected =
                             (draft.music?.sourceType || 'library') === 'library' &&
@@ -3541,8 +3579,8 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
           </div>
         </aside>
 
-        {/* CENTER PANEL: Real-time Live Preview Canvas (Explicit height + bounded scroll container) */}
-        <section className="xl:col-span-5 bg-[#EFEAE0] border border-[#E2D8C8] rounded-2xl h-[780px] flex flex-col overflow-hidden">
+        {/* CENTER PANEL: Real-time Live Preview Canvas (Comfortable height on mobile, viewport-fitted on xl desktop) */}
+        <section className="xl:col-span-5 bg-[#EFEAE0] border border-[#E2D8C8] rounded-2xl h-[560px] sm:h-[640px] xl:h-[calc(100dvh-168px)] xl:min-h-[520px] xl:max-h-[840px] flex flex-col overflow-hidden">
           <div className="shrink-0 px-3 py-2 bg-[#FAF7F2] border-b border-[#E2D8C8] flex items-center gap-1.5 overflow-x-auto">
             <span className="text-[11px] font-medium text-[#756B61] whitespace-nowrap mr-1">
               Lompat ke:
@@ -3573,7 +3611,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
           <div className="flex-1 min-h-0 w-full p-3 sm:p-4 flex justify-center overflow-hidden">
             <div
               ref={previewScrollRef}
-              className={`transition-all h-full min-h-0 overflow-y-auto overscroll-contain scroll-smooth shadow-xl bg-white ${
+              className={`transition-all h-full min-h-0 overflow-y-auto scroll-smooth shadow-xl bg-white ${
                 device === 'mobile'
                   ? 'w-[375px] max-w-full rounded-[34px] border-[6px] border-[#1E1B18]'
                   : 'w-full rounded-xl border border-[#DDD3C3]'
@@ -3591,8 +3629,8 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
           </div>
         </section>
 
-        {/* RIGHT PANEL: Visual Style Inspector */}
-        <aside className="xl:col-span-3 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-4 space-y-5 h-[780px] overflow-y-auto overscroll-contain text-xs">
+        {/* RIGHT PANEL: Visual Style Inspector (Flows naturally on mobile, independent scroll inside viewport on xl desktop) */}
+        <aside className="xl:col-span-3 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-4 space-y-5 h-auto xl:h-[calc(100dvh-168px)] xl:min-h-[520px] xl:max-h-[840px] xl:overflow-y-auto text-xs">
           <div className="flex items-center justify-between">
             <h3 className="font-serif text-base font-semibold text-[#24201C] flex items-center gap-1.5">
               <Palette className="w-4 h-4 text-[#A67C3D]" /> Pengaturan Gaya
@@ -4118,6 +4156,55 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
           </div>
         </aside>
       </div>
+
+      {/* Floating Save Bar — unmistakable prompt whenever there are unsaved edits */}
+      {hasUnsavedChanges && (
+        <div className="sticky bottom-4 z-30 flex justify-center pointer-events-none px-2">
+          <div className="pointer-events-auto w-full max-w-lg bg-[#1E1B18] text-white border border-[#3B342D] rounded-2xl shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#DFBA74] animate-pulse shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-white leading-tight">
+                  Perubahan belum disimpan
+                </p>
+                <p className="text-[11px] text-[#C6BCB0] truncate">
+                  Simpan sekarang agar tampil di tautan undangan publik.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  disabled={savingState === 'saving'}
+                  onClick={handleUndo}
+                  className="px-3 py-2 rounded-xl bg-[#2E2924] hover:bg-[#3A332C] text-[11px] font-medium text-[#EAE2D6] disabled:opacity-50"
+                >
+                  Urungkan
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={savingState === 'saving'}
+                onClick={() => void handleManualSave()}
+                className="px-4 py-2 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-md disabled:opacity-60"
+              >
+                {savingState === 'saving' ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Menyimpan...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Simpan Perubahan</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(confirmAction)}
