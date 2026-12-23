@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
   Check,
+  Copy,
   CreditCard,
   Crown,
+  ExternalLink,
   HelpCircle,
   LogOut,
+  MessageCircle,
+  QrCode,
+  RefreshCw,
   Send,
   ShieldCheck,
   Tag,
@@ -17,7 +22,18 @@ import {
   SupportTicketDoc,
   UserProfile,
 } from '../../types';
-import { formatIdr } from '../../services/apiClient';
+import {
+  MidtransConfigResponse,
+  MidtransQrisResponse,
+  MidtransSnapResponse,
+  MidtransStatusResponse,
+  checkMidtransPaymentStatus,
+  createMidtransQrisPayment,
+  createMidtransSnapPayment,
+  fetchMidtransConfig,
+  formatIdr,
+  generateQrDataUrl,
+} from '../../services/apiClient';
 import {
   createPendingPayment,
   createSupportTicket,
@@ -29,6 +45,57 @@ import {
 } from '../../services/firestoreService';
 import { getStoredReferral, normalizeReferralCode } from '../../lib/affiliate';
 
+declare global {
+  interface Window {
+    snap?: {
+      pay: (
+        token: string,
+        callbacks?: {
+          onSuccess?: () => void;
+          onPending?: () => void;
+          onError?: () => void;
+          onClose?: () => void;
+        }
+      ) => void;
+    };
+  }
+}
+
+const ALLOWED_QR_PREFIXES = ['https://api.sandbox.midtrans.com/', 'https://api.midtrans.com/'];
+const ALLOWED_SNAP_PREFIXES = ['https://app.sandbox.midtrans.com/', 'https://app.midtrans.com/'];
+
+function isSafeMidtransUrl(url: string | undefined, prefixes: string[]): boolean {
+  if (!url) return false;
+  return prefixes.some((prefix) => url.startsWith(prefix));
+}
+
+function loadMidtransSnapScript(snapJsUrl: string, clientKey: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (!isSafeMidtransUrl(snapJsUrl, ALLOWED_SNAP_PREFIXES)) {
+      reject(new Error('URL skrip Midtrans Snap tidak valid.'));
+      return;
+    }
+    if (window.snap) {
+      resolve();
+      return;
+    }
+    const existing = document.querySelector('script[data-midtrans-snap="true"]') as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener('load', () => resolve());
+      existing.addEventListener('error', () => reject(new Error('Gagal memuat Midtrans Snap.')));
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = snapJsUrl;
+    script.async = true;
+    script.setAttribute('data-client-key', clientKey);
+    script.setAttribute('data-midtrans-snap', 'true');
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Gagal memuat Midtrans Snap dari server Midtrans.'));
+    document.body.appendChild(script);
+  });
+}
+
 // ==================== SUBSCRIPTION & BILLING ====================
 
 const STATUS_LABEL_ID: Record<string, string> = {
@@ -39,6 +106,11 @@ const STATUS_LABEL_ID: Record<string, string> = {
   pending: 'Menunggu Verifikasi',
   verified: 'Terverifikasi',
   rejected: 'Ditolak',
+  settlement: 'Lunas (Settlement)',
+  capture: 'Lunas (Capture)',
+  expire: 'Kedaluwarsa',
+  cancel: 'Dibatalkan',
+  deny: 'Ditolak',
   open: 'Terbuka',
   in_progress: 'Diproses',
   resolved: 'Selesai',
@@ -56,13 +128,54 @@ const METHOD_LABEL_ID: Record<string, string> = {
   gateway: 'Payment Gateway',
 };
 
+// Set to true once Midtrans production/sandbox approval is complete.
+const ENABLE_MIDTRANS_GATEWAY = false;
+
+function normalizeWaPhone(raw?: string): string {
+  const digits = (raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('8')) return `62${digits}`;
+  return digits;
+}
+
+function buildWaConfirmUrl(
+  waRaw: string | undefined,
+  params: {
+    userEmail: string;
+    planName: string;
+    amountText: string;
+    referenceNote?: string;
+    couponCode?: string;
+    referralCode?: string;
+  }
+): string {
+  const phone = normalizeWaPhone(waRaw);
+  if (!phone) return '';
+  const lines = [
+    'Halo Admin e-Moment, saya ingin konfirmasi pembayaran upgrade paket:',
+    `• Akun: ${params.userEmail}`,
+    `• Paket: ${params.planName}`,
+    `• Total: ${params.amountText}`,
+  ];
+  if (params.couponCode) lines.push(`• Kupon: ${params.couponCode}`);
+  if (params.referralCode) lines.push(`• Referral: ${params.referralCode}`);
+  if (params.referenceNote) lines.push(`• Catatan/Pengirim: ${params.referenceNote}`);
+  lines.push('', 'Saya lampirkan bukti transfernya. Terima kasih.');
+  return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 export const SubscriptionBillingView: React.FC<{
   user: UserProfile;
   plans: SubscriptionPlanDoc[];
   platformSettings: PlatformSettingDoc;
 }> = ({ user, plans, platformSettings }) => {
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlanDoc | null>(null);
-  const [method, setMethod] = useState<'bank_transfer' | 'qris' | 'gateway'>('bank_transfer');
+  const [method, setMethod] = useState<'bank_transfer' | 'qris' | 'gateway'>(
+    ENABLE_MIDTRANS_GATEWAY ? 'qris' : 'bank_transfer'
+  );
+  const [manualChannel, setManualChannel] = useState<'bank_transfer' | 'whatsapp'>('bank_transfer');
+  const [lastOrderWaUrl, setLastOrderWaUrl] = useState('');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<CouponDoc | null>(null);
   const [referralInput, setReferralInput] = useState('');
@@ -78,6 +191,16 @@ export const SubscriptionBillingView: React.FC<{
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // Midtrans state
+  const [midtransConfig, setMidtransConfig] = useState<MidtransConfigResponse | null>(null);
+  const [activeQris, setActiveQris] = useState<MidtransQrisResponse | null>(null);
+  const [qrFallbackDataUrl, setQrFallbackDataUrl] = useState('');
+  const [qrImageError, setQrImageError] = useState(false);
+  const [activeSnap, setActiveSnap] = useState<MidtransSnapResponse | null>(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<MidtransStatusResponse | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
   const loadBilling = async () => {
     const [p, c] = await Promise.all([fetchUserPayments(user.uid), fetchActiveCoupons()]);
     setPayments(p);
@@ -86,6 +209,11 @@ export const SubscriptionBillingView: React.FC<{
 
   useEffect(() => {
     loadBilling().catch(() => {});
+    if (ENABLE_MIDTRANS_GATEWAY) {
+      fetchMidtransConfig()
+        .then((cfg) => setMidtransConfig(cfg))
+        .catch(() => setMidtransConfig(null));
+    }
   }, [user.uid]);
 
   useEffect(() => {
@@ -105,6 +233,40 @@ export const SubscriptionBillingView: React.FC<{
     }
   }, [user.uid, user.referredByCode, user.referredByUid]);
 
+  useEffect(() => {
+    if (!activeQris?.qrString) {
+      setQrFallbackDataUrl('');
+      return;
+    }
+    let cancelled = false;
+    generateQrDataUrl(activeQris.qrString)
+      .then((url) => {
+        if (!cancelled) setQrFallbackDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeQris?.qrString]);
+
+  const resetMidtransSession = () => {
+    setActiveQris(null);
+    setActiveSnap(null);
+    setLiveStatus(null);
+    setQrImageError(false);
+    setQrFallbackDataUrl('');
+  };
+
+  const handleCopyText = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    } catch {
+      setNotice({ type: 'error', text: 'Gagal menyalin teks ke clipboard.' });
+    }
+  };
+
   const handleApplyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
     const match = coupons.find((c) => c.code.toUpperCase() === code && c.isActive && c.usedCount < c.maxUses);
@@ -114,6 +276,7 @@ export const SubscriptionBillingView: React.FC<{
       return;
     }
     setAppliedCoupon(match);
+    resetMidtransSession();
     setNotice({ type: 'success', text: `Kupon ${match.code} berhasil diterapkan (diskon ${match.discountPercent}%).` });
   };
 
@@ -160,39 +323,207 @@ export const SubscriptionBillingView: React.FC<{
       )
     : 0;
 
+  const isMidtransQrisActive =
+    ENABLE_MIDTRANS_GATEWAY && method === 'qris' && Boolean(midtransConfig?.configured) && finalAmount >= 1000;
+  const isMidtransSnapActive =
+    ENABLE_MIDTRANS_GATEWAY && method === 'gateway' && Boolean(midtransConfig?.configured) && finalAmount >= 1000;
+  const currentOrderWaUrl = selectedPlan
+    ? buildWaConfirmUrl(platformSettings.supportWhatsapp, {
+        userEmail: user.email,
+        planName: selectedPlan.name,
+        amountText: formatIdr(finalAmount),
+        referenceNote: referenceNote.trim(),
+        couponCode: appliedCoupon?.code,
+        referralCode: appliedRef?.code,
+      })
+    : '';
+
+  const handleCheckStatus = async (orderId: string) => {
+    setCheckingStatus(true);
+    setNotice(null);
+    try {
+      const status = await checkMidtransPaymentStatus(orderId);
+      setLiveStatus(status);
+      if (status.paid) {
+        setNotice({
+          type: 'success',
+          text: `Pembayaran ${orderId} sudah LUNAS (${status.transactionStatus}) di Midtrans. Paket Anda siap diaktifkan dari Panel Admin setelah verifikasi sinkronisasi.`,
+        });
+      } else {
+        setNotice({
+          type: 'success',
+          text: `Status transaksi ${orderId} saat ini: ${STATUS_LABEL_ID[status.transactionStatus] || status.transactionStatus}.`,
+        });
+      }
+    } catch (err) {
+      setNotice({ type: 'error', text: err instanceof Error ? err.message : 'Gagal mengecek status pembayaran.' });
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
+  const handleOpenSnapPopup = async (snapSession: MidtransSnapResponse) => {
+    try {
+      await loadMidtransSnapScript(snapSession.snapJsUrl, snapSession.clientKey);
+      if (!window.snap) {
+        throw new Error('Popup pembayaran Midtrans belum tersedia.');
+      }
+      window.snap.pay(snapSession.token, {
+        onSuccess: () => {
+          handleCheckStatus(snapSession.orderId).catch(() => {});
+        },
+        onPending: () => {
+          setNotice({
+            type: 'success',
+            text: `Transaksi ${snapSession.orderId} sedang menunggu penyelesaian pembayaran.`,
+          });
+        },
+        onError: () => {
+          setNotice({
+            type: 'error',
+            text: 'Pembayaran Midtrans gagal diproses. Silakan coba kembali.',
+          });
+        },
+        onClose: () => {
+          handleCheckStatus(snapSession.orderId).catch(() => {});
+        },
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal membuka popup Midtrans Snap.',
+      });
+    }
+  };
+
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPlan) return;
     setSubmitting(true);
     setNotice(null);
+
     try {
+      if (isMidtransQrisActive) {
+        const qris = await createMidtransQrisPayment({
+          planId: selectedPlan.id,
+          planName: `e-Moment ${selectedPlan.name}`,
+          amountIdr: finalAmount,
+          customerName: user.displayName || user.email,
+          customerEmail: user.email,
+        });
+        setActiveQris(qris);
+        setActiveSnap(null);
+        setLiveStatus(null);
+        setQrImageError(false);
+
+        await createPendingPayment({
+          userId: user.uid,
+          userEmail: user.email,
+          planId: selectedPlan.id,
+          targetTier: selectedPlan.tier,
+          method: 'qris',
+          amountIdr: finalAmount,
+          couponCode: appliedCoupon?.code || '',
+          referralCode: appliedRef?.code || '',
+          referredByUid: appliedRef?.affiliateUid || '',
+          referenceNote: `MIDTRANS-QRIS | ${qris.orderId}`,
+        });
+        await loadBilling();
+        setNotice({
+          type: 'success',
+          text: qris.isProduction
+            ? 'Kode QRIS Midtrans berhasil dibuat. Silakan pindai dengan aplikasi bank atau e-wallet Anda.'
+            : 'Kode QRIS Sandbox berhasil dibuat. Salin URL QR lalu uji pembayaran lewat Simulator QRIS Sandbox.',
+        });
+        return;
+      }
+
+      if (isMidtransSnapActive) {
+        const snap = await createMidtransSnapPayment({
+          planId: selectedPlan.id,
+          planName: `e-Moment ${selectedPlan.name}`,
+          amountIdr: finalAmount,
+          customerName: user.displayName || user.email,
+          customerEmail: user.email,
+        });
+        setActiveSnap(snap);
+        setActiveQris(null);
+        setLiveStatus(null);
+
+        await createPendingPayment({
+          userId: user.uid,
+          userEmail: user.email,
+          planId: selectedPlan.id,
+          targetTier: selectedPlan.tier,
+          method: 'gateway',
+          amountIdr: finalAmount,
+          couponCode: appliedCoupon?.code || '',
+          referralCode: appliedRef?.code || '',
+          referredByUid: appliedRef?.affiliateUid || '',
+          referenceNote: `MIDTRANS-SNAP | ${snap.orderId}`,
+        });
+        await loadBilling();
+        setNotice({
+          type: 'success',
+          text: 'Sesi pembayaran Midtrans Snap berhasil dibuat. Klik Buka Popup Pembayaran untuk melanjutkan.',
+        });
+        if (midtransConfig?.snapReady) {
+          handleOpenSnapPopup(snap).catch(() => {});
+        }
+        return;
+      }
+
+      const submittedWaUrl = buildWaConfirmUrl(platformSettings.supportWhatsapp, {
+        userEmail: user.email,
+        planName: selectedPlan.name,
+        amountText: formatIdr(finalAmount),
+        referenceNote: referenceNote.trim(),
+        couponCode: appliedCoupon?.code,
+        referralCode: appliedRef?.code,
+      });
+
       await createPendingPayment({
         userId: user.uid,
         userEmail: user.email,
         planId: selectedPlan.id,
         targetTier: selectedPlan.tier,
-        method,
+        method: ENABLE_MIDTRANS_GATEWAY ? method : 'bank_transfer',
         amountIdr: finalAmount,
         couponCode: appliedCoupon?.code || '',
         referralCode: appliedRef?.code || '',
         referredByUid: appliedRef?.affiliateUid || '',
-        referenceNote: referenceNote.trim() || `Dikirim via ${METHOD_LABEL_ID[method] || method}`,
+        referenceNote:
+          referenceNote.trim() ||
+          (manualChannel === 'whatsapp'
+            ? 'Konfirmasi via WhatsApp'
+            : `Dikirim via ${METHOD_LABEL_ID[method] || method}`),
       });
       await loadBilling();
+      setLastOrderWaUrl(submittedWaUrl);
       setSelectedPlan(null);
+      resetMidtransSession();
       setReferenceNote('');
       setAppliedCoupon(null);
       setCouponInput('');
       setNotice({
         type: 'success',
-        text: 'Permintaan pembayaran telah dicatat dengan status MENUNGGU VERIFIKASI. Paket Anda akan otomatis aktif setelah diverifikasi oleh administrator.',
+        text: 'Pesanan berhasil dicatat dengan status MENUNGGU VERIFIKASI. Silakan kirim bukti transfer melalui tombol WhatsApp di bawah agar paket segera diaktifkan.',
       });
     } catch (err) {
-      setNotice({ type: 'error', text: err instanceof Error ? err.message : 'Gagal mengirim permintaan pembayaran.' });
+      setNotice({ type: 'error', text: err instanceof Error ? err.message : 'Gagal memproses pembayaran.' });
     } finally {
       setSubmitting(false);
     }
   };
+
+  const validQrImageUrl =
+    !qrImageError && isSafeMidtransUrl(activeQris?.qrImageUrl, ALLOWED_QR_PREFIXES)
+      ? activeQris!.qrImageUrl
+      : '';
+  const displayedQrSrc = validQrImageUrl || qrFallbackDataUrl;
+  const safeSnapRedirectUrl = isSafeMidtransUrl(activeSnap?.redirectUrl, ALLOWED_SNAP_PREFIXES)
+    ? activeSnap!.redirectUrl
+    : '';
 
   return (
     <div className="space-y-6">
@@ -208,13 +539,24 @@ export const SubscriptionBillingView: React.FC<{
 
       {notice && (
         <div
-          className={`px-4 py-3 rounded-xl text-xs border ${
+          className={`px-4 py-3.5 rounded-xl text-xs border flex flex-wrap items-center justify-between gap-3 ${
             notice.type === 'error'
               ? 'bg-red-50 border-red-200 text-red-800'
               : 'bg-emerald-50 border-emerald-200 text-emerald-800'
           }`}
         >
-          {notice.text}
+          <span>{notice.text}</span>
+          {notice.type === 'success' && lastOrderWaUrl && (
+            <a
+              href={lastOrderWaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-xl bg-[#1E8E5A] hover:bg-[#18764B] text-white font-semibold inline-flex items-center gap-1.5 shrink-0"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              Konfirmasi via WhatsApp
+            </a>
+          )}
         </div>
       )}
 
@@ -267,7 +609,10 @@ export const SubscriptionBillingView: React.FC<{
               <button
                 type="button"
                 disabled={isCurrent || plan.tier === 'free'}
-                onClick={() => setSelectedPlan(plan)}
+                onClick={() => {
+                  setSelectedPlan(plan);
+                  resetMidtransSession();
+                }}
                 className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors ${
                   isCurrent
                     ? 'bg-[#F4EFE6] text-[#8C8073] cursor-default'
@@ -290,48 +635,311 @@ export const SubscriptionBillingView: React.FC<{
           onSubmit={handleCheckoutSubmit}
           className="bg-[#FFFDF9] border border-[#DFC9A4] rounded-2xl p-6 space-y-4"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="font-serif text-lg font-semibold text-[#24201C] flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-[#A67C3D]" /> Permintaan Upgrade: {selectedPlan.name}
+              <CreditCard className="w-5 h-5 text-[#A67C3D]" /> Pembayaran Upgrade: {selectedPlan.name}
             </h3>
             <button
               type="button"
-              onClick={() => setSelectedPlan(null)}
+              onClick={() => {
+                setSelectedPlan(null);
+                resetMidtransSession();
+              }}
               className="text-xs text-[#756B61] hover:text-[#24201C]"
             >
               Batal
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-            {(
-              [
-                { id: 'bank_transfer', label: 'Transfer Bank Manual', desc: 'Verifikasi transfer BCA / Mandiri' },
-                { id: 'qris', label: 'QRIS Indonesia', desc: 'Pindai QRIS & kirim bukti referensi' },
-                { id: 'gateway', label: 'Payment Gateway (Siap Integrasi)', desc: 'Integrasi Midtrans / Xendit' },
-              ] as const
-            ).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMethod(m.id)}
-                className={`p-3.5 rounded-xl border text-left transition-colors ${
-                  method === m.id ? 'border-[#B8894A] bg-[#FAF3E6]' : 'border-[#EAE1D3] bg-white'
-                }`}
-              >
-                <p className="font-semibold text-[#24201C]">{m.label}</p>
-                <p className="text-[11px] text-[#756B61] mt-0.5">{m.desc}</p>
-              </button>
-            ))}
-          </div>
+          {ENABLE_MIDTRANS_GATEWAY ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              {(
+                [
+                  {
+                    id: 'qris',
+                    label: 'QRIS Midtrans',
+                    desc: midtransConfig?.configured
+                      ? midtransConfig.isProduction
+                        ? 'QRIS otomatis (Live Production)'
+                        : 'QRIS otomatis (Mode Sandbox)'
+                      : 'Pindai QRIS & verifikasi manual',
+                  },
+                  {
+                    id: 'gateway',
+                    label: 'Midtrans Snap',
+                    desc: midtransConfig?.configured
+                      ? 'GoPay, ShopeePay, VA Bank & QRIS'
+                      : 'Siap diaktifkan dengan kunci Midtrans',
+                  },
+                  {
+                    id: 'bank_transfer',
+                    label: 'Transfer Bank Manual',
+                    desc: 'Verifikasi transfer BCA / Mandiri',
+                  },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setMethod(m.id);
+                    resetMidtransSession();
+                  }}
+                  className={`p-3.5 rounded-xl border text-left transition-colors ${
+                    method === m.id ? 'border-[#B8894A] bg-[#FAF3E6]' : 'border-[#EAE1D3] bg-white'
+                  }`}
+                >
+                  <p className="font-semibold text-[#24201C]">{m.label}</p>
+                  <p className="text-[11px] text-[#756B61] mt-0.5">{m.desc}</p>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              {(
+                [
+                  {
+                    id: 'bank_transfer',
+                    label: 'Transfer Bank Manual',
+                    desc: 'Transfer ke rekening resmi lalu kirim bukti untuk aktivasi.',
+                  },
+                  {
+                    id: 'whatsapp',
+                    label: 'Konfirmasi Langsung via WhatsApp',
+                    desc: 'Chat admin untuk detail transfer & aktivasi lebih cepat.',
+                  },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setManualChannel(m.id);
+                    setMethod('bank_transfer');
+                  }}
+                  className={`p-3.5 rounded-xl border text-left transition-colors ${
+                    manualChannel === m.id ? 'border-[#B8894A] bg-[#FAF3E6]' : 'border-[#EAE1D3] bg-white'
+                  }`}
+                >
+                  <p className="font-semibold text-[#24201C]">{m.label}</p>
+                  <p className="text-[11px] text-[#756B61] mt-0.5">{m.desc}</p>
+                </button>
+              ))}
+            </div>
+          )}
 
-          <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EAE1D3] text-xs space-y-1">
-            <p className="font-semibold text-[#24201C]">Instruksi Pembayaran Resmi</p>
-            <p className="text-[#595047]">{platformSettings.bankTransferInfo}</p>
-            <p className="text-[#8C8073]">
-              Verifikasi pembayaran dilakukan oleh tim kami melalui Panel Super Admin — pesanan berstatus Menunggu Verifikasi hingga disetujui.
-            </p>
-          </div>
+          {/* Active Midtrans QRIS Panel */}
+          {activeQris && (
+            <div className="p-5 rounded-2xl bg-[#FAF7F2] border border-[#DFC9A4] grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+              <div className="md:col-span-5 flex flex-col items-center">
+                <div className="w-56 h-56 bg-white rounded-2xl border border-[#EAE1D3] p-3 flex items-center justify-center shadow-sm">
+                  {displayedQrSrc ? (
+                    <img
+                      src={displayedQrSrc}
+                      alt="Kode QRIS Midtrans"
+                      className="w-full h-full object-contain"
+                      onError={() => setQrImageError(true)}
+                    />
+                  ) : (
+                    <QrCode className="w-16 h-16 text-[#B8894A]/40" />
+                  )}
+                </div>
+                <p className="text-[11px] text-[#756B61] mt-2 text-center">
+                  {activeQris.isProduction ? 'QRIS Resmi Midtrans' : 'QRIS Uji Coba (Sandbox)'}
+                </p>
+              </div>
+              <div className="md:col-span-7 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] text-[#756B61]">Order ID</p>
+                    <p className="font-mono font-semibold text-[#24201C]">{activeQris.orderId}</p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                      liveStatus?.paid
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {liveStatus
+                      ? STATUS_LABEL_ID[liveStatus.transactionStatus] || liveStatus.transactionStatus
+                      : STATUS_LABEL_ID[activeQris.transactionStatus] || activeQris.transactionStatus}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 bg-white border border-[#EAE1D3] rounded-xl p-3">
+                  <div>
+                    <p className="text-[11px] text-[#756B61]">Nominal</p>
+                    <p className="font-semibold text-[#24201C] tabular-nums">
+                      {formatIdr(activeQris.grossAmount)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-[#756B61]">Batas Waktu</p>
+                    <p className="font-medium text-[#24201C]">
+                      {activeQris.expiryTime || '30 menit sejak dibuat'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={checkingStatus}
+                    onClick={() => handleCheckStatus(activeQris.orderId)}
+                    className="px-3.5 py-2 rounded-xl bg-[#1E1B18] hover:bg-[#322D28] text-white font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${checkingStatus ? 'animate-spin' : ''}`} />
+                    {checkingStatus ? 'Memeriksa...' : 'Cek Status Pembayaran'}
+                  </button>
+
+                  {(validQrImageUrl || activeQris.qrString) && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText('qr', validQrImageUrl || activeQris.qrString)}
+                      className="px-3.5 py-2 rounded-xl border border-[#D8CBB7] bg-white hover:bg-[#F5EFE6] text-[#24201C] font-medium inline-flex items-center gap-1.5"
+                    >
+                      {copiedKey === 'qr' ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedKey === 'qr' ? 'URL QR Disalin' : 'Salin URL QR'}
+                    </button>
+                  )}
+
+                  {!activeQris.isProduction && activeQris.simulatorUrl && (
+                    <a
+                      href={activeQris.simulatorUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2 rounded-xl border border-[#B8894A] bg-[#FAF3E6] hover:bg-[#F4E6CC] text-[#7B5723] font-medium inline-flex items-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Buka Simulator QRIS Sandbox
+                    </a>
+                  )}
+                </div>
+
+                {!activeQris.isProduction && (
+                  <p className="text-[11px] text-[#6B6156] leading-relaxed">
+                    <strong>Cara uji Sandbox:</strong> klik <em>Salin URL QR</em>, buka <em>Simulator QRIS Sandbox</em>, tempel URL QR tersebut lalu tekan tombol <strong>Pay</strong>. Setelah itu klik <em>Cek Status Pembayaran</em> di atas.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={resetMidtransSession}
+                  className="text-[11px] text-[#756B61] underline hover:text-[#24201C]"
+                >
+                  Buat ulang kode QRIS baru
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Active Midtrans Snap Panel */}
+          {activeSnap && (
+            <div className="p-5 rounded-2xl bg-[#FAF7F2] border border-[#DFC9A4] space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] text-[#756B61]">Sesi Midtrans Snap Aktif · Order ID</p>
+                  <p className="font-mono font-semibold text-[#24201C]">{activeSnap.orderId}</p>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                    liveStatus?.paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {liveStatus
+                    ? STATUS_LABEL_ID[liveStatus.transactionStatus] || liveStatus.transactionStatus
+                    : 'Menunggu Pembayaran'}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {midtransConfig?.snapReady && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSnapPopup(activeSnap)}
+                    className="px-4 py-2 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white font-semibold"
+                  >
+                    Buka Popup Pembayaran
+                  </button>
+                )}
+                {safeSnapRedirectUrl && (
+                  <a
+                    href={safeSnapRedirectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 rounded-xl border border-[#D8CBB7] bg-white hover:bg-[#F5EFE6] text-[#24201C] font-medium inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Buka Halaman Midtrans
+                  </a>
+                )}
+                <button
+                  type="button"
+                  disabled={checkingStatus}
+                  onClick={() => handleCheckStatus(activeSnap.orderId)}
+                  className="px-4 py-2 rounded-xl bg-[#1E1B18] hover:bg-[#322D28] text-white font-semibold inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${checkingStatus ? 'animate-spin' : ''}`} />
+                  Cek Status
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Instructions panel */}
+          {!activeQris && !activeSnap && (
+            <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EAE1D3] text-xs space-y-1">
+              {isMidtransQrisActive ? (
+                <>
+                  <p className="font-semibold text-[#24201C]">
+                    Pembayaran QRIS Otomatis ({midtransConfig?.isProduction ? 'Production' : 'Sandbox'})
+                  </p>
+                  <p className="text-[#595047]">
+                    Klik tombol di bawah untuk membuat kode QRIS resmi Midtrans secara instan.
+                    {!midtransConfig?.isProduction && ' Anda dapat menyimulasikan pembayaran langsung tanpa uang sungguhan.'}
+                  </p>
+                </>
+              ) : isMidtransSnapActive ? (
+                <>
+                  <p className="font-semibold text-[#24201C]">
+                    Midtrans Snap ({midtransConfig?.isProduction ? 'Production' : 'Sandbox'})
+                  </p>
+                  <p className="text-[#595047]">
+                    Pilih berbagai kanal pembayaran (QRIS, GoPay, ShopeePay, BCA/BNI/BRI/Permata VA) dalam satu halaman resmi Midtrans.
+                  </p>
+                </>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="font-semibold text-[#24201C]">Instruksi Transfer Manual</p>
+                      <p className="text-[#595047]">
+                        {platformSettings.bankTransferInfo ||
+                          'Hubungi admin melalui WhatsApp untuk mendapatkan nomor rekening resmi pembayaran.'}
+                      </p>
+                    </div>
+                    {platformSettings.bankTransferInfo && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText('bank', platformSettings.bankTransferInfo || '')}
+                        className="px-3 py-1.5 rounded-lg border border-[#D8CBB7] bg-white hover:bg-[#F5EFE6] text-[#24201C] font-medium inline-flex items-center gap-1.5 shrink-0"
+                      >
+                        {copiedKey === 'bank' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-700" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        {copiedKey === 'bank' ? 'Tersalin' : 'Salin Rekening'}
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[#8C8073]">
+                    Setelah transfer, kirim pesanan atau konfirmasi langsung ke WhatsApp admin agar paket segera diverifikasi dan diaktifkan.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div>
@@ -378,17 +986,23 @@ export const SubscriptionBillingView: React.FC<{
                 </p>
               )}
             </div>
-            <div>
-              <label className="block font-medium text-[#595047] mb-1">Referensi Transfer / Nama Pengirim</label>
-              <input
-                type="text"
-                required
-                value={referenceNote}
-                onChange={(e) => setReferenceNote(e.target.value)}
-                placeholder="cth. Transfer BCA a.n. Rizky Pratama #8821"
-                className="w-full px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white"
-              />
-            </div>
+            {!isMidtransQrisActive && !isMidtransSnapActive && (
+              <div>
+                <label className="block font-medium text-[#595047] mb-1">
+                  {manualChannel === 'whatsapp'
+                    ? 'Catatan / Nama Anda (Opsional)'
+                    : 'Referensi Transfer / Nama Pengirim'}
+                </label>
+                <input
+                  type="text"
+                  required={manualChannel === 'bank_transfer'}
+                  value={referenceNote}
+                  onChange={(e) => setReferenceNote(e.target.value)}
+                  placeholder="cth. Transfer BCA a.n. Rizky Pratama #8821"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[#EFE7DA]">
@@ -396,13 +1010,37 @@ export const SubscriptionBillingView: React.FC<{
               <p className="text-xs text-[#756B61]">Total Pembayaran</p>
               <p className="text-2xl font-semibold text-[#24201C] tabular-nums">{formatIdr(finalAmount)}</p>
             </div>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-6 py-2.5 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-xs font-semibold"
-            >
-              {submitting ? 'Mengirim Pesanan...' : 'Kirim Pembayaran untuk Verifikasi'}
-            </button>
+            {!activeQris && !activeSnap && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                {!ENABLE_MIDTRANS_GATEWAY && currentOrderWaUrl && (
+                  <a
+                    href={currentOrderWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-5 py-2.5 rounded-xl bg-[#1E8E5A] hover:bg-[#18764B] text-white text-xs font-semibold inline-flex items-center gap-2"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Konfirmasi via WhatsApp
+                  </a>
+                )}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-6 py-2.5 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-xs font-semibold inline-flex items-center gap-2"
+                >
+                  {isMidtransQrisActive && <QrCode className="w-4 h-4" />}
+                  <span>
+                    {submitting
+                      ? 'Memproses...'
+                      : isMidtransQrisActive
+                        ? 'Buat Kode QRIS Otomatis'
+                        : isMidtransSnapActive
+                          ? 'Bayar via Midtrans Snap'
+                          : 'Catat Pesanan Pembayaran'}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         </form>
       )}

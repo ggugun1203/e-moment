@@ -72,6 +72,11 @@ import {
   getMistyVisualPack,
   isMistyBotanicalVariant,
 } from '../../lib/mistyThemes';
+import {
+  CarouselPhotoExperience,
+  CarouselPhotoSplash,
+  isCarouselPhotoVariant,
+} from './CarouselPhotoTemplates';
 import { WeddingAudioController } from '../../lib/musicLibrary';
 
 interface InvitationRendererProps {
@@ -862,9 +867,30 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
 
   const isMistyTheme = !isFreshAi && isMistyBotanicalVariant(effectiveHeroVariant);
   const mistyPack = getMistyVisualPack(effectiveHeroVariant);
+  const isCarouselTheme = !isFreshAi && isCarouselPhotoVariant(effectiveHeroVariant);
 
   // ==================== OPENING SPLASH SCREEN ====================
   if (!isOpened && splashEnabled) {
+    if (isCarouselTheme) {
+      return (
+        <CarouselPhotoSplash
+          key={`splash-carousel-${template.id}`}
+          variant={effectiveHeroVariant}
+          viewportClass={splashViewportClass}
+          groomName={c.groomName}
+          brideName={c.brideName}
+          coverPhoto={c.coverPhoto}
+          galleryPhotos={c.galleryPhotos}
+          ceremonyDate={c.ceremonyDate}
+          guestName={guestName}
+          showMusicButton={Boolean(invitation.music?.enabled && hasSection('music'))}
+          isPlaying={audio.playing}
+          onToggleMusic={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
+
     const isSandBotanical = !isFreshAi && effectiveHeroVariant === 'sand-botanical';
     const isFreshRef = !isFreshAi && isFreshReferenceVariant(effectiveHeroVariant);
 
@@ -4391,6 +4417,22 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const dockAccent = isMistyTheme ? mistyPack.dockAccent : mergedTheme.primary;
 
   const hasNavControls = navTargets.length > 1 || (invitation.music?.enabled && hasSection('music'));
+
+  if (isCarouselTheme) {
+    return (
+      <CarouselPhotoExperience
+        variant={effectiveHeroVariant}
+        invitation={invitation}
+        wishes={wishes}
+        mode={mode}
+        showMusicButton={Boolean(invitation.music?.enabled && hasSection('music'))}
+        isPlaying={audio.playing}
+        onToggleMusic={audio.toggle}
+        onSubmitRsvp={onSubmitRsvp}
+        onSubmitWish={onSubmitWish}
+      />
+    );
+  }
 
   return (
     <div

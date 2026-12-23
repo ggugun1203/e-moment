@@ -185,3 +185,126 @@ export function formatIdr(amount: number): string {
     maximumFractionDigits: 0,
   }).format(amount);
 }
+
+// ==================== MIDTRANS PAYMENT GATEWAY ====================
+
+export interface MidtransConfigResponse {
+  configured: boolean;
+  snapReady: boolean;
+  mode: 'sandbox' | 'production';
+  isProduction: boolean;
+  merchantIdConfigured: boolean;
+  clientKey: string;
+  snapJsUrl: string;
+  simulatorUrl: string;
+}
+
+export interface MidtransQrisResponse {
+  orderId: string;
+  transactionId: string;
+  transactionStatus: string;
+  grossAmount: number;
+  qrString: string;
+  qrImageUrl: string;
+  expiryTime: string;
+  paymentType: 'qris';
+  isProduction: boolean;
+  simulatorUrl: string;
+}
+
+export interface MidtransSnapResponse {
+  orderId: string;
+  token: string;
+  redirectUrl: string;
+  snapJsUrl: string;
+  clientKey: string;
+  isProduction: boolean;
+  grossAmount: number;
+}
+
+export interface MidtransStatusResponse {
+  orderId: string;
+  transactionId: string;
+  transactionStatus: string;
+  fraudStatus: string;
+  paymentType: string;
+  grossAmount: string;
+  settlementTime: string;
+  paid: boolean;
+  webhookVerified: boolean;
+  webhookVerifiedAt: string;
+  isProduction: boolean;
+}
+
+export async function fetchMidtransConfig(): Promise<MidtransConfigResponse> {
+  const res = await fetch('/api/payments/midtrans/config');
+  if (!res.ok) {
+    return {
+      configured: false,
+      snapReady: false,
+      mode: 'sandbox',
+      isProduction: false,
+      merchantIdConfigured: false,
+      clientKey: '',
+      snapJsUrl: 'https://app.sandbox.midtrans.com/snap/snap.js',
+      simulatorUrl: 'https://simulator.sandbox.midtrans.com/qris/index',
+    };
+  }
+  return res.json();
+}
+
+export async function createMidtransQrisPayment(payload: {
+  orderId?: string;
+  planId: string;
+  planName: string;
+  amountIdr: number;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+}): Promise<MidtransQrisResponse> {
+  const res = await fetch('/api/payments/midtrans/create-qris', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || 'Gagal membuat kode QRIS Midtrans.') as Error & { code?: string };
+    err.code = data.code;
+    throw err;
+  }
+  return data as MidtransQrisResponse;
+}
+
+export async function createMidtransSnapPayment(payload: {
+  orderId?: string;
+  planId: string;
+  planName: string;
+  amountIdr: number;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+}): Promise<MidtransSnapResponse> {
+  const res = await fetch('/api/payments/midtrans/create-snap', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || 'Gagal membuat sesi pembayaran Midtrans Snap.') as Error & { code?: string };
+    err.code = data.code;
+    throw err;
+  }
+  return data as MidtransSnapResponse;
+}
+
+export async function checkMidtransPaymentStatus(orderId: string): Promise<MidtransStatusResponse> {
+  const res = await fetch(`/api/payments/midtrans/status/${encodeURIComponent(orderId)}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Gagal memeriksa status transaksi Midtrans.');
+  }
+  return data as MidtransStatusResponse;
+}
+

@@ -636,7 +636,7 @@ export function setRuntimeEnv(env?: Record<string, unknown>): void {
   runtimeEnv = next;
 }
 
-function getEnv(key: string): string | undefined {
+export function getEnv(key: string): string | undefined {
   if (Object.prototype.hasOwnProperty.call(runtimeEnv, key)) {
     return runtimeEnv[key];
   }

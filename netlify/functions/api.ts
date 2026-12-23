@@ -8,6 +8,14 @@ import {
   handleHealth,
   handleValidateSubscriptionAction,
 } from '../../server/apiCore';
+import {
+  handleMidtransConfig,
+  handleMidtransCreateQris,
+  handleMidtransCreateSnap,
+  handleMidtransStatus,
+  handleMidtransTestConnection,
+  handleMidtransWebhook,
+} from '../../server/midtrans';
 
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -85,6 +93,41 @@ export default async function handler(req: Request): Promise<Response> {
     if (method === 'POST' && route === '/admin/test-provider') {
       const body = await parseJsonBody(req);
       const res = handleAdminTestProvider(body);
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'GET' && route === '/payments/midtrans/config') {
+      const res = handleMidtransConfig();
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'GET' && route === '/payments/midtrans/test') {
+      const res = await handleMidtransTestConnection();
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/payments/midtrans/create-qris') {
+      const body = await parseJsonBody(req);
+      const res = await handleMidtransCreateQris(body);
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/payments/midtrans/create-snap') {
+      const body = await parseJsonBody(req);
+      const res = await handleMidtransCreateSnap(body);
+      return jsonResponse(res.status, res.body);
+    }
+
+    const statusMatch = method === 'GET' && route.match(/^\/payments\/midtrans\/status\/([^/]+)$/);
+    if (statusMatch) {
+      const orderId = decodeURIComponent(statusMatch[1]);
+      const res = await handleMidtransStatus(orderId);
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/payments/midtrans/webhook') {
+      const body = await parseJsonBody(req);
+      const res = await handleMidtransWebhook(body);
       return jsonResponse(res.status, res.body);
     }
 

@@ -17,6 +17,7 @@ import {
   SafeImage,
 } from '../invitation/TemplateOrnaments';
 import { FreshReferenceThumbnail, isFreshReferenceVariant } from '../invitation/FreshReferenceLayouts';
+import { CarouselPhotoThumbnail, isCarouselPhotoVariant } from '../invitation/CarouselPhotoTemplates';
 
 interface TemplateSplashThumbnailProps {
   template: TemplateConfig;
@@ -87,6 +88,17 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
   const mistyPack = getMistyVisualPack(variant);
 
   const renderSplashScreen = () => {
+    if (isCarouselPhotoVariant(variant)) {
+      return (
+        <CarouselPhotoThumbnail
+          variant={variant}
+          groomName={groomName}
+          brideName={brideName}
+          coverPhoto={coverPhoto}
+        />
+      );
+    }
+
     if (isFreshReferenceVariant(variant)) {
       return (
         <FreshReferenceThumbnail

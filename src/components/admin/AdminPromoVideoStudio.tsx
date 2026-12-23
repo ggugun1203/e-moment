@@ -20,6 +20,7 @@ import { InvitationDoc, PlatformSettingDoc, TemplateConfig } from '../../types';
 import { DEFAULT_INVITATION_SECTIONS, createDefaultInvitationContent } from '../../data/defaultData';
 import { TEMPLATE_CATEGORY_LABELS } from '../../data/templateRegistry';
 import { InvitationRenderer } from '../invitation/InvitationRenderer';
+import { CAROUSEL_TEMPLATE_IDS } from '../../lib/carouselThemes';
 
 type StageAspect = '9:16' | '4:5' | '16:9';
 type BackdropPresetId = 'obsidian' | 'ivory' | 'sage' | 'blush';
@@ -704,6 +705,15 @@ export const AdminPromoVideoStudio: React.FC<{
                   className="px-2.5 py-1 rounded-lg bg-[#FAF3E6] border border-[#E6D6BC] text-[#8E652B] font-medium"
                 >
                   5 Tema Baru
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedIds(CAROUSEL_TEMPLATE_IDS.filter((id) => templates.some((t) => t.id === id)))
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-[#FAF3E6] border border-[#E6D6BC] text-[#8E652B] font-medium"
+                >
+                  5 Carousel Baru
                 </button>
                 <button
                   type="button"

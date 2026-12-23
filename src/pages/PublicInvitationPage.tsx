@@ -14,6 +14,7 @@ import { DEFAULT_INVITATION_SECTIONS, createDefaultInvitationContent } from '../
 import { InvitationRenderer } from '../components/invitation/InvitationRenderer';
 import { GENERATED_ASSETS } from '../lib/assets';
 import { getMistyVisualPack, isMistyBotanicalVariant } from '../lib/mistyThemes';
+import { getCarouselThemePack, isCarouselPhotoVariant } from '../lib/carouselThemes';
 
 interface PublicInvitationPageProps {
   slug: string;
@@ -164,6 +165,8 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
 
   const isMistyHighlandSplit = isMistyBotanicalVariant(template.layout.heroVariant);
   const mistyPack = getMistyVisualPack(template.layout.heroVariant);
+  const isCarouselSplit = isCarouselPhotoVariant(template.layout.heroVariant);
+  const carouselPack = getCarouselThemePack(template.layout.heroVariant);
   const rendererEl = (
     <InvitationRenderer
       invitation={invitation}
@@ -226,7 +229,40 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
         </div>
       )}
 
-      {isMistyHighlandSplit ? (
+      {isCarouselSplit ? (
+        <div className="lg:flex lg:min-h-screen">
+          <aside
+            className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12"
+            style={{ backgroundColor: carouselPack.desktopAsideBg }}
+          >
+            <img
+              src={invitation.content.coverPhoto || carouselPack.heroPhoto}
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-top carousel-ken-burns"
+            />
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{ background: carouselPack.scrimGradient }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-white">
+              <p className="text-xs font-medium tracking-wide" style={{ color: carouselPack.accent }}>
+                {carouselPack.kicker} · {carouselPack.name}
+              </p>
+              <h2
+                className="text-5xl font-medium leading-tight"
+                style={{ fontFamily: carouselPack.displayFont }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-white/80">
+                {invitation.content.ceremonyVenue || 'Undangan Pernikahan Digital'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[42%] xl:w-[40%]">{rendererEl}</main>
+        </div>
+      ) : isMistyHighlandSplit ? (
         <div className="lg:flex lg:min-h-screen">
           {/* Desktop fixed full-bleed botanical couple panel matching misty botanical series */}
           <aside

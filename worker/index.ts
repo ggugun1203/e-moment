@@ -9,6 +9,14 @@ import {
   handleValidateSubscriptionAction,
   setRuntimeEnv,
 } from '../server/apiCore';
+import {
+  handleMidtransConfig,
+  handleMidtransCreateQris,
+  handleMidtransCreateSnap,
+  handleMidtransStatus,
+  handleMidtransTestConnection,
+  handleMidtransWebhook,
+} from '../server/midtrans';
 import { buildInvitationOpenGraph, injectOpenGraphHtml } from '../server/openGraph';
 
 interface WorkerEnv extends Record<string, unknown> {
@@ -90,6 +98,41 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
     if (method === 'POST' && route === '/admin/test-provider') {
       const body = await parseJsonBody(request);
       const res = handleAdminTestProvider(body);
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'GET' && route === '/payments/midtrans/config') {
+      const res = handleMidtransConfig();
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'GET' && route === '/payments/midtrans/test') {
+      const res = await handleMidtransTestConnection();
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/payments/midtrans/create-qris') {
+      const body = await parseJsonBody(request);
+      const res = await handleMidtransCreateQris(body);
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/payments/midtrans/create-snap') {
+      const body = await parseJsonBody(request);
+      const res = await handleMidtransCreateSnap(body);
+      return jsonResponse(res.status, res.body);
+    }
+
+    const statusMatch = method === 'GET' && route.match(/^\/payments\/midtrans\/status\/([^/]+)$/);
+    if (statusMatch) {
+      const orderId = decodeURIComponent(statusMatch[1]);
+      const res = await handleMidtransStatus(orderId);
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/payments/midtrans/webhook') {
+      const body = await parseJsonBody(request);
+      const res = await handleMidtransWebhook(body);
       return jsonResponse(res.status, res.body);
     }
 

@@ -82,6 +82,11 @@ export const GENERATED_ASSETS = {
   refNoirGoldFloralCorner: '/src/assets/images/ref_noir_gold_floral_corner_transparent.png',
   promoInvitationBanner: '/src/assets/images/promo_invitation_banner.jpg',
   promoAffiliatePhoto: '/src/assets/images/promo_affiliate_photo.jpg',
+  carouselCinemaNoir: '/src/assets/images/carousel_cinema_noir.jpg',
+  carouselPolaroidStory: '/src/assets/images/carousel_polaroid_story.jpg',
+  carouselEditorialVogue: '/src/assets/images/carousel_editorial_vogue.jpg',
+  carousel3dCoverflow: '/src/assets/images/carousel_3d_coverflow.jpg',
+  carouselAtelierArch: '/src/assets/images/carousel_atelier_arch.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [

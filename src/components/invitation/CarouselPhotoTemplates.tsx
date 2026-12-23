@@ -1,0 +1,2112 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  Calendar,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Gift,
+  Heart,
+  Instagram,
+  MailOpen,
+  MapPin,
+  Pause,
+  Play,
+  Send,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { HeroLayoutVariant, InvitationDoc, WishDoc } from '../../types';
+import {
+  CarouselThemePack,
+  getCarouselThemePack,
+  isCarouselPhotoVariant,
+} from '../../lib/carouselThemes';
+import { GENERATED_ASSETS } from '../../lib/assets';
+
+export { isCarouselPhotoVariant };
+
+// ==================== HELPERS ====================
+
+function parseInstagramLink(raw?: string): { handle: string; url: string } | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+    .replace(/^@+/, '')
+    .replace(/[/?#].*$/, '')
+    .trim();
+  if (!cleaned || !/^[a-zA-Z0-9._]+$/.test(cleaned)) return null;
+  return { handle: `@${cleaned}`, url: `https://instagram.com/${cleaned}` };
+}
+
+function formatDisplayDate(dateStr?: string): string {
+  if (!dateStr) return 'Sabtu, 18 Oktober 2025';
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(parsed);
+}
+
+function buildSlideList(pack: CarouselThemePack, invitation?: InvitationDoc): string[] {
+  const custom = [
+    invitation?.content.coverPhoto,
+    ...(invitation?.content.galleryPhotos || []),
+  ].filter((u): u is string => Boolean(u && u.trim()));
+
+  const merged = [...custom, ...pack.slides];
+  const unique: string[] = [];
+  for (const url of merged) {
+    if (!unique.includes(url)) unique.push(url);
+  }
+  return unique.slice(0, 6);
+}
+
+const RevealSection: React.FC<{
+  id?: string;
+  animClass: string;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ id, animClass, className = '', children }) => {
+  const ref = useRef<HTMLElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setVisible(true);
+            obs.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -4% 0px' }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  return (
+    <section
+      id={id}
+      ref={ref}
+      className={`c-anim ${animClass} ${visible ? 'c-anim-in' : ''} ${className}`}
+    >
+      {children}
+    </section>
+  );
+};
+
+// Reusable RSVP + Wishes Form Body styled via props so each template keeps its own surface identity
+const RsvpAndWishesBlock: React.FC<{
+  pack: CarouselThemePack;
+  wishes: WishDoc[];
+  glass?: boolean;
+  sharp?: boolean;
+  rsvpName: string;
+  setRsvpName: (v: string) => void;
+  rsvpStatus: 'attending' | 'not_attending' | 'pending';
+  setRsvpStatus: (v: 'attending' | 'not_attending' | 'pending') => void;
+  rsvpCount: number;
+  setRsvpCount: (v: number) => void;
+  rsvpMsg: string;
+  setRsvpMsg: (v: string) => void;
+  rsvpBusy: boolean;
+  rsvpDone: boolean;
+  onRsvp: (e: React.FormEvent) => void;
+  wishName: string;
+  setWishName: (v: string) => void;
+  wishRelation: string;
+  setWishRelation: (v: string) => void;
+  wishText: string;
+  setWishText: (v: string) => void;
+  wishBusy: boolean;
+  onWish: (e: React.FormEvent) => void;
+}> = ({
+  pack,
+  wishes,
+  glass = false,
+  sharp = false,
+  rsvpName,
+  setRsvpName,
+  rsvpStatus,
+  setRsvpStatus,
+  rsvpCount,
+  setRsvpCount,
+  rsvpMsg,
+  setRsvpMsg,
+  rsvpBusy,
+  rsvpDone,
+  onRsvp,
+  wishName,
+  setWishName,
+  wishRelation,
+  setWishRelation,
+  wishText,
+  setWishText,
+  wishBusy,
+  onWish,
+}) => {
+  const cardStyle: React.CSSProperties = {
+    backgroundColor: glass
+      ? pack.isDark
+        ? 'rgba(12, 16, 18, 0.58)'
+        : 'rgba(255, 253, 249, 0.80)'
+      : pack.surface,
+    border: `1px solid ${pack.border}`,
+    borderRadius: sharp ? '2px' : pack.radiusCard,
+    backdropFilter: glass ? 'blur(14px)' : undefined,
+    WebkitBackdropFilter: glass ? 'blur(14px)' : undefined,
+  };
+
+  const inputStyle: React.CSSProperties = {
+    backgroundColor: glass
+      ? pack.isDark
+        ? 'rgba(255,255,255,0.08)'
+        : 'rgba(255,255,255,0.72)'
+      : pack.surfaceAlt,
+    color: pack.text,
+    border: `1px solid ${pack.border}`,
+    borderRadius: sharp ? '2px' : '12px',
+  };
+
+  return (
+    <div className="space-y-4">
+      <form onSubmit={onRsvp} className="p-5 space-y-3 text-xs" style={cardStyle}>
+        <input
+          type="text"
+          required
+          value={rsvpName}
+          onChange={(e) => setRsvpName(e.target.value)}
+          placeholder="Nama lengkap Anda"
+          className="w-full px-3.5 py-2.5 outline-none"
+          style={inputStyle}
+        />
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              { id: 'attending', label: 'Hadir' },
+              { id: 'not_attending', label: 'Berhalangan' },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setRsvpStatus(opt.id)}
+              className="py-2 font-semibold transition-colors"
+              style={{
+                borderRadius: sharp ? '2px' : '10px',
+                backgroundColor: rsvpStatus === opt.id ? pack.accent : 'transparent',
+                color: rsvpStatus === opt.id ? pack.accentText : pack.text,
+                border: `1px solid ${rsvpStatus === opt.id ? pack.accent : pack.border}`,
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        {rsvpStatus === 'attending' && (
+          <input
+            type="number"
+            min={1}
+            max={10}
+            value={rsvpCount}
+            onChange={(e) => setRsvpCount(Number(e.target.value) || 1)}
+            className="w-full px-3.5 py-2.5 outline-none tabular-nums"
+            style={inputStyle}
+          />
+        )}
+        <textarea
+          rows={2}
+          value={rsvpMsg}
+          onChange={(e) => setRsvpMsg(e.target.value)}
+          placeholder="Catatan kehadiran (opsional)"
+          className="w-full px-3.5 py-2.5 outline-none"
+          style={inputStyle}
+        />
+        <button
+          type="submit"
+          disabled={rsvpBusy}
+          className="w-full py-2.5 font-semibold inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+          style={{
+            borderRadius: sharp ? '2px' : '999px',
+            backgroundColor: pack.accent,
+            color: pack.accentText,
+          }}
+        >
+          <Send className="w-3.5 h-3.5" />
+          <span>{rsvpBusy ? 'Mengirim...' : rsvpDone ? 'Konfirmasi Terkirim' : 'Kirim Konfirmasi'}</span>
+        </button>
+      </form>
+
+      <form onSubmit={onWish} className="p-5 space-y-3 text-xs" style={cardStyle}>
+        <h3 className="text-base font-semibold" style={{ fontFamily: pack.displayFont, color: pack.text }}>
+          Ucapan &amp; Doa Restu
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="text"
+            required
+            value={wishName}
+            onChange={(e) => setWishName(e.target.value)}
+            placeholder="Nama Anda"
+            className="px-3 py-2 outline-none"
+            style={inputStyle}
+          />
+          <input
+            type="text"
+            value={wishRelation}
+            onChange={(e) => setWishRelation(e.target.value)}
+            placeholder="Relasi"
+            className="px-3 py-2 outline-none"
+            style={inputStyle}
+          />
+        </div>
+        <textarea
+          rows={2}
+          required
+          value={wishText}
+          onChange={(e) => setWishText(e.target.value)}
+          placeholder="Tuliskan doa terbaik untuk kedua mempelai..."
+          className="w-full px-3.5 py-2.5 outline-none"
+          style={inputStyle}
+        />
+        <button
+          type="submit"
+          disabled={wishBusy}
+          className="px-5 py-2 font-semibold"
+          style={{
+            borderRadius: sharp ? '2px' : '999px',
+            backgroundColor: pack.text,
+            color: pack.bg,
+          }}
+        >
+          {wishBusy ? 'Mengirim...' : 'Kirim Ucapan'}
+        </button>
+      </form>
+
+      {wishes.length > 0 && (
+        <div className="space-y-2">
+          {wishes.slice(0, 6).map((w) => (
+            <div key={w.id} className="p-3.5 text-xs" style={cardStyle}>
+              <p className="font-semibold" style={{ color: pack.text }}>
+                {w.authorName}
+                {w.relation && <span style={{ color: pack.muted }}> · {w.relation}</span>}
+              </p>
+              <p className="mt-1 leading-relaxed" style={{ color: pack.muted }}>{w.message}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ==================== MINIATURE PHONE THUMBNAIL ====================
+
+export const CarouselPhotoThumbnail: React.FC<{
+  variant: HeroLayoutVariant;
+  groomName?: string;
+  brideName?: string;
+  coverPhoto?: string;
+}> = ({ variant, groomName = 'Rizky', brideName = 'Sinta', coverPhoto }) => {
+  const pack = getCarouselThemePack(variant);
+  const slides = [
+    coverPhoto || pack.heroPhoto,
+    pack.slides[1] || GENERATED_ASSETS.weddingCoupleHero,
+    pack.slides[2] || GENERATED_ASSETS.weddingCeremonyVenue,
+  ];
+
+  // Cinema Noir: Full-bleed dark animated poster thumbnail
+  if (pack.mode === 'cinema-filmstrip') {
+    return (
+      <div className="relative w-full h-full overflow-hidden select-none" style={{ backgroundColor: '#0B0A09' }}>
+        <img
+          src={slides[0]}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover object-top carousel-backdrop-drift"
+        />
+        <div
+          className="absolute inset-0"
+          style={{ background: 'linear-gradient(180deg, rgba(11,10,9,0.5) 0%, rgba(11,10,9,0.12) 45%, rgba(11,10,9,0.92) 100%)' }}
+        />
+        <div className="absolute top-3 left-3 right-3 flex justify-between text-[7px] font-mono text-[#D4AF6A] tracking-widest">
+          <span>{pack.kicker.toUpperCase()}</span>
+          <span>01 / 05</span>
+        </div>
+        <div className="absolute bottom-3 inset-x-3 text-left text-[#F7F2E8]">
+          <p className="text-xl leading-none font-medium" style={{ fontFamily: pack.displayFont }}>
+            {groomName} &amp; {brideName}
+          </p>
+          <div className="flex gap-1 mt-2">
+            {slides.map((s, i) => (
+              <div
+                key={i}
+                className="flex-1 h-7 rounded-[2px] overflow-hidden border"
+                style={{ borderColor: i === 0 ? '#D4AF6A' : 'rgba(255,255,255,0.2)', opacity: i === 0 ? 1 : 0.6 }}
+              >
+                <img src={s} alt="" className="w-full h-full object-cover object-top" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 py-1 text-center rounded-full text-[8px] font-semibold bg-[#D4AF6A] text-[#14110E]">
+            Buka Undangan
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Editorial Vogue: Authentic magazine cover thumbnail
+  if (pack.mode === 'editorial-peek') {
+    return (
+      <div className="relative w-full h-full overflow-hidden select-none bg-[#FAFAFA] text-[#141416]">
+        <img
+          src={slides[0]}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover object-top carousel-slow-breathe"
+        />
+        <div
+          className="absolute inset-0"
+          style={{ background: 'linear-gradient(180deg, rgba(250,250,250,0.88) 0%, rgba(250,250,250,0.08) 38%, rgba(20,20,22,0.86) 100%)' }}
+        />
+        <div className="relative z-10 p-3 flex flex-col justify-between h-full">
+          <div>
+            <div className="flex justify-between text-[6.5px] font-mono border-b border-[#141416]/40 pb-1 text-[#141416]">
+              <span>THE WEDDING ISSUE</span>
+              <span>NO. 01</span>
+            </div>
+            <p
+              className="text-2xl font-bold leading-none tracking-tight text-center mt-1 text-[#141416]"
+              style={{ fontFamily: pack.displayFont }}
+            >
+              VOGUE
+            </p>
+          </div>
+          <div className="text-white space-y-1.5">
+            <p className="text-[7px] font-medium text-[#FF9B93]">Feature Cover Story</p>
+            <p className="text-lg font-medium leading-tight" style={{ fontFamily: pack.displayFont }}>
+              {groomName} &amp; {brideName}
+            </p>
+            <div className="h-[2px] w-full bg-white/30">
+              <div className="h-full w-2/3 bg-[#C23B32]" />
+            </div>
+            <p className="text-[7px] text-white/80">Scroll to read issue →</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Polaroid Travelogue: Warm drifting photo + fanned deck
+  if (pack.mode === 'polaroid-deck') {
+    return (
+      <div className="relative w-full h-full flex flex-col justify-between p-3 overflow-hidden select-none bg-[#F7F3EC] text-[#2C241E]">
+        <img src={slides[0]} alt="" className="absolute inset-0 w-full h-full object-cover blur-[6px] opacity-30 scale-110" />
+        <div className="relative z-10 text-center pt-1.5">
+          <p className="text-[7px] font-medium text-[#A65E46]">{pack.kicker}</p>
+          <p className="text-base font-semibold mt-0.5 truncate" style={{ fontFamily: pack.displayFont }}>
+            {groomName} &amp; {brideName}
+          </p>
+        </div>
+        <div className="relative z-10 flex-1 flex items-center justify-center my-1.5">
+          <div className="absolute w-[60%] aspect-[3/4] bg-[#FFFDF8] p-1 pb-3.5 shadow -rotate-12 -translate-x-5 opacity-80">
+            <img src={slides[1]} alt="" className="w-full h-full object-cover object-top" />
+          </div>
+          <div className="absolute w-[60%] aspect-[3/4] bg-[#FFFDF8] p-1 pb-3.5 shadow rotate-12 translate-x-5 opacity-80">
+            <img src={slides[2]} alt="" className="w-full h-full object-cover object-top" />
+          </div>
+          <div className="relative w-[68%] aspect-[3/4] bg-[#FFFDF8] p-1.5 pb-5 shadow-lg -rotate-2 z-10">
+            <img src={slides[0]} alt="" className="w-full h-full object-cover object-top" />
+            <p className="text-[6px] text-center mt-1 text-[#6E6155]" style={{ fontFamily: pack.displayFont }}>
+              Golden Hour Memories
+            </p>
+          </div>
+        </div>
+        <div className="relative z-10 text-center pb-1">
+          <span className="inline-block px-3 py-1 rounded-full text-[7.5px] font-semibold bg-[#A65E46] text-white">
+            Buka Album
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // 3D Coverflow: Pinned twilight backdrop + floating angled 3D deck
+  if (pack.mode === 'coverflow-3d') {
+    return (
+      <div className="relative w-full h-full flex flex-col justify-between p-3 overflow-hidden select-none bg-[#0D1B20] text-[#EBF5F7]">
+        <img src={slides[0]} alt="" className="absolute inset-0 w-full h-full object-cover opacity-35 blur-[3px] carousel-backdrop-drift" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0D1B20]/70 via-[#0D1B20]/40 to-[#0D1B20]/95" />
+        <div className="relative z-10 text-center pt-1.5">
+          <p className="text-[7px] font-medium text-[#8FD0C7]">{pack.kicker}</p>
+          <p className="text-base mt-0.5 truncate" style={{ fontFamily: pack.displayFont }}>
+            {groomName} &amp; {brideName}
+          </p>
+        </div>
+        <div className="relative z-10 flex-1 flex items-center justify-center my-2" style={{ perspective: '420px' }}>
+          <div className="absolute w-[52%] h-[78%] rounded-lg overflow-hidden opacity-55 border border-white/20" style={{ transform: 'translateX(-48%) rotateY(30deg) scale(0.84)' }}>
+            <img src={slides[1]} alt="" className="w-full h-full object-cover object-top" />
+          </div>
+          <div className="absolute w-[52%] h-[78%] rounded-lg overflow-hidden opacity-55 border border-white/20" style={{ transform: 'translateX(48%) rotateY(-30deg) scale(0.84)' }}>
+            <img src={slides[2]} alt="" className="w-full h-full object-cover object-top" />
+          </div>
+          <div className="relative w-[62%] h-[88%] rounded-lg overflow-hidden shadow-2xl border border-[#8FD0C7] z-10">
+            <img src={slides[0]} alt="" className="w-full h-full object-cover object-top" />
+          </div>
+        </div>
+        <div className="relative z-10 text-center pb-1">
+          <span className="inline-block px-3 py-1 rounded-full text-[7.5px] font-semibold bg-[#8FD0C7] text-[#0D1B20]">
+            Masuk Galeri
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // Atelier Arch Roll: Fixed serene photo visible through arched glass window
+  return (
+    <div className="relative w-full h-full overflow-hidden select-none bg-[#2B352D]">
+      <img src={slides[0]} alt="" className="absolute inset-0 w-full h-full object-cover object-top carousel-backdrop-drift" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#2B352D]/35 via-transparent to-[#2B352D]/80" />
+      <div className="relative z-10 h-full p-3 flex flex-col justify-between items-center text-white text-center">
+        <p className="text-[7px] italic pt-1" style={{ fontFamily: pack.displayFont }}>{pack.kicker}</p>
+        <div className="w-[74%] h-[62%] border border-white/75 rounded-t-full rounded-b-xl backdrop-blur-[1px] flex flex-col items-center justify-end p-2.5 bg-white/10">
+          <p className="text-lg leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>
+            {groomName} &amp; {brideName}
+          </p>
+        </div>
+        <span className="inline-block px-3 py-1 rounded-full text-[7.5px] font-semibold bg-[#F6F5F1] text-[#2B352D] mb-1">
+          Buka Undangan
+        </span>
+      </div>
+    </div>
+  );
+};
+
+// ==================== OPENING SPLASH SCREEN ====================
+
+export const CarouselPhotoSplash: React.FC<{
+  variant: HeroLayoutVariant;
+  viewportClass: string;
+  groomName: string;
+  brideName: string;
+  coverPhoto?: string;
+  galleryPhotos?: string[];
+  ceremonyDate?: string;
+  guestName?: string;
+  showMusicButton?: boolean;
+  isPlaying?: boolean;
+  onToggleMusic?: () => void;
+  onOpenInvitation: () => void;
+}> = ({
+  variant,
+  viewportClass,
+  groomName,
+  brideName,
+  coverPhoto,
+  galleryPhotos = [],
+  ceremonyDate,
+  guestName,
+  showMusicButton,
+  isPlaying,
+  onToggleMusic,
+  onOpenInvitation,
+}) => {
+  const pack = getCarouselThemePack(variant);
+  const slides = useMemo(() => {
+    const list = [coverPhoto, ...galleryPhotos, ...pack.slides].filter(
+      (u): u is string => Boolean(u && u.trim())
+    );
+    return Array.from(new Set(list)).slice(0, 5);
+  }, [coverPhoto, galleryPhotos, pack.slides]);
+
+  const [bgIdx, setBgIdx] = useState(0);
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    const id = window.setInterval(() => setBgIdx((p) => (p + 1) % slides.length), 3600);
+    return () => window.clearInterval(id);
+  }, [slides.length]);
+
+  const isEditorial = pack.mode === 'editorial-peek';
+
+  return (
+    <div
+      className={`relative w-full ${viewportClass} overflow-hidden flex flex-col justify-between px-6 py-8`}
+      style={{ backgroundColor: pack.bg, color: '#FFFFFF', fontFamily: pack.bodyFont }}
+    >
+      {/* Full-bleed animated cycling background */}
+      {slides.map((src, i) => (
+        <img
+          key={`splash-${i}`}
+          src={src}
+          alt={`${groomName} & ${brideName}`}
+          referrerPolicy="no-referrer"
+          className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${
+            i === bgIdx ? 'opacity-100 carousel-ken-burns' : 'opacity-0'
+          }`}
+        />
+      ))}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: isEditorial
+            ? 'linear-gradient(180deg, rgba(250,250,250,0.92) 0%, rgba(250,250,250,0.10) 36%, rgba(20,20,22,0.88) 100%)'
+            : pack.scrimGradient,
+        }}
+      />
+
+      {showMusicButton && onToggleMusic && (
+        <button
+          type="button"
+          onClick={onToggleMusic}
+          aria-label="Putar atau jeda musik"
+          className="absolute top-4 right-4 z-30 w-9 h-9 rounded-full flex items-center justify-center bg-black/45 border border-white/25 text-white backdrop-blur-md"
+        >
+          {isPlaying ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+        </button>
+      )}
+
+      {/* Top zone: Editorial masthead OR slide progress bars */}
+      {isEditorial ? (
+        <div className="relative z-10 text-[#141416]">
+          <div className="flex items-center justify-between text-[10px] font-mono border-b border-[#141416]/40 pb-1.5">
+            <span>THE WEDDING ISSUE</span>
+            <span>{String(bgIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}</span>
+          </div>
+          <p
+            className="text-5xl sm:text-6xl font-bold tracking-tight text-center leading-none mt-2"
+            style={{ fontFamily: pack.displayFont }}
+          >
+            EMOMENT
+          </p>
+        </div>
+      ) : (
+        <div className="relative z-10 flex gap-1.5 pt-1">
+          {slides.map((_, i) => (
+            <div key={i} className="h-[2px] flex-1 bg-white/30 overflow-hidden rounded-full">
+              <div
+                className="h-full transition-all duration-500"
+                style={{ width: i <= bgIdx ? '100%' : '0%', backgroundColor: pack.accent }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Bottom zone */}
+      <div className={`relative z-10 max-w-sm w-full mx-auto space-y-4 ${isEditorial ? 'text-left' : 'text-center'}`}>
+        <p className="text-xs font-medium tracking-wide" style={{ color: isEditorial ? '#FF9B93' : pack.accent }}>
+          {pack.kicker}
+        </p>
+        <h1
+          className="text-4xl sm:text-5xl font-medium leading-tight text-white"
+          style={{ fontFamily: pack.displayFont }}
+        >
+          {groomName} &amp; {brideName}
+        </h1>
+        <p className="text-xs text-white/85">{formatDisplayDate(ceremonyDate)}</p>
+
+        <div className="pt-2 border-t border-white/25">
+          <p className="text-[11px] text-white/75">Kepada Yth. Bapak/Ibu/Saudara/i</p>
+          <p className="text-sm font-semibold text-white mt-0.5 truncate">
+            {guestName || 'Tamu Undangan'}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenInvitation}
+          className={`w-full py-3 px-6 text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-xl transition-transform hover:scale-[1.02] active:scale-[0.98] ${
+            isEditorial ? 'rounded-sm' : 'rounded-full'
+          }`}
+          style={{ backgroundColor: pack.accent, color: pack.accentText }}
+        >
+          <MailOpen className="w-4 h-4" />
+          <span>Buka Undangan</span>
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ==================== FULL ARCHITECTURAL EXPERIENCE ====================
+
+export const CarouselPhotoExperience: React.FC<{
+  variant: HeroLayoutVariant;
+  invitation: InvitationDoc;
+  wishes: WishDoc[];
+  mode?: 'public' | 'preview' | 'editor';
+  showMusicButton?: boolean;
+  isPlaying?: boolean;
+  onToggleMusic?: () => void;
+  onSubmitRsvp?: (payload: {
+    guestName: string;
+    phone: string;
+    status: 'attending' | 'not_attending' | 'pending';
+    attendeesCount: number;
+    session: string;
+    message: string;
+  }) => Promise<void>;
+  onSubmitWish?: (payload: {
+    authorName: string;
+    relation: string;
+    message: string;
+    attendanceBadge: 'attending' | 'not_attending' | 'pending';
+  }) => Promise<void>;
+}> = ({
+  variant,
+  invitation,
+  wishes,
+  mode = 'preview',
+  showMusicButton = false,
+  isPlaying = false,
+  onToggleMusic,
+  onSubmitRsvp,
+  onSubmitWish,
+}) => {
+  const pack = getCarouselThemePack(variant);
+  const c = invitation.content;
+  const slides = useMemo(() => buildSlideList(pack, invitation), [pack, invitation]);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [copiedAccount, setCopiedAccount] = useState<string | null>(null);
+  const pointerStartX = useRef<number | null>(null);
+
+  // Live countdown
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const targetMs = useMemo(() => {
+    const raw = c.weddingDateIso || c.ceremonyDate;
+    const parsed = raw ? new Date(raw).getTime() : NaN;
+    return Number.isNaN(parsed) ? Date.now() + 45 * 86400 * 1000 : parsed;
+  }, [c.weddingDateIso, c.ceremonyDate]);
+
+  const diff = Math.max(0, targetMs - now);
+  const countdown = {
+    days: Math.floor(diff / 86400000),
+    hours: Math.floor((diff % 86400000) / 3600000),
+    minutes: Math.floor((diff % 3600000) / 60000),
+    seconds: Math.floor((diff % 60000) / 1000),
+  };
+
+  // Auto-advance carousel & background photo reel
+  useEffect(() => {
+    if (paused || slides.length <= 1) return;
+    const id = window.setInterval(() => {
+      setActiveIdx((prev) => (prev + 1) % slides.length);
+    }, 4600);
+    return () => window.clearInterval(id);
+  }, [paused, slides.length]);
+
+  useEffect(() => {
+    if (lightboxIdx === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxIdx(null);
+      if (e.key === 'ArrowRight') setLightboxIdx((p) => (p === null ? null : (p + 1) % slides.length));
+      if (e.key === 'ArrowLeft') setLightboxIdx((p) => (p === null ? null : (p - 1 + slides.length) % slides.length));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxIdx, slides.length]);
+
+  // RSVP & Wish handlers
+  const [rsvpName, setRsvpName] = useState('');
+  const [rsvpStatus, setRsvpStatus] = useState<'attending' | 'not_attending' | 'pending'>('attending');
+  const [rsvpCount, setRsvpCount] = useState(2);
+  const [rsvpMsg, setRsvpMsg] = useState('');
+  const [rsvpBusy, setRsvpBusy] = useState(false);
+  const [rsvpDone, setRsvpDone] = useState(false);
+
+  const [wishName, setWishName] = useState('');
+  const [wishRelation, setWishRelation] = useState('');
+  const [wishText, setWishText] = useState('');
+  const [wishBusy, setWishBusy] = useState(false);
+
+  const handleRsvp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rsvpName.trim()) return;
+    setRsvpBusy(true);
+    try {
+      await onSubmitRsvp?.({
+        guestName: rsvpName.trim(),
+        phone: '',
+        status: rsvpStatus,
+        attendeesCount: rsvpStatus === 'attending' ? rsvpCount : 0,
+        session: 'Utama',
+        message: rsvpMsg.trim(),
+      });
+      setRsvpDone(true);
+    } finally {
+      setRsvpBusy(false);
+    }
+  };
+
+  const handleWish = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wishName.trim() || !wishText.trim()) return;
+    setWishBusy(true);
+    try {
+      await onSubmitWish?.({
+        authorName: wishName.trim(),
+        relation: wishRelation.trim(),
+        message: wishText.trim(),
+        attendanceBadge: rsvpStatus,
+      });
+      setWishText('');
+    } finally {
+      setWishBusy(false);
+    }
+  };
+
+  const handleCopyAccount = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedAccount(key);
+      setTimeout(() => setCopiedAccount((p) => (p === key ? null : p)), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const onSwipeStart = (e: React.PointerEvent) => {
+    pointerStartX.current = e.clientX;
+  };
+  const onSwipeEnd = (e: React.PointerEvent) => {
+    if (pointerStartX.current === null) return;
+    const dx = e.clientX - pointerStartX.current;
+    pointerStartX.current = null;
+    if (Math.abs(dx) > 40) {
+      setActiveIdx((prev) =>
+        dx < 0 ? (prev + 1) % slides.length : (prev - 1 + slides.length) % slides.length
+      );
+    }
+  };
+
+  const groomParents =
+    c.groomFather || c.groomMother
+      ? `Putra dari Bapak ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`
+      : 'Putra dari keluarga tercinta';
+  const brideParents =
+    c.brideFather || c.brideMother
+      ? `Putri dari Bapak ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`
+      : 'Putri dari keluarga tercinta';
+  const groomBio = c.groomBio?.trim() || '';
+  const brideBio = c.brideBio?.trim() || '';
+  const groomIg = parseInstagramLink(c.groomInstagram);
+  const brideIg = parseInstagramLink(c.brideInstagram);
+  const storyItems =
+    c.loveStory && c.loveStory.length > 0
+      ? c.loveStory
+      : [
+          { id: 's1', year: '2021', title: 'Pertemuan Pertama', description: 'Awal sederhana yang menumbuhkan rasa nyaman dan tawa bersama.' },
+          { id: 's2', year: '2023', title: 'Menjalin Komitmen', description: 'Melangkah seiring, saling menguatkan mimpi di setiap musim.' },
+          { id: 's3', year: '2025', title: 'Ikatan Suci', description: 'Dengan restu keluarga, kami memulai babak baru selamanya.' },
+        ];
+  const ceremonyTitle = c.ceremonyTitle?.trim() || 'Akad Nikah';
+  const receptionTitle = c.receptionTitle?.trim() || 'Resepsi Pernikahan';
+  const giftList = c.giftAccounts || [];
+  const giftNote = c.giftNote?.trim() || '';
+  const mapsUrl = c.mapsUrl?.startsWith('https://') ? c.mapsUrl : '';
+  const dateLabel = formatDisplayDate(c.ceremonyDate);
+  const groomPhoto = c.groomPhoto || GENERATED_ASSETS.avatarGroom;
+  const bridePhoto = c.bridePhoto || GENERATED_ASSETS.avatarBride;
+  const quoteText =
+    c.openingQuote ||
+    'Dan di antara tanda-tanda kekuasaan-Nya ialah Dia menciptakan untukmu pasangan hidup agar kamu merasa tenteram.';
+  const quoteSource = c.openingQuoteSource?.trim() || '';
+  const closingMessage =
+    c.closingMessage?.trim() ||
+    'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.';
+  const closingSignature = c.closingSignature?.trim() || 'Kami yang berbahagia';
+
+  const rsvpProps = {
+    pack,
+    wishes,
+    rsvpName,
+    setRsvpName,
+    rsvpStatus,
+    setRsvpStatus,
+    rsvpCount,
+    setRsvpCount,
+    rsvpMsg,
+    setRsvpMsg,
+    rsvpBusy,
+    rsvpDone,
+    onRsvp: handleRsvp,
+    wishName,
+    setWishName,
+    wishRelation,
+    setWishRelation,
+    wishText,
+    setWishText,
+    wishBusy,
+    onWish: handleWish,
+  };
+
+  // Shared floating music button + lightbox + bottom dock
+  const chrome = (
+    <>
+      {showMusicButton && onToggleMusic && (
+        <button
+          type="button"
+          onClick={onToggleMusic}
+          aria-label="Putar atau jeda musik"
+          className={`${mode === 'public' ? 'fixed' : 'sticky float-right mr-3 -mb-12'} top-4 right-4 z-40 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md shadow-md`}
+          style={{
+            backgroundColor: pack.dockBg,
+            color: pack.dockText,
+            border: `1px solid ${pack.border}`,
+          }}
+        >
+          {isPlaying ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+        </button>
+      )}
+
+      <nav
+        aria-label="Navigasi bagian undangan"
+        className={`${mode === 'public' ? 'fixed' : 'sticky'} bottom-3 inset-x-3 z-30 mx-auto max-w-sm px-2 py-1.5 flex items-center justify-around shadow-xl backdrop-blur-md ${
+          pack.mode === 'editorial-peek' ? 'rounded-sm' : 'rounded-full'
+        }`}
+        style={{ backgroundColor: pack.dockBg, color: pack.dockText, border: `1px solid ${pack.border}` }}
+      >
+        {[
+          { id: 'sec-top', label: 'Cover' },
+          { id: 'sec-couple', label: 'Mempelai' },
+          { id: 'sec-events', label: 'Acara' },
+          { id: 'sec-gallery', label: 'Galeri' },
+          { id: 'sec-rsvp', label: 'RSVP' },
+        ].map((n) => (
+          <a key={n.id} href={`#${n.id}`} className="text-[11px] font-medium px-2 py-1 whitespace-nowrap">
+            {n.label}
+          </a>
+        ))}
+      </nav>
+
+      {lightboxIdx !== null && (
+        <div
+          className="fixed inset-0 z-50 bg-black/94 flex items-center justify-center p-4"
+          onClick={() => setLightboxIdx(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIdx(null)}
+            aria-label="Tutup galeri"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxIdx((lightboxIdx - 1 + slides.length) % slides.length);
+            }}
+            aria-label="Sebelumnya"
+            className="absolute left-3 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <img
+            src={slides[lightboxIdx]}
+            alt={`Foto ${lightboxIdx + 1}`}
+            referrerPolicy="no-referrer"
+            className="max-h-[85vh] max-w-[90vw] object-contain shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxIdx((lightboxIdx + 1) % slides.length);
+            }}
+            aria-label="Berikutnya"
+            className="absolute right-3 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+          <p className="absolute bottom-5 text-xs font-mono text-white/80 tabular-nums">
+            {String(lightboxIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+          </p>
+        </div>
+      )}
+    </>
+  );
+
+  // =========================================================================
+  // 1. CINEMA NOIR REEL — Sticky FIXED animated photo backdrop + film credits
+  // =========================================================================
+  if (pack.mode === 'cinema-filmstrip') {
+    return (
+      <div className="relative w-full min-h-full" style={{ backgroundColor: '#0B0A09', color: pack.text, fontFamily: pack.bodyFont }}>
+        {/* LOCKED STICKY FULL-BLEED ANIMATED PHOTO REEL */}
+        <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
+          {slides.map((src, i) => (
+            <img
+              key={`noir-bg-${i}`}
+              src={src}
+              alt=""
+              referrerPolicy="no-referrer"
+              className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${
+                i === activeIdx ? 'opacity-100 carousel-ken-burns' : 'opacity-0'
+              }`}
+            />
+          ))}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(8,7,6,0.42) 0%, rgba(8,7,6,0.52) 45%, rgba(8,7,6,0.88) 100%)',
+            }}
+          />
+        </div>
+
+        {/* SCROLLING FOREGROUND ELEMENTS (photo stays pinned!) */}
+        <div className="relative z-10 -mt-[100dvh] pb-24">
+          {/* Full-screen Cover */}
+          <div
+            id="sec-top"
+            className="min-h-[100dvh] flex flex-col justify-between px-6 py-8 touch-pan-y"
+            onPointerDown={onSwipeStart}
+            onPointerUp={onSwipeEnd}
+          >
+            <div className="flex items-center justify-between text-[11px] font-mono text-[#D4AF6A] tracking-widest">
+              <span>{pack.kicker.toUpperCase()}</span>
+              <button
+                type="button"
+                onClick={() => setPaused((p) => !p)}
+                className="inline-flex items-center gap-1 text-white/80"
+              >
+                {paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+                {String(activeIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="h-[1px] w-16 bg-[#D4AF6A] carousel-rule-draw" />
+              <h1
+                className="text-5xl sm:text-6xl font-medium leading-[0.98] text-[#F7F2E8]"
+                style={{ fontFamily: pack.displayFont }}
+              >
+                {c.groomName}
+                <span className="block italic text-[#D4AF6A] text-3xl my-1">&amp;</span>
+                {c.brideName}
+              </h1>
+              <p className="text-xs text-[#E4D7C0]/90">
+                {dateLabel} · {c.ceremonyVenue || 'Grand Ballroom'}
+              </p>
+              {/* Floating filmstrip switcher */}
+              <div className="flex gap-2 pt-2 overflow-x-auto no-scrollbar">
+                {slides.map((src, i) => (
+                  <button
+                    key={`noir-thumb-${i}`}
+                    type="button"
+                    onClick={() => setActiveIdx(i)}
+                    className="w-14 h-10 shrink-0 overflow-hidden rounded-[4px] border transition-all"
+                    style={{
+                      borderColor: i === activeIdx ? '#D4AF6A' : 'rgba(255,255,255,0.22)',
+                      opacity: i === activeIdx ? 1 : 0.52,
+                    }}
+                  >
+                    <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-white/55 pt-1">Gulir ke bawah — latar film tetap berjalan</p>
+            </div>
+          </div>
+
+          <div className="px-5 space-y-12">
+            {/* Floating transparent Timecode Countdown directly over moving photo */}
+            <RevealSection animClass={pack.sectionAnimClass} className="py-6 text-center space-y-4">
+              <p className="text-[11px] font-mono tracking-[0.22em] text-[#D4AF6A]">COUNTDOWN · HARI H</p>
+              <div className="flex items-center justify-center gap-3 font-mono tabular-nums text-[#F7F2E8]">
+                {[
+                  { label: 'HR', val: countdown.days },
+                  { label: 'JM', val: countdown.hours },
+                  { label: 'MN', val: countdown.minutes },
+                  { label: 'DT', val: countdown.seconds },
+                ].map((t, i) => (
+                  <React.Fragment key={t.label}>
+                    <div className="text-center">
+                      <p className="text-3xl sm:text-4xl font-light">{String(t.val).padStart(2, '0')}</p>
+                      <p className="text-[9px] text-[#D4AF6A]/85 tracking-widest mt-0.5">{t.label}</p>
+                    </div>
+                    {i < 3 && <span className="text-2xl text-[#D4AF6A]/50 -mt-4">:</span>}
+                  </React.Fragment>
+                ))}
+              </div>
+              <p className="text-xs italic text-white/80 max-w-xs mx-auto leading-relaxed">
+                &ldquo;{quoteText}&rdquo;
+              </p>
+              {quoteSource && (
+                <p className="text-[10px] font-mono tracking-[0.18em] text-[#D4AF6A] uppercase">
+                  — {quoteSource}
+                </p>
+              )}
+            </RevealSection>
+
+            {/* Starring Credits — asymmetric staggered portraits over dimmed backdrop */}
+            <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-6">
+              <div className="border-t border-[#D4AF6A]/35 pt-4">
+                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STARRING</p>
+                <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Pemeran Utama</h2>
+              </div>
+
+              <div className="flex items-end gap-4">
+                <img
+                  src={groomPhoto}
+                  alt={c.groomName}
+                  referrerPolicy="no-referrer"
+                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
+                />
+                <div className="pb-1 min-w-0">
+                  <p className="text-[10px] font-mono text-[#D4AF6A]">THE GROOM</p>
+                  <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
+                    {c.groomFullName || c.groomName}
+                  </h3>
+                  {groomBio && <p className="text-[11px] text-white/80 mt-1 leading-relaxed">{groomBio}</p>}
+                  <p className="text-[11px] text-white/70 mt-1">{groomParents}</p>
+                  {groomIg && (
+                    <a
+                      href={groomIg.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 mt-2 text-[11px] text-[#D4AF6A] hover:underline"
+                    >
+                      <Instagram className="w-3 h-3" /> {groomIg.handle}
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-end gap-4 flex-row-reverse text-right">
+                <img
+                  src={bridePhoto}
+                  alt={c.brideName}
+                  referrerPolicy="no-referrer"
+                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
+                />
+                <div className="pb-1 min-w-0">
+                  <p className="text-[10px] font-mono text-[#D4AF6A]">THE BRIDE</p>
+                  <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
+                    {c.brideFullName || c.brideName}
+                  </h3>
+                  {brideBio && <p className="text-[11px] text-white/80 mt-1 leading-relaxed">{brideBio}</p>}
+                  <p className="text-[11px] text-white/70 mt-1">{brideParents}</p>
+                  {brideIg && (
+                    <a
+                      href={brideIg.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 mt-2 text-[11px] text-[#D4AF6A] hover:underline"
+                    >
+                      <Instagram className="w-3 h-3" /> {brideIg.handle}
+                    </a>
+                  )}
+                </div>
+              </div>
+            </RevealSection>
+
+            {/* Double-Feature Screening Plates (Smoked Glass) */}
+            <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="space-y-4">
+              <div className="border-t border-[#D4AF6A]/35 pt-4">
+                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">SCREENING SCHEDULE</p>
+                <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Jadwal Acara</h2>
+              </div>
+              {[
+                { reel: 'REEL 01', title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 WIB', venue: c.ceremonyVenue || 'Masjid Utama', addr: c.ceremonyAddress },
+                { reel: 'REEL 02', title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '19.00 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Grand Ballroom', addr: c.receptionAddress },
+              ].map((ev) => (
+                <div
+                  key={ev.reel}
+                  className="p-5 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md space-y-1.5"
+                >
+                  <p className="text-[10px] font-mono text-[#D4AF6A] tracking-widest">{ev.reel}</p>
+                  <h3 className="text-2xl" style={{ fontFamily: pack.displayFont }}>{ev.title}</h3>
+                  <p className="text-xs text-white/85 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#D4AF6A]" /> {ev.date} · {ev.time}
+                  </p>
+                  <p className="text-xs text-white/85 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#D4AF6A]" /> {ev.venue}
+                  </p>
+                  {ev.addr && <p className="text-[11px] text-white/60">{ev.addr}</p>}
+                </div>
+              ))}
+              {mapsUrl && (
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A] underline underline-offset-4">
+                  <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </RevealSection>
+
+            {/* Scene-by-Scene Script */}
+            <RevealSection animClass={pack.sectionAnimClass} className="space-y-4">
+              <div className="border-t border-[#D4AF6A]/35 pt-4">
+                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STORYBOARD</p>
+                <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Alur Kisah</h2>
+              </div>
+              <div className="space-y-3 border-l border-[#D4AF6A]/40 pl-4">
+                {storyItems.map((s, idx) => (
+                  <div key={s.id || idx} className="bg-black/45 backdrop-blur-sm p-3.5 border border-white/10">
+                    <p className="text-[10px] font-mono text-[#D4AF6A]">SCENE 0{idx + 1} · {s.year}</p>
+                    <h3 className="text-lg mt-0.5" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                    <p className="text-xs text-white/75 mt-1 leading-relaxed">{s.description}</p>
+                  </div>
+                ))}
+              </div>
+            </RevealSection>
+
+            {/* Contact Sheet Horizontal Gallery */}
+            <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-3">
+              <div className="border-t border-[#D4AF6A]/35 pt-4 flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">CONTACT SHEET</p>
+                  <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Galeri Film</h2>
+                </div>
+                <span className="text-[11px] text-white/60">Geser →</span>
+              </div>
+              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+                {slides.map((src, i) => (
+                  <button
+                    key={`cs-${i}`}
+                    type="button"
+                    onClick={() => setLightboxIdx(i)}
+                    className="shrink-0 w-52 space-y-1.5 text-left"
+                  >
+                    <div className="w-52 h-64 overflow-hidden border border-[#D4AF6A]/35 bg-black">
+                      <img src={src} alt={`Frame ${i + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                    </div>
+                    <p className="text-[10px] font-mono text-[#D4AF6A]">FRAME #{String(i + 1).padStart(2, '0')}</p>
+                  </button>
+                ))}
+              </div>
+            </RevealSection>
+
+            {/* Digital Gift */}
+            {giftList.length > 0 && (
+              <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
+                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">TANDA KASIH</p>
+                {giftNote && <p className="text-xs text-white/75 leading-relaxed">{giftNote}</p>}
+                {giftList.map((acc, i) => (
+                  <div key={i} className="p-4 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs text-[#D4AF6A] font-semibold">{acc.bankName}</p>
+                      <p className="font-mono text-sm tabular-nums">{acc.accountNumber}</p>
+                      <p className="text-[11px] text-white/65">a.n. {acc.accountHolder}</p>
+                    </div>
+                    <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#D4AF6A] text-[#14110E] shrink-0">
+                      {copiedAccount === String(i) ? 'Tersalin' : 'Salin'}
+                    </button>
+                  </div>
+                ))}
+              </RevealSection>
+            )}
+
+            <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="space-y-4">
+              <div className="border-t border-[#D4AF6A]/35 pt-4">
+                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">GUEST LIST</p>
+                <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>RSVP &amp; Doa</h2>
+              </div>
+              <RsvpAndWishesBlock {...rsvpProps} glass />
+            </RevealSection>
+
+            <RevealSection animClass={pack.sectionAnimClass} className="text-center py-8 space-y-3">
+              <p className="text-xs text-white/75 max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
+              <p className="text-[10px] font-mono tracking-[0.24em] text-[#D4AF6A] uppercase">{closingSignature}</p>
+              <p className="text-4xl" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+              <p className="text-[10px] font-mono tracking-[0.3em] text-white/45">FIN · THE END</p>
+            </RevealSection>
+          </div>
+        </div>
+        {chrome}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 2. VOGUE LOOKBOOK — Authentic High-Fashion Magazine Layout & Photo Breaks
+  // =========================================================================
+  if (pack.mode === 'editorial-peek') {
+    const nextIdx = (activeIdx + 1) % slides.length;
+    return (
+      <div className="relative w-full min-h-full pb-24" style={{ backgroundColor: '#FAFAFA', color: '#141416', fontFamily: pack.bodyFont }}>
+        {/* MAGAZINE COVER HERO */}
+        <div id="sec-top" className="relative w-full min-h-[96dvh] flex flex-col justify-between overflow-hidden">
+          <img
+            src={slides[activeIdx]}
+            alt={`${c.groomName} & ${c.brideName}`}
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-top transition-all duration-1000 carousel-ken-burns"
+          />
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(250,250,250,0.92) 0%, rgba(250,250,250,0.04) 34%, rgba(20,20,22,0.86) 100%)' }} />
+
+          <div className="relative z-10 px-5 pt-5">
+            <div className="flex items-center justify-between text-[10px] font-mono border-y border-[#141416]/50 py-1.5">
+              <span>THE WEDDING ISSUE</span>
+              <span>VOL. 01 · 2025</span>
+            </div>
+            <h2
+              className="text-[54px] sm:text-[66px] font-bold tracking-tight leading-[0.88] text-center mt-2 text-[#141416]"
+              style={{ fontFamily: pack.displayFont }}
+            >
+              EMOMENT
+            </h2>
+          </div>
+
+          <div className="relative z-10 px-5 pb-8 text-white space-y-3">
+            <p className="text-[11px] font-medium tracking-wider text-[#FF9B93]">COVER STORY · {dateLabel}</p>
+            <h1 className="text-4xl font-medium leading-tight" style={{ fontFamily: pack.displayFont }}>
+              {c.groomName} &amp; {c.brideName}
+            </h1>
+            <p className="text-xs text-white/80 max-w-xs">{c.ceremonyVenue || 'Modern Gallery Studio'}</p>
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setActiveIdx((activeIdx + 1) % slides.length)}
+                className="px-3 py-1.5 bg-white text-[#141416] text-[11px] font-semibold"
+              >
+                Ganti Cover ({String(activeIdx + 1).padStart(2, '0')}/{String(slides.length).padStart(2, '0')})
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaused((p) => !p)}
+                className="text-[11px] text-white/85 underline underline-offset-4"
+              >
+                {paused ? 'Putar Slide' : 'Jeda Slide'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Marquee ribbon */}
+        <div className="w-full overflow-hidden py-2.5 bg-[#141416] text-white text-[10px] font-mono tracking-[0.22em]">
+          <div className="carousel-marquee-track">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <span key={i} className="mx-6 whitespace-nowrap">{pack.marqueeLabel.toUpperCase()}</span>
+            ))}
+          </div>
+        </div>
+
+        {/* Pull-Quote Spread (Zero card box) */}
+        <RevealSection animClass={pack.sectionAnimClass} className="px-6 py-10">
+          <div className="border-y border-[#141416] py-7 space-y-3">
+            <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em]">EDITOR&apos;S NOTE</p>
+            <p className="text-2xl italic leading-snug" style={{ fontFamily: pack.displayFont }}>
+              &ldquo;{quoteText}&rdquo;
+            </p>
+            {quoteSource && (
+              <p className="text-[10px] font-mono tracking-[0.18em] text-[#606068] uppercase">— {quoteSource}</p>
+            )}
+          </div>
+        </RevealSection>
+
+        {/* Minimalist Ticker Countdown */}
+        <RevealSection animClass={pack.sectionAnimClass} className="px-5 pb-10">
+          <div className="grid grid-cols-4 border border-[#DEDEE2] bg-white divide-x divide-[#DEDEE2] text-center">
+            {[
+              { label: 'Hari', val: countdown.days },
+              { label: 'Jam', val: countdown.hours },
+              { label: 'Menit', val: countdown.minutes },
+              { label: 'Detik', val: countdown.seconds },
+            ].map((t) => (
+              <div key={t.label} className="py-4">
+                <p className="text-2xl font-mono tabular-nums font-medium">{String(t.val).padStart(2, '0')}</p>
+                <p className="text-[10px] text-[#606068] mt-0.5">{t.label}</p>
+              </div>
+            ))}
+          </div>
+        </RevealSection>
+
+        {/* Asymmetric 7/5 Magazine Split Profiles */}
+        <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="px-5 space-y-10 pb-10">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Feature Couple</h2>
+            <span className="text-xs font-mono text-[#C23B32]">01</span>
+          </div>
+
+          <div className="grid grid-cols-12 gap-4 items-end">
+            <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
+              <img src={groomPhoto} alt={c.groomName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+            </div>
+            <div className="col-span-5 space-y-1.5">
+              <p className="text-[10px] font-mono text-[#C23B32]">GROOM</p>
+              <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomFullName || c.groomName}</h3>
+              {groomBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{groomBio}</p>}
+              <p className="text-[11px] text-[#606068] leading-relaxed">{groomParents}</p>
+              {groomIg && (
+                <a href={groomIg.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-mono text-[#C23B32] hover:underline">
+                  <Instagram className="w-3 h-3" /> {groomIg.handle}
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-12 gap-4 items-end">
+            <div className="col-span-5 space-y-1.5 text-right">
+              <p className="text-[10px] font-mono text-[#C23B32]">BRIDE</p>
+              <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.brideFullName || c.brideName}</h3>
+              {brideBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{brideBio}</p>}
+              <p className="text-[11px] text-[#606068] leading-relaxed">{brideParents}</p>
+              {brideIg && (
+                <a href={brideIg.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-mono text-[#C23B32] hover:underline">
+                  <Instagram className="w-3 h-3" /> {brideIg.handle}
+                </a>
+              )}
+            </div>
+            <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
+              <img src={bridePhoto} alt={c.brideName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+            </div>
+          </div>
+        </RevealSection>
+
+        {/* Full-Bleed Sticky Locked-Photo Interlude */}
+        <div className="relative my-6">
+          <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
+            <img
+              src={slides[nextIdx]}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-center carousel-slow-breathe"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/25 to-black/65" />
+          </div>
+          <div className="-mt-[100dvh] relative z-10 min-h-[120dvh] flex flex-col justify-between px-6 py-14 text-white">
+            <div className="flex items-center justify-between text-[10px] font-mono tracking-[0.26em] uppercase text-white/80 border-b border-white/25 pb-3">
+              <span>Photo Essay · Locked Frame</span>
+              <span>Plate 0{nextIdx + 1}</span>
+            </div>
+            <div className="space-y-4 my-auto py-16">
+              <p className="text-[11px] font-mono tracking-[0.24em] uppercase text-[#F5C6C2]">
+                Editorial Interlude
+              </p>
+              <p className="text-4xl italic leading-[1.08] max-w-sm drop-shadow" style={{ fontFamily: pack.displayFont }}>
+                Two stories framed in one timeless issue.
+              </p>
+            </div>
+            <div className="flex items-center justify-between text-[10px] font-mono tracking-[0.2em] uppercase text-white/75 border-t border-white/25 pt-3">
+              <span>{c.groomName} &amp; {c.brideName}</span>
+              <span>Scroll untuk lanjut ↓</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Numbered Ledger Schedule (No card boxes!) */}
+        <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="px-5 py-8 space-y-5">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>The Itinerary</h2>
+            <span className="text-xs font-mono text-[#C23B32]">02</span>
+          </div>
+          <div className="divide-y divide-[#DEDEE2]">
+            {[
+              { no: '01', title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 – 10.00 WIB', venue: c.ceremonyVenue || 'Kediaman Mempelai', addr: c.ceremonyAddress },
+              { no: '02', title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '11.00 – 14.00 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Main Hall', addr: c.receptionAddress },
+            ].map((ev) => (
+              <div key={ev.no} className="py-5 grid grid-cols-12 gap-3 items-start">
+                <span className="col-span-2 text-2xl font-mono text-[#C23B32]">{ev.no}</span>
+                <div className="col-span-10 space-y-1">
+                  <h3 className="text-2xl font-medium" style={{ fontFamily: pack.displayFont }}>{ev.title}</h3>
+                  <p className="text-xs text-[#606068]">{ev.date} · {ev.time}</p>
+                  <p className="text-xs font-medium text-[#141416]">{ev.venue}</p>
+                  {ev.addr && <p className="text-[11px] text-[#606068]">{ev.addr}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+          {mapsUrl && (
+            <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C23B32] border-b border-[#C23B32] pb-0.5">
+              Buka Google Maps <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          )}
+        </RevealSection>
+
+        {/* Love Story Magazine Ledger */}
+        <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-6 space-y-4">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Our Story</h2>
+            <span className="text-xs font-mono text-[#C23B32]">02B</span>
+          </div>
+          <div className="divide-y divide-[#DEDEE2]">
+            {storyItems.map((s, idx) => (
+              <div key={s.id || idx} className="py-4 grid grid-cols-12 gap-3 items-baseline">
+                <span className="col-span-3 text-xs font-mono text-[#C23B32]">{s.year}</span>
+                <div className="col-span-9 space-y-1">
+                  <h3 className="text-xl font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                  <p className="text-xs text-[#606068] leading-relaxed">{s.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </RevealSection>
+
+        {/* Lookbook Peek Spread Gallery */}
+        <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="px-5 py-6 space-y-4">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Lookbook</h2>
+            <span className="text-xs font-mono text-[#C23B32]">03</span>
+          </div>
+          <div className="grid grid-cols-12 gap-2">
+            <button type="button" onClick={() => setLightboxIdx(0)} className="col-span-8 row-span-2 overflow-hidden bg-[#EAEAEF]">
+              <img src={slides[0]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+            </button>
+            <button type="button" onClick={() => setLightboxIdx(1)} className="col-span-4 aspect-[3/4] overflow-hidden bg-[#EAEAEF]">
+              <img src={slides[1 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+            </button>
+            <button type="button" onClick={() => setLightboxIdx(2)} className="col-span-4 aspect-[3/4] overflow-hidden bg-[#EAEAEF]">
+              <img src={slides[2 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+            </button>
+            {slides[3] && (
+              <button type="button" onClick={() => setLightboxIdx(3)} className="col-span-12 aspect-[16/10] overflow-hidden bg-[#EAEAEF]">
+                <img src={slides[3]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-center" />
+              </button>
+            )}
+          </div>
+        </RevealSection>
+
+        {giftList.length > 0 && (
+          <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-4 space-y-3">
+            <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em]">WEDDING GIFT</p>
+            {giftNote && <p className="text-xs text-[#606068] leading-relaxed">{giftNote}</p>}
+            {giftList.map((acc, i) => (
+              <div key={i} className="border-y border-[#DEDEE2] py-3.5 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold">{acc.bankName} · {acc.accountHolder}</p>
+                  <p className="font-mono text-sm tabular-nums">{acc.accountNumber}</p>
+                </div>
+                <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="text-xs font-semibold text-[#C23B32]">
+                  {copiedAccount === String(i) ? 'Disalin' : 'Salin'}
+                </button>
+              </div>
+            ))}
+          </RevealSection>
+        )}
+
+        <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="px-5 py-8 space-y-4">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>RSVP</h2>
+            <span className="text-xs font-mono text-[#C23B32]">04</span>
+          </div>
+          <RsvpAndWishesBlock {...rsvpProps} sharp />
+        </RevealSection>
+
+        <div className="px-5 py-8 text-center border-t border-[#141416] space-y-2">
+          <p className="text-xs text-[#606068] max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
+          <p className="text-[10px] font-mono text-[#C23B32] uppercase tracking-[0.18em]">{closingSignature}</p>
+          <p className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+          <p className="text-[10px] font-mono text-[#606068] mt-1">THE WEDDING ISSUE · END</p>
+        </div>
+        {chrome}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 3. POLAROID TRAVELOGUE — Animated Collage Wash + Boarding Pass + Deck
+  // =========================================================================
+  if (pack.mode === 'polaroid-deck') {
+    const prevIdx = (activeIdx - 1 + slides.length) % slides.length;
+    const nextIdx = (activeIdx + 1) % slides.length;
+    const deck = [
+      { idx: prevIdx, pos: -1, rot: -8, tx: '-16%', scale: 0.89, z: 10 },
+      { idx: nextIdx, pos: 1, rot: 7.5, tx: '16%', scale: 0.89, z: 10 },
+      { idx: activeIdx, pos: 0, rot: -1.5, tx: '0%', scale: 1, z: 20 },
+    ];
+    return (
+      <div className="relative w-full min-h-full" style={{ backgroundColor: '#F7F3EC', color: pack.text, fontFamily: pack.bodyFont }}>
+        {/* LOCKED SOFT ANIMATED PHOTO WASH BACKDROP */}
+        <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
+          <img
+            src={slides[activeIdx]}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover blur-[18px] opacity-28 scale-115 transition-all duration-1000 carousel-backdrop-drift"
+          />
+          <div className="absolute inset-0 bg-[#F7F3EC]/62" />
+        </div>
+
+        <div className="relative z-10 -mt-[100dvh] pb-24 px-5 space-y-10">
+          {/* Interactive Stacked Polaroid Hero */}
+          <div id="sec-top" className="pt-8 text-center space-y-4">
+            <p className="text-xs font-medium text-[#A65E46]">{pack.kicker}</p>
+            <h1 className="text-4xl font-semibold leading-tight" style={{ fontFamily: pack.displayFont }}>
+              {c.groomName} &amp; {c.brideName}
+            </h1>
+            <p className="text-xs text-[#6E6155]">{dateLabel}</p>
+
+            <div className="relative mx-auto w-full max-w-[320px] h-[360px] flex items-center justify-center touch-pan-y" onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd}>
+              {deck.map((d) => (
+                <button
+                  key={`pd-${d.idx}-${d.pos}`}
+                  type="button"
+                  onClick={() => (d.pos === 0 ? setLightboxIdx(d.idx) : setActiveIdx(d.idx))}
+                  className="absolute w-[82%] p-3 pb-9 bg-[#FFFDF8] shadow-[0_18px_36px_rgba(44,36,30,0.18)] border border-[#E6DDD0] transition-all duration-700"
+                  style={{
+                    transform: `translate3d(${d.tx}, 0, 0) rotate(${d.rot}deg) scale(${d.scale})`,
+                    zIndex: d.z,
+                  }}
+                >
+                  {/* Washi tape accent */}
+                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 bg-[#E6D3B3]/80 rotate-[-2deg] rounded-[1px]" aria-hidden="true" />
+                  <div className="w-full aspect-[3/4] max-h-[250px] overflow-hidden bg-[#EFE8DC]">
+                    <img src={slides[d.idx]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                  </div>
+                  <p className="text-[11px] text-center mt-2.5 text-[#5A4D41]" style={{ fontFamily: pack.displayFont }}>
+                    Snapshot #{String(d.idx + 1).padStart(2, '0')} · {c.groomName} &amp; {c.brideName}
+                  </p>
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-center gap-2">
+              <button type="button" onClick={() => setActiveIdx(prevIdx)} className="w-9 h-9 rounded-full bg-white border border-[#DDD3C2] flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setPaused((p) => !p)} className="w-9 h-9 rounded-full bg-white border border-[#DDD3C2] flex items-center justify-center">{paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}</button>
+              <button type="button" onClick={() => setActiveIdx(nextIdx)} className="w-9 h-9 rounded-full bg-[#A65E46] text-white flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
+            </div>
+          </div>
+
+          {/* Tilted Postage-Stamp Countdown */}
+          <RevealSection animClass={pack.sectionAnimClass} className="grid grid-cols-4 gap-2.5 pt-2">
+            {[
+              { label: 'Hari', val: countdown.days, rot: '-2.5deg' },
+              { label: 'Jam', val: countdown.hours, rot: '2deg' },
+              { label: 'Menit', val: countdown.minutes, rot: '-1.5deg' },
+              { label: 'Detik', val: countdown.seconds, rot: '2.5deg' },
+            ].map((t) => (
+              <div key={t.label} className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] py-3.5 text-center shadow-sm" style={{ transform: `rotate(${t.rot})` }}>
+                <p className="text-2xl font-semibold tabular-nums" style={{ fontFamily: pack.displayFont }}>{String(t.val).padStart(2, '0')}</p>
+                <p className="text-[10px] text-[#A65E46]">{t.label}</p>
+              </div>
+            ))}
+          </RevealSection>
+
+          {/* Opening Quote Note */}
+          <RevealSection animClass={pack.sectionAnimClass} className="text-center px-2 space-y-1.5">
+            <p className="text-xs italic text-[#4E4237] leading-relaxed">&ldquo;{quoteText}&rdquo;</p>
+            {quoteSource && <p className="text-[10px] font-mono text-[#A65E46] uppercase">— {quoteSource}</p>}
+          </RevealSection>
+
+          {/* Open Journal Couple Spread */}
+          <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-6">
+            <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Cerita Berdua</h2>
+            {[
+              { role: 'Mempelai Pria', photo: groomPhoto, name: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg, rot: '-2.5deg' },
+              { role: 'Mempelai Wanita', photo: bridePhoto, name: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg, rot: '2.5deg' },
+            ].map((p, i) => (
+              <div key={i} className={`flex items-center gap-4 ${i === 1 ? 'flex-row-reverse text-right' : ''}`}>
+                <div className="w-32 bg-[#FFFDF8] p-2 pb-5 shadow-md border border-[#E5DCCD] shrink-0" style={{ transform: `rotate(${p.rot})` }}>
+                  <img src={p.photo} alt={p.name} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <p className="text-[10px] font-mono uppercase text-[#A65E46]">{p.role}</p>
+                  <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: pack.displayFont }}>{p.name}</h3>
+                  {p.bio && <p className="text-xs text-[#4E4237] leading-relaxed">{p.bio}</p>}
+                  <p className="text-xs text-[#6E6155]">{p.sub}</p>
+                  {p.ig && (
+                    <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-medium text-[#A65E46] hover:underline">
+                      <Instagram className="w-3 h-3" /> {p.ig.handle}
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))}
+          </RevealSection>
+
+          {/* Boarding-Pass Event Ticket */}
+          <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="space-y-4">
+            <div className="bg-[#FFFDF8] border border-[#DDD3C2] rounded-2xl shadow-md overflow-hidden">
+              <div className="bg-[#A65E46] text-white px-5 py-3 flex items-center justify-between text-xs font-semibold">
+                <span>UNDANGAN PERJALANAN BARU</span>
+                <span className="font-mono">RSVP</span>
+              </div>
+              <div className="p-5 space-y-4">
+                <div>
+                  <p className="text-[10px] font-mono text-[#A65E46] uppercase">{ceremonyTitle}</p>
+                  <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.ceremonyDate)} · {c.ceremonyTime || '08.00 WIB'}</p>
+                  <p className="text-xs text-[#6E6155] font-medium">{c.ceremonyVenue || 'Taman Utama'}</p>
+                  {c.ceremonyAddress && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.ceremonyAddress}</p>}
+                </div>
+                <div className="border-t border-dashed border-[#CBBBA3]" />
+                <div>
+                  <p className="text-[10px] font-mono text-[#A65E46] uppercase">{receptionTitle}</p>
+                  <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.receptionDate || c.ceremonyDate)} · {c.receptionTime || '11.00 WIB'}</p>
+                  <p className="text-xs text-[#6E6155] font-medium">{c.receptionVenue || c.ceremonyVenue || 'Pendopo Garden'}</p>
+                  {c.receptionAddress && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.receptionAddress}</p>}
+                </div>
+                {mapsUrl && (
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-xl bg-[#2C241E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5" /> Lihat Lokasi di Peta
+                  </a>
+                )}
+              </div>
+            </div>
+          </RevealSection>
+
+          {/* Travel Journal Love Story */}
+          <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
+            <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Catatan Perjalanan</h2>
+            <div className="space-y-3">
+              {storyItems.map((s, i) => (
+                <div key={s.id || i} className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] p-4 rounded-xl" style={{ transform: `rotate(${i % 2 === 0 ? '-0.8deg' : '0.8deg'})` }}>
+                  <p className="text-[10px] font-mono text-[#A65E46]">{s.year}</p>
+                  <h3 className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                  <p className="text-xs text-[#6E6155] mt-1 leading-relaxed">{s.description}</p>
+                </div>
+              ))}
+            </div>
+          </RevealSection>
+
+          {/* Corkboard Polaroid Gallery */}
+          <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-4">
+            <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Papan Kenangan</h2>
+            <div className="grid grid-cols-2 gap-3.5">
+              {slides.map((src, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setLightboxIdx(i)}
+                  className="bg-[#FFFDF8] p-2 pb-6 shadow-md border border-[#E6DDD0] transition-transform hover:rotate-0 hover:scale-[1.03]"
+                  style={{ transform: `rotate(${i % 2 === 0 ? '-2.2deg' : '2.2deg'})` }}
+                >
+                  <img src={src} alt="" referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+                </button>
+              ))}
+            </div>
+          </RevealSection>
+
+          {giftList.length > 0 && (
+            <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
+              {giftNote && <p className="text-xs text-center text-[#6E6155] leading-relaxed">{giftNote}</p>}
+              {giftList.map((acc, i) => (
+                <div key={i} className="p-4 bg-[#FFFDF8] border border-dashed border-[#CBBBA3] rounded-xl flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#A65E46]">{acc.bankName}</p>
+                    <p className="font-mono text-sm">{acc.accountNumber}</p>
+                    <p className="text-[11px] text-[#6E6155]">a.n. {acc.accountHolder}</p>
+                  </div>
+                  <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="px-3 py-1.5 rounded-full bg-[#A65E46] text-white text-xs font-semibold">
+                    {copiedAccount === String(i) ? 'Disalin' : 'Salin'}
+                  </button>
+                </div>
+              ))}
+            </RevealSection>
+          )}
+
+          <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
+            <RsvpAndWishesBlock {...rsvpProps} glass />
+          </RevealSection>
+
+          <div className="text-center space-y-2 py-4">
+            <p className="text-xs text-[#6E6155] max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
+            <p className="text-[10px] font-mono text-[#A65E46] uppercase tracking-wider">{closingSignature}</p>
+            <p className="text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+          </div>
+        </div>
+        {chrome}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 4. PRISM COVERFLOW — Locked Twilight Glass Backdrop + 3D Depth Stage
+  // =========================================================================
+  if (pack.mode === 'coverflow-3d') {
+    const prevIdx = (activeIdx - 1 + slides.length) % slides.length;
+    const nextIdx = (activeIdx + 1) % slides.length;
+    const stageItems = [
+      { idx: prevIdx, offset: -1 },
+      { idx: activeIdx, offset: 0 },
+      { idx: nextIdx, offset: 1 },
+    ];
+    return (
+      <div className="relative w-full min-h-full" style={{ backgroundColor: '#0D1B20', color: pack.text, fontFamily: pack.bodyFont }}>
+        {/* LOCKED STICKY TWILIGHT BACKDROP */}
+        <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
+          {slides.map((src, i) => (
+            <img
+              key={`cf-bg-${i}`}
+              src={src}
+              alt=""
+              referrerPolicy="no-referrer"
+              className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 blur-[4px] ${
+                i === activeIdx ? 'opacity-45 carousel-backdrop-drift' : 'opacity-0'
+              }`}
+            />
+          ))}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0D1B20]/70 via-[#0D1B20]/55 to-[#0D1B20]/94" />
+        </div>
+
+        <div className="relative z-10 -mt-[100dvh] pb-24 px-5 space-y-10">
+          {/* 3D Coverflow Hero */}
+          <div id="sec-top" className="pt-8 text-center space-y-4">
+            <p className="text-xs font-medium text-[#8FD0C7] tracking-wide">{pack.kicker}</p>
+            <h1 className="text-4xl font-normal tracking-wide" style={{ fontFamily: pack.displayFont }}>
+              {c.groomName} &amp; {c.brideName}
+            </h1>
+            <p className="text-xs text-[#9FC0C6]">{dateLabel}</p>
+
+            <div className="relative w-full h-[360px] flex items-center justify-center overflow-hidden touch-pan-y" style={{ perspective: '1100px' }} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd}>
+              {stageItems.map(({ idx, offset }) => (
+                <button
+                  key={`cf3d-${idx}-${offset}`}
+                  type="button"
+                  onClick={() => (offset === 0 ? setLightboxIdx(idx) : setActiveIdx(idx))}
+                  className="absolute w-[66%] max-w-[260px] h-[330px] overflow-hidden shadow-2xl transition-all duration-700"
+                  style={{
+                    borderRadius: '16px',
+                    border: `1.5px solid ${offset === 0 ? '#8FD0C7' : 'rgba(255,255,255,0.16)'}`,
+                    transform: `translate3d(${offset * 58}%, 0, ${offset === 0 ? 0 : -110}px) rotateY(${offset * -30}deg) scale(${offset === 0 ? 1 : 0.82})`,
+                    opacity: offset === 0 ? 1 : 0.52,
+                    zIndex: offset === 0 ? 30 : 10,
+                  }}
+                >
+                  <img src={slides[idx]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                </button>
+              ))}
+            </div>
+
+            <div className="flex justify-center gap-2">
+              <button type="button" onClick={() => setActiveIdx(prevIdx)} className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setPaused((p) => !p)} className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center">{paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}</button>
+              <button type="button" onClick={() => setActiveIdx(nextIdx)} className="w-9 h-9 rounded-full bg-[#8FD0C7] text-[#0D1B20] flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
+            </div>
+          </div>
+
+          {/* Translucent Glass Countdown */}
+          <RevealSection animClass={pack.sectionAnimClass} className="grid grid-cols-4 gap-2">
+            {[
+              { label: 'Hari', val: countdown.days },
+              { label: 'Jam', val: countdown.hours },
+              { label: 'Menit', val: countdown.minutes },
+              { label: 'Detik', val: countdown.seconds },
+            ].map((t) => (
+              <div key={t.label} className="py-3.5 text-center rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/25">
+                <p className="text-2xl font-mono tabular-nums text-[#8FD0C7]">{String(t.val).padStart(2, '0')}</p>
+                <p className="text-[10px] text-white/75">{t.label}</p>
+              </div>
+            ))}
+          </RevealSection>
+
+          {/* Overlapping 3D Glass Couple Cards */}
+          <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-8 pt-4">
+            <div className="text-center space-y-2">
+              <h2 className="text-3xl" style={{ fontFamily: pack.displayFont }}>The Couple</h2>
+              <p className="text-xs italic text-[#C5DDE1] max-w-xs mx-auto leading-relaxed">&ldquo;{quoteText}&rdquo;</p>
+              {quoteSource && <p className="text-[10px] font-mono text-[#8FD0C7] uppercase">— {quoteSource}</p>}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-12 sm:gap-3.5 pt-8">
+              {[
+                { role: 'The Groom', photo: groomPhoto, name: c.groomName, full: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg },
+                { role: 'The Bride', photo: bridePhoto, name: c.brideName, full: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg },
+              ].map((p) => (
+                <div key={p.role} className="relative pt-14 pb-5 px-4 text-center rounded-2xl bg-[#14272E]/75 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5">
+                  <img
+                    src={p.photo}
+                    alt={p.name}
+                    referrerPolicy="no-referrer"
+                    className="absolute -top-10 left-1/2 -translate-x-1/2 w-20 h-24 object-cover object-top rounded-xl border-2 border-[#8FD0C7] shadow-xl"
+                  />
+                  <p className="text-[10px] font-mono uppercase text-[#8FD0C7]">{p.role}</p>
+                  <h3 className="text-xl leading-snug" style={{ fontFamily: pack.displayFont }}>{p.full}</h3>
+                  {p.bio && <p className="text-[11px] text-white/80 leading-relaxed">{p.bio}</p>}
+                  <p className="text-[11px] text-[#9FC0C6]">{p.sub}</p>
+                  {p.ig && (
+                    <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] text-[#8FD0C7] hover:underline">
+                      <Instagram className="w-3 h-3" /> {p.ig.handle}
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </RevealSection>
+
+          {/* Split Glass Bento Events */}
+          <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="grid grid-cols-1 gap-3">
+            {[
+              { title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 WIB', venue: c.ceremonyVenue || 'Glasshouse Hall', addr: c.ceremonyAddress },
+              { title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '18.30 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Sky Pavilion', addr: c.receptionAddress },
+            ].map((ev) => (
+              <div key={ev.title} className="p-5 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5">
+                <p className="text-[11px] font-medium text-[#8FD0C7]">{ev.title}</p>
+                <p className="text-xl" style={{ fontFamily: pack.displayFont }}>{ev.date}</p>
+                <p className="text-xs text-[#EBF5F7]/85">{ev.time} · {ev.venue}</p>
+                {ev.addr && <p className="text-[11px] text-[#9FC0C6]">{ev.addr}</p>}
+              </div>
+            ))}
+            {mapsUrl && (
+              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="py-2.5 rounded-full bg-[#8FD0C7] text-[#0D1B20] text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi
+              </a>
+            )}
+          </RevealSection>
+
+          {/* Glass Timeline Love Story */}
+          <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
+            <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Our Timeline</h2>
+            <div className="space-y-2.5">
+              {storyItems.map((s, i) => (
+                <div key={s.id || i} className="p-4 rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/24 flex gap-3 items-start">
+                  <span className="text-xs font-mono text-[#8FD0C7] shrink-0 pt-0.5">{s.year}</span>
+                  <div>
+                    <h3 className="text-base font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                    <p className="text-xs text-[#C5DDE1] leading-relaxed mt-0.5">{s.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </RevealSection>
+
+          {/* Gallery Strip */}
+          <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-3">
+            <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Gallery</h2>
+            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+              {slides.map((src, i) => (
+                <button key={i} type="button" onClick={() => setLightboxIdx(i)} className="shrink-0 w-44 h-56 rounded-2xl overflow-hidden border border-[#8FD0C7]/35">
+                  <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                </button>
+              ))}
+            </div>
+          </RevealSection>
+
+          {giftList.length > 0 && (
+            <RevealSection animClass={pack.sectionAnimClass} className="space-y-2.5">
+              {giftNote && <p className="text-xs text-center text-[#9FC0C6] leading-relaxed">{giftNote}</p>}
+              {giftList.map((acc, i) => (
+                <div key={i} className="p-4 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-[#8FD0C7] font-semibold">{acc.bankName}</p>
+                    <p className="font-mono text-sm">{acc.accountNumber}</p>
+                    <p className="text-[11px] text-[#9FC0C6]">a.n. {acc.accountHolder}</p>
+                  </div>
+                  <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="px-3 py-1.5 rounded-full bg-[#8FD0C7] text-[#0D1B20] text-xs font-semibold">
+                    {copiedAccount === String(i) ? 'Disalin' : 'Salin'}
+                  </button>
+                </div>
+              ))}
+            </RevealSection>
+          )}
+
+          <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
+            <RsvpAndWishesBlock {...rsvpProps} glass />
+          </RevealSection>
+
+          <div className="text-center space-y-2 py-4">
+            <p className="text-xs text-[#C5DDE1] max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
+            <p className="text-[10px] font-mono text-[#8FD0C7] uppercase tracking-wider">{closingSignature}</p>
+            <p className="text-3xl" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+          </div>
+        </div>
+        {chrome}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 5. ATELIER ARCH ROLL — Locked Daylight Backdrop + Floating Arch Folio
+  // =========================================================================
+  return (
+    <div className="relative w-full min-h-full" style={{ backgroundColor: '#2B352D', color: pack.text, fontFamily: pack.bodyFont }}>
+      {/* LOCKED STICKY FULL-BLEED PHOTO BACKDROP */}
+      <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
+        {slides.map((src, i) => (
+          <img
+            key={`arch-bg-${i}`}
+            src={src}
+            alt=""
+            referrerPolicy="no-referrer"
+            className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${
+              i === activeIdx ? 'opacity-100 carousel-backdrop-drift' : 'opacity-0'
+            }`}
+          />
+        ))}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#2B352D]/32 via-[#2B352D]/18 to-[#2B352D]/68" />
+      </div>
+
+      {/* SCROLLING ARCH FOLIO OVER LOCKED PHOTO */}
+      <div className="relative z-10 -mt-[100dvh] pb-24">
+        {/* Transparent Window Arch Hero revealing the pinned background */}
+        <div id="sec-top" className="min-h-[96dvh] flex flex-col justify-between items-center px-6 py-8 text-white text-center">
+          <p className="text-xs italic tracking-wide" style={{ fontFamily: pack.displayFont }}>{pack.kicker}</p>
+          <div className="w-full max-w-[300px] border border-white/75 rounded-t-full rounded-b-2xl px-6 pt-16 pb-10 bg-white/10 backdrop-blur-[1.5px] space-y-2">
+            <h1 className="text-4xl font-medium leading-tight" style={{ fontFamily: pack.displayFont }}>
+              {c.groomName} &amp; {c.brideName}
+            </h1>
+            <p className="text-xs text-white/90">{dateLabel}</p>
+          </div>
+          <div className="flex justify-center gap-2">
+            {slides.map((src, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setActiveIdx(i)}
+                className="w-9 h-11 overflow-hidden border transition-all"
+                style={{
+                  borderRadius: '999px 999px 4px 4px',
+                  borderColor: i === activeIdx ? '#FFFFFF' : 'rgba(255,255,255,0.4)',
+                  opacity: i === activeIdx ? 1 : 0.55,
+                }}
+              >
+                <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Floating Alabaster Folio Sheet rising smoothly over locked photo */}
+        <div className="mx-3 bg-[#F6F5F1]/96 backdrop-blur-md rounded-t-[180px] rounded-b-3xl px-5 pt-16 pb-12 space-y-12 shadow-2xl border border-white/70">
+          <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-4">
+            <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>Menghitung Hari</p>
+            <p className="text-xs leading-relaxed text-[#626C63] max-w-xs mx-auto">&ldquo;{quoteText}&rdquo;</p>
+            {quoteSource && <p className="text-[10px] font-mono text-[#8B7349] uppercase">— {quoteSource}</p>}
+            <div className="grid grid-cols-4 border-y border-[#D7D2C6] py-4 divide-x divide-[#D7D2C6]">
+              {[
+                { label: 'Hari', val: countdown.days },
+                { label: 'Jam', val: countdown.hours },
+                { label: 'Menit', val: countdown.minutes },
+                { label: 'Detik', val: countdown.seconds },
+              ].map((t) => (
+                <div key={t.label}>
+                  <p className="text-2xl font-medium tabular-nums" style={{ fontFamily: pack.displayFont }}>{String(t.val).padStart(2, '0')}</p>
+                  <p className="text-[10px] text-[#626C63]">{t.label}</p>
+                </div>
+              ))}
+            </div>
+          </RevealSection>
+
+          {/* Symmetrical Side-by-Side Twin Cathedral Arches */}
+          <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-5">
+            <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Mempelai Bahagia</h2>
+            <div className="grid grid-cols-2 gap-3.5">
+              {[
+                { role: 'Mempelai Pria', photo: groomPhoto, full: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg },
+                { role: 'Mempelai Wanita', photo: bridePhoto, full: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg },
+              ].map((p, i) => (
+                <div key={i} className="text-center space-y-2">
+                  <div className="p-1.5 border border-[#D7D2C6] rounded-t-full rounded-b-xl bg-white">
+                    <img src={p.photo} alt={p.full} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top rounded-t-full rounded-b-lg" />
+                  </div>
+                  <p className="text-[10px] italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{p.role}</p>
+                  <h3 className="text-lg leading-snug font-medium" style={{ fontFamily: pack.displayFont }}>{p.full}</h3>
+                  {p.bio && <p className="text-[11px] text-[#455046] leading-relaxed">{p.bio}</p>}
+                  <p className="text-[11px] text-[#626C63]">{p.sub}</p>
+                  {p.ig && (
+                    <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] text-[#8B7349] hover:underline">
+                      <Instagram className="w-3 h-3" /> {p.ig.handle}
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </RevealSection>
+
+          {/* Double-Framed Fine-Art Event Plaque */}
+          <RevealSection id="sec-events" animClass={pack.sectionAnimClass}>
+            <div className="p-1.5 border border-[#D7D2C6] bg-white">
+              <div className="border border-[#D7D2C6] px-5 py-7 text-center space-y-5">
+                <div>
+                  <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{ceremonyTitle}</p>
+                  <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.ceremonyDate)}</p>
+                  <p className="text-xs text-[#626C63]">{c.ceremonyTime || '08.00 – 10.00 WIB'} · {c.ceremonyVenue || 'Villa Garden'}</p>
+                  {c.ceremonyAddress && <p className="text-[11px] text-[#7A837B] mt-1">{c.ceremonyAddress}</p>}
+                </div>
+                <div className="h-[1px] w-16 mx-auto bg-[#D7D2C6]" />
+                <div>
+                  <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{receptionTitle}</p>
+                  <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.receptionDate || c.ceremonyDate)}</p>
+                  <p className="text-xs text-[#626C63]">{c.receptionTime || '11.00 – 14.00 WIB'} · {c.receptionVenue || c.ceremonyVenue || 'Limestone Courtyard'}</p>
+                  {c.receptionAddress && <p className="text-[11px] text-[#7A837B] mt-1">{c.receptionAddress}</p>}
+                </div>
+                {mapsUrl && (
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2B352D] text-[#F6F5F1] text-xs font-semibold">
+                    <MapPin className="w-3.5 h-3.5" /> Petunjuk Lokasi
+                  </a>
+                )}
+              </div>
+            </div>
+          </RevealSection>
+
+          {/* Double-Line Minimalist Chronology */}
+          <RevealSection animClass={pack.sectionAnimClass} className="space-y-4">
+            <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Kisah Kami</h2>
+            <div className="divide-y divide-[#D7D2C6] border-y border-[#D7D2C6]">
+              {storyItems.map((s, i) => (
+                <div key={s.id || i} className="py-4 text-center space-y-1">
+                  <p className="text-[10px] font-mono text-[#8B7349]">{s.year}</p>
+                  <h3 className="text-lg font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                  <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed">{s.description}</p>
+                </div>
+              ))}
+            </div>
+          </RevealSection>
+
+          {/* Continuous Auto-Scrolling Photo Ribbon Marquee */}
+          <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-4 -mx-5 overflow-hidden">
+            <h2 className="text-center text-3xl font-medium px-5" style={{ fontFamily: pack.displayFont }}>Galeri Atelier</h2>
+            <div className="carousel-marquee-track gap-3 px-3">
+              {[...slides, ...slides].map((src, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setLightboxIdx(i % slides.length)}
+                  className="shrink-0 w-36 h-48 overflow-hidden rounded-t-full rounded-b-lg border border-[#D7D2C6] bg-white p-1"
+                >
+                  <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top rounded-t-full rounded-b-md" />
+                </button>
+              ))}
+            </div>
+          </RevealSection>
+
+          {giftList.length > 0 && (
+            <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
+              <p className="text-center text-xs italic text-[#8B7349] inline-flex items-center justify-center gap-1.5 w-full">
+                <Gift className="w-4 h-4" /> Tanda Kasih
+              </p>
+              {giftNote && <p className="text-xs text-center text-[#626C63] leading-relaxed">{giftNote}</p>}
+              {giftList.map((acc, i) => (
+                <div key={i} className="p-4 border border-[#D7D2C6] bg-white rounded-2xl flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#8B7349]">{acc.bankName}</p>
+                    <p className="font-mono text-sm">{acc.accountNumber}</p>
+                    <p className="text-[11px] text-[#626C63]">a.n. {acc.accountHolder}</p>
+                  </div>
+                  <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="px-3 py-1.5 rounded-full bg-[#2B352D] text-white text-xs font-semibold">
+                    {copiedAccount === String(i) ? 'Disalin' : 'Salin'}
+                  </button>
+                </div>
+              ))}
+            </RevealSection>
+          )}
+
+          <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
+            <RsvpAndWishesBlock {...rsvpProps} />
+          </RevealSection>
+
+          <div className="text-center space-y-2 pt-2">
+            <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
+            <Heart className="w-4 h-4 mx-auto text-[#8B7349]" />
+            <p className="text-[10px] italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{closingSignature}</p>
+            <p className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+          </div>
+        </div>
+      </div>
+      {chrome}
+    </div>
+  );
+};

@@ -13,6 +13,14 @@ import {
   handleHealth,
   handleValidateSubscriptionAction,
 } from './server/apiCore';
+import {
+  handleMidtransConfig,
+  handleMidtransCreateQris,
+  handleMidtransCreateSnap,
+  handleMidtransStatus,
+  handleMidtransTestConnection,
+  handleMidtransWebhook,
+} from './server/midtrans';
 import { buildInvitationOpenGraph, injectOpenGraphHtml } from './server/openGraph';
 
 export type { AiDesignRequest, AiDesignResponse, AiImageRequest, AiImageResponse } from './server/apiCore';
@@ -65,6 +73,37 @@ async function startServer() {
   // Admin Provider Health Check (checks allowlisted AI env ref presence without exposing secrets)
   app.post('/api/admin/test-provider', (req, res) => {
     const result = handleAdminTestProvider(req.body);
+    res.status(result.status).json(result.body);
+  });
+
+  // Midtrans Payment Gateway (QRIS Core API, Snap, Status, & SHA-512 Verified Webhook)
+  app.get('/api/payments/midtrans/config', (_req, res) => {
+    const result = handleMidtransConfig();
+    res.status(result.status).json(result.body);
+  });
+
+  app.get('/api/payments/midtrans/test', async (_req, res) => {
+    const result = await handleMidtransTestConnection();
+    res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/payments/midtrans/create-qris', async (req, res) => {
+    const result = await handleMidtransCreateQris(req.body);
+    res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/payments/midtrans/create-snap', async (req, res) => {
+    const result = await handleMidtransCreateSnap(req.body);
+    res.status(result.status).json(result.body);
+  });
+
+  app.get('/api/payments/midtrans/status/:orderId', async (req, res) => {
+    const result = await handleMidtransStatus(req.params.orderId);
+    res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/payments/midtrans/webhook', async (req, res) => {
+    const result = await handleMidtransWebhook(req.body);
     res.status(result.status).json(result.body);
   });
 

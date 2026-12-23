@@ -39,7 +39,12 @@ export type HeroLayoutVariant =
   | 'sage-watercolor-deck'
   | 'noir-aysha-spotlight'
   | 'ivory-lantern-arch'
-  | 'phinisi-blush-ribbon';
+  | 'phinisi-blush-ribbon'
+  | 'carousel-cinema-noir'
+  | 'carousel-polaroid-story'
+  | 'carousel-editorial-vogue'
+  | 'carousel-3d-coverflow'
+  | 'carousel-atelier-arch';
 
 export type OrnamentMotif =
   | 'white-roses'
