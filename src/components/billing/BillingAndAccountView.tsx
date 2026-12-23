@@ -22,6 +22,8 @@ import {
   SupportTicketDoc,
   UserProfile,
 } from '../../types';
+import { NotificationPrefs, DEFAULT_NOTIFICATION_PREFS } from '../../lib/pwa';
+import { NotificationSettingsCard, PWAInstallButton } from '../pwa/PWAComponents';
 import {
   MidtransConfigResponse,
   MidtransQrisResponse,
@@ -1091,7 +1093,17 @@ export const AccountSettingsView: React.FC<{
   user: UserProfile;
   onProfileUpdated: (name: string) => void;
   onSignOut: () => void;
-}> = ({ user, onProfileUpdated, onSignOut }) => {
+  notifPrefs?: NotificationPrefs;
+  onChangeNotifPrefs?: (next: NotificationPrefs) => void;
+  onNotifyToast?: (msg: string) => void;
+}> = ({
+  user,
+  onProfileUpdated,
+  onSignOut,
+  notifPrefs = DEFAULT_NOTIFICATION_PREFS,
+  onChangeNotifPrefs,
+  onNotifyToast,
+}) => {
   const [displayName, setDisplayName] = useState(user.displayName);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -1163,6 +1175,16 @@ export const AccountSettingsView: React.FC<{
           </button>
         </div>
       </form>
+
+      <PWAInstallButton variant="card" />
+
+      {onChangeNotifPrefs && (
+        <NotificationSettingsCard
+          prefs={notifPrefs}
+          onChangePrefs={onChangeNotifPrefs}
+          onTestSent={onNotifyToast}
+        />
+      )}
     </div>
   );
 };

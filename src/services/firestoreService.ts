@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -1740,3 +1741,70 @@ export async function deleteMusicTrackDoc(trackId: string): Promise<void> {
   }
 }
 
+export function subscribeInvitationActivity(params: {
+  invitationId: string;
+  ownerId: string;
+  onNewRsvp: (rsvp: RsvpDoc) => void;
+  onNewWish: (wish: WishDoc) => void;
+}): () => void {
+  const rsvpSeen = new Set<string>();
+  let rsvpReady = false;
+  const rsvpQuery = query(
+    collection(db, `invitations/${params.invitationId}/rsvps`),
+    where('ownerId', '==', params.ownerId),
+    limit(200)
+  );
+
+  const unsubRsvp = onSnapshot(
+    rsvpQuery,
+    (snap) => {
+      if (!rsvpReady) {
+        snap.docs.forEach((d) => rsvpSeen.add(d.id));
+        rsvpReady = true;
+        return;
+      }
+      snap.docChanges().forEach((change) => {
+        if (change.type === 'added' && !rsvpSeen.has(change.doc.id)) {
+          rsvpSeen.add(change.doc.id);
+          params.onNewRsvp(change.doc.data() as RsvpDoc);
+        }
+      });
+    },
+    () => {
+      // Silently ignore listener disconnect/permission changes
+    }
+  );
+
+  const wishSeen = new Set<string>();
+  let wishReady = false;
+  const wishQuery = query(
+    collection(db, `invitations/${params.invitationId}/wishes`),
+    where('ownerId', '==', params.ownerId),
+    limit(200)
+  );
+
+  const unsubWish = onSnapshot(
+    wishQuery,
+    (snap) => {
+      if (!wishReady) {
+        snap.docs.forEach((d) => wishSeen.add(d.id));
+        wishReady = true;
+        return;
+      }
+      snap.docChanges().forEach((change) => {
+        if (change.type === 'added' && !wishSeen.has(change.doc.id)) {
+          wishSeen.add(change.doc.id);
+          params.onNewWish(change.doc.data() as WishDoc);
+        }
+      });
+    },
+    () => {
+      // Silently ignore listener disconnect/permission changes
+    }
+  );
+
+  return () => {
+    unsubRsvp();
+    unsubWish();
+  };
+}

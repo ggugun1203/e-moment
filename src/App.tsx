@@ -51,6 +51,7 @@ import {
   fetchSubscriptionPlans,
   fetchUserInvitations,
   fetchUserMedia,
+  subscribeInvitationActivity,
   updateInvitationProject,
   updateOwnUserProfile,
 } from './services/firestoreService';
@@ -81,6 +82,18 @@ import { AffiliateProgramView } from './components/affiliate/AffiliateProgramVie
 import { SuperAdminShell } from './components/admin/SuperAdminShell';
 import { ConfirmDialog } from './components/ui/ConfirmDialog';
 import { BrandLogo } from './components/ui/BrandLogo';
+import {
+  NotificationBellButton,
+  OfflineIndicator,
+  PWAInstallButton,
+} from './components/pwa/PWAComponents';
+import {
+  AppNotificationItem,
+  NotificationPrefs,
+  loadNotificationPrefs,
+  saveNotificationPrefs,
+  showAppNotification,
+} from './lib/pwa';
 import { GENERATED_ASSETS } from './lib/assets';
 
 const CUSTOMER_NAV: Array<{
@@ -147,6 +160,8 @@ function AppInner() {
   const [mediaItems, setMediaItems] = useState<MediaAssetDoc[]>([]);
   const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
   const [toast, setToast] = useState<string | null>(null);
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(() => loadNotificationPrefs());
+  const [notifItems, setNotifItems] = useState<AppNotificationItem[]>([]);
   const [confirmState, setConfirmState] = useState<{
     title: string;
     description: string;
@@ -155,6 +170,11 @@ function AppInner() {
     onConfirm: () => void | Promise<void>;
   } | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const handleChangeNotifPrefs = useCallback((next: NotificationPrefs) => {
+    setNotifPrefs(next);
+    saveNotificationPrefs(next);
+  }, []);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -196,6 +216,35 @@ function AppInner() {
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Support PWA manifest shortcut URLs (/?nav=rsvp, /?nav=digital-invitation, etc.)
+  // and Service Worker notificationclick navigation messages
+  useEffect(() => {
+    const validNavIds = new Set(CUSTOMER_NAV.map((n) => n.id));
+    const applyNavFromUrl = (rawUrl: string) => {
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        const navParam = parsed.searchParams.get('nav') as CustomerNavSection | null;
+        if (navParam && validNavIds.has(navParam)) {
+          setWorkspaceMode('customer');
+          setActiveNav(navParam);
+        }
+      } catch {
+        // Ignore malformed URL
+      }
+    };
+
+    applyNavFromUrl(window.location.href);
+
+    if (!('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'NOTIFICATION_NAVIGATE' && typeof event.data.url === 'string') {
+        applyNavFromUrl(event.data.url);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
   }, []);
 
   const navigateToPublicSlug = (slug: string, guestName?: string) => {
@@ -304,6 +353,84 @@ function AppInner() {
       loadInvitationSubdata(activeInvitation, user.uid).catch(() => {});
     }
   }, [activeInvitation?.id, user?.uid, loadInvitationSubdata]);
+
+  // Real-time RSVP & Wish notifications for the active invitation
+  useEffect(() => {
+    if (!user || !activeInvitation) return;
+    const invId = activeInvitation.id;
+    const ownerId = user.uid;
+
+    const unsub = subscribeInvitationActivity({
+      invitationId: invId,
+      ownerId,
+      onNewRsvp: (rsvp) => {
+        setRsvps((prev) => (prev.some((x) => x.id === rsvp.id) ? prev : [rsvp, ...prev]));
+        if (!notifPrefs.enabled || !notifPrefs.rsvp) return;
+
+        const statusLabel =
+          rsvp.status === 'attending'
+            ? `Hadir (${rsvp.attendeesCount} tamu)`
+            : rsvp.status === 'not_attending'
+              ? 'Berhalangan hadir'
+              : 'Belum pasti hadir';
+        const title = `RSVP Baru dari ${rsvp.guestName}`;
+        const body = `${statusLabel}${rsvp.message ? ` — "${rsvp.message.slice(0, 70)}"` : ''}`;
+
+        setNotifItems((prev) => [
+          {
+            id: `rsvp-${rsvp.id}`,
+            kind: 'rsvp' as const,
+            title,
+            body,
+            url: '/?nav=rsvp',
+            createdAt: Date.now(),
+            read: false,
+          },
+          ...prev,
+        ].slice(0, 25));
+
+        showToast(`${title}: ${statusLabel}`);
+        showAppNotification({
+          title,
+          body,
+          url: '/?nav=rsvp',
+          tag: `emoment-rsvp-${rsvp.id}`,
+          playSound: notifPrefs.sound,
+        }).catch(() => {});
+      },
+      onNewWish: (wish) => {
+        setWishes((prev) => (prev.some((x) => x.id === wish.id) ? prev : [wish, ...prev]));
+        if (!notifPrefs.enabled || !notifPrefs.wishes) return;
+
+        const title = `Ucapan Baru dari ${wish.authorName}`;
+        const body = wish.message.slice(0, 90);
+
+        setNotifItems((prev) => [
+          {
+            id: `wish-${wish.id}`,
+            kind: 'wish' as const,
+            title,
+            body,
+            url: '/?nav=rsvp',
+            createdAt: Date.now(),
+            read: false,
+          },
+          ...prev,
+        ].slice(0, 25));
+
+        showToast(`${title}`);
+        showAppNotification({
+          title,
+          body,
+          url: '/?nav=rsvp',
+          tag: `emoment-wish-${wish.id}`,
+          playSound: notifPrefs.sound,
+        }).catch(() => {});
+      },
+    });
+
+    return unsub;
+  }, [activeInvitation?.id, user?.uid, notifPrefs.enabled, notifPrefs.rsvp, notifPrefs.wishes, notifPrefs.sound]);
 
   // 1. Standalone Public Digital Wedding Invitation Website (/i/:slug)
   if (publicRoute) {
@@ -573,6 +700,8 @@ function AppInner() {
             </div>
           )}
 
+          <PWAInstallButton variant="sidebar" />
+
           {isAdminUser && (
             <button
               type="button"
@@ -624,7 +753,7 @@ function AppInner() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {invitations.length > 0 && (
               <select
                 value={activeInvitation?.id || ''}
@@ -639,6 +768,22 @@ function AppInner() {
                 ))}
               </select>
             )}
+            <PWAInstallButton variant="compact" />
+            <NotificationBellButton
+              items={notifItems}
+              onMarkAllRead={() =>
+                setNotifItems((prev) => prev.map((item) => ({ ...item, read: true })))
+              }
+              onOpenItem={(item) => {
+                setNotifItems((prev) =>
+                  prev.map((x) => (x.id === item.id ? { ...x, read: true } : x))
+                );
+                if (item.url.includes('nav=rsvp')) {
+                  setActiveNav('rsvp');
+                }
+              }}
+              onOpenSettings={() => setActiveNav('settings')}
+            />
             {isAdminUser && (
               <button
                 type="button"
@@ -914,6 +1059,9 @@ function AppInner() {
             <AccountSettingsView
               user={user}
               onProfileUpdated={(name) => setUser((prev) => (prev ? { ...prev, displayName: name } : prev))}
+              notifPrefs={notifPrefs}
+              onChangeNotifPrefs={handleChangeNotifPrefs}
+              onNotifyToast={showToast}
               onSignOut={() =>
                 requestAppConfirm({
                   title: 'Keluar dari Akun?',
@@ -957,6 +1105,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AppInner />
+      <OfflineIndicator />
     </ErrorBoundary>
   );
 }

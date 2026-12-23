@@ -1,0 +1,59 @@
+{
+  "id": "/",
+  "name": "e-Moment — Undangan Pernikahan Digital",
+  "short_name": "e-Moment",
+  "description": "Buat, kelola, dan bagikan undangan pernikahan digital elegan lengkap dengan RSVP langsung dan notifikasi tamu.",
+  "lang": "id-ID",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "theme_color": "#1E1B18",
+  "background_color": "#FAF7F2",
+  "categories": ["lifestyle", "productivity", "social"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Editor Undangan",
+      "short_name": "Editor",
+      "description": "Buka editor visual undangan digital Anda",
+      "url": "/?nav=digital-invitation",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Manajemen RSVP",
+      "short_name": "RSVP",
+      "description": "Lihat konfirmasi kehadiran dan ucapan tamu",
+      "url": "/?nav=rsvp",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Manajemen Tamu",
+      "short_name": "Tamu",
+      "description": "Kelola daftar tamu dan kirim tautan undangan",
+      "url": "/?nav=guests",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
