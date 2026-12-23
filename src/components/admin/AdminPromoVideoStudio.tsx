@@ -90,6 +90,14 @@ const MISTY_IDS = [
   'tpl-lavender-valley-mist',
 ];
 
+const MISTY_NEW_IDS = [
+  'tpl-amber-autumn-highland',
+  'tpl-terracotta-oasis-mist',
+  'tpl-emerald-tea-terrace',
+  'tpl-glacier-mint-fjord',
+  'tpl-twilight-plum-alpine',
+];
+
 const STAGE_SIZE_CLASSES: Record<StageAspect, string> = {
   '9:16': 'w-[340px] sm:w-[360px] aspect-[9/16]',
   '4:5': 'w-[360px] sm:w-[400px] aspect-[4/5]',
@@ -696,6 +704,15 @@ export const AdminPromoVideoStudio: React.FC<{
                   className="px-2.5 py-1 rounded-lg bg-[#FAF3E6] border border-[#E6D6BC] text-[#8E652B] font-medium"
                 >
                   5 Tema Baru
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedIds(MISTY_NEW_IDS.filter((id) => templates.some((t) => t.id === id)))
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-[#FAF3E6] border border-[#E6D6BC] text-[#8E652B] font-medium"
+                >
+                  5 Misty Baru
                 </button>
                 <button
                   type="button"

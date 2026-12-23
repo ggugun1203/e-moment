@@ -258,6 +258,40 @@ const OgeeMedallionFrame: React.FC<{
             <circle cx="90.8" cy="50" r="1.1" fill={strokeColor} fillOpacity="0.7" />
           </>
         )}
+        {geom.accentStyle === 'autumn-finial' && (
+          <>
+            <path d="M50 4.5 L53 8.8 L50 13.1 L47 8.8 Z" fill={strokeColor} fillOpacity="0.9" />
+            <line x1="36" y1="93.2" x2="64" y2="93.2" stroke={strokeColor} strokeOpacity="0.75" strokeWidth="0.7" vectorEffect="non-scaling-stroke" />
+          </>
+        )}
+        {geom.accentStyle === 'oasis-stars' && (
+          <>
+            <circle cx="50" cy="5.8" r="1.6" fill={strokeColor} fillOpacity="0.92" />
+            <circle cx="17.5" cy="92.2" r="1.2" fill={strokeColor} fillOpacity="0.82" />
+            <circle cx="82.5" cy="92.2" r="1.2" fill={strokeColor} fillOpacity="0.82" />
+          </>
+        )}
+        {geom.accentStyle === 'terrace-petals' && (
+          <>
+            <path d="M50 3.8 Q53 7.5 50 11 Q47 7.5 50 3.8 Z" fill={strokeColor} fillOpacity="0.92" />
+            <path d="M44 9.5 Q47 10.6 49 12.2" fill="none" stroke={strokeColor} strokeOpacity="0.78" strokeWidth="0.7" vectorEffect="non-scaling-stroke" />
+            <path d="M56 9.5 Q53 10.6 51 12.2" fill="none" stroke={strokeColor} strokeOpacity="0.78" strokeWidth="0.7" vectorEffect="non-scaling-stroke" />
+          </>
+        )}
+        {geom.accentStyle === 'fjord-chevrons' && (
+          <>
+            <path d="M44 8.5 L50 5.2 L56 8.5" fill="none" stroke={strokeColor} strokeOpacity="0.92" strokeWidth="0.8" vectorEffect="non-scaling-stroke" />
+            <path d="M44 91.5 L50 94.8 L56 91.5" fill="none" stroke={strokeColor} strokeOpacity="0.92" strokeWidth="0.8" vectorEffect="non-scaling-stroke" />
+          </>
+        )}
+        {geom.accentStyle === 'alpine-rosette' && (
+          <>
+            <circle cx="50" cy="6.4" r="1.5" fill={strokeColor} fillOpacity="0.92" />
+            <circle cx="44.5" cy="7.4" r="0.85" fill={strokeColor} fillOpacity="0.75" />
+            <circle cx="55.5" cy="7.4" r="0.85" fill={strokeColor} fillOpacity="0.75" />
+            <circle cx="50" cy="93.6" r="1.5" fill={strokeColor} fillOpacity="0.92" />
+          </>
+        )}
       </svg>
     </div>
   );

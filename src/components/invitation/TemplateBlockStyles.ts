@@ -141,6 +141,21 @@ export function resolveTemplateBlockDesign(
     case 'misty-sakura-garden':
     case 'misty-azure-hydrangea':
     case 'misty-lavender-valley':
+    case 'misty-amber-autumn':
+    case 'misty-terracotta-oasis':
+    case 'misty-emerald-terrace':
+    case 'misty-glacier-fjord':
+    case 'misty-twilight-alpine': {
+      const kickerMap: Record<string, string> = {
+        'misty-sakura-garden': 'Sakura Mist Garden',
+        'misty-azure-hydrangea': 'Azure Hydrangea Mist',
+        'misty-lavender-valley': 'Lavender Valley Mist',
+        'misty-amber-autumn': 'Amber Autumn Highland',
+        'misty-terracotta-oasis': 'Terracotta Desert Oasis',
+        'misty-emerald-terrace': 'Emerald Tea Terrace',
+        'misty-glacier-fjord': 'Glacier Mint Fjord',
+        'misty-twilight-alpine': 'Twilight Plum Alpine',
+      };
       base = {
         heroStyle: 'misty-sage-highland-cover',
         profileStyle: 'ogee-medallion',
@@ -148,16 +163,10 @@ export function resolveTemplateBlockDesign(
         eventStyle: 'highland-chapel-card',
         storyStyle: 'highland-dome-story',
         galleryStyle: 'arched-mosaic',
-        sectionKicker:
-          variant === 'misty-sakura-garden'
-            ? 'Sakura Mist Garden'
-            : variant === 'misty-azure-hydrangea'
-              ? 'Azure Hydrangea Mist'
-              : variant === 'misty-lavender-valley'
-                ? 'Lavender Valley Mist'
-                : 'Misty Sage Highland',
+        sectionKicker: kickerMap[variant] || 'Misty Sage Highland',
       };
       break;
+    }
 
     case 'sand-botanical':
       base = {
