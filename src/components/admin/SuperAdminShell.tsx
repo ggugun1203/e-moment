@@ -6,6 +6,7 @@ import {
   Cpu,
   CreditCard,
   FileText,
+  Film,
   Globe,
   Handshake,
   Heart,
@@ -78,6 +79,7 @@ import {
   AdminWebsiteAndSeo,
 } from './AdminCommerceAndOpsModules';
 import { AdminAffiliateModule } from './AdminAffiliateModule';
+import { AdminPromoVideoStudio } from './AdminPromoVideoStudio';
 
 interface SuperAdminShellProps {
   user: UserProfile;
@@ -91,6 +93,7 @@ const ADMIN_NAV_ITEMS: Array<{ id: AdminNavSection; label: string; icon: React.C
   { id: 'admin-users', label: 'Manajemen Pengguna', icon: Users },
   { id: 'admin-invitations', label: 'Manajemen Undangan', icon: Heart },
   { id: 'admin-templates', label: 'Manajemen Template', icon: Layers },
+  { id: 'admin-promo-video', label: 'Studio Video Promo', icon: Film },
   { id: 'admin-ai-providers', label: 'Penyedia AI', icon: Cpu },
   { id: 'admin-ai-usage', label: 'Pemantauan AI', icon: Activity },
   { id: 'admin-subscriptions', label: 'Manajemen Langganan', icon: Package },
@@ -315,6 +318,9 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
                     await onTemplatesChanged();
                   }}
                 />
+              )}
+              {section === 'admin-promo-video' && (
+                <AdminPromoVideoStudio templates={templates} platformSettings={settings} />
               )}
               {section === 'admin-ai-providers' && (
                 <AdminAiProviderManagement actor={user} providers={providers} onRefresh={loadAll} />

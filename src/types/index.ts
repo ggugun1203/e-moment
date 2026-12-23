@@ -615,6 +615,7 @@ export type AdminNavSection =
   | 'admin-users'
   | 'admin-invitations'
   | 'admin-templates'
+  | 'admin-promo-video'
   | 'admin-ai-providers'
   | 'admin-ai-usage'
   | 'admin-subscriptions'
