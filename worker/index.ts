@@ -18,6 +18,7 @@ import {
   handleMidtransWebhook,
 } from '../server/midtrans';
 import { buildInvitationOpenGraph, injectOpenGraphHtml } from '../server/openGraph';
+import { getR2Status, handleR2DeleteAudio, handleR2UploadAudio } from '../server/r2Storage';
 
 interface WorkerEnv extends Record<string, unknown> {
   ASSETS: {
@@ -133,6 +134,36 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
     if (method === 'POST' && route === '/payments/midtrans/webhook') {
       const body = await parseJsonBody(request);
       const res = await handleMidtransWebhook(body);
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'GET' && route === '/media/r2/status') {
+      const res = getR2Status();
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/media/r2/upload-audio') {
+      const contentLength = Number(request.headers.get('content-length') || 0);
+      if (contentLength > 12 * 1024 * 1024) {
+        return jsonResponse(413, { error: 'Ukuran file melebihi batas maksimal 10 MB.' });
+      }
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      const res = await handleR2UploadAudio({
+        authHeader: request.headers.get('authorization') || undefined,
+        contentTypeHeader: request.headers.get('content-type') || undefined,
+        filenameHeader: request.headers.get('x-audio-filename') || undefined,
+        titleHeader: request.headers.get('x-audio-title') || undefined,
+        body: bytes,
+      });
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'DELETE' && route === '/media/r2/audio') {
+      const body = await parseJsonBody(request);
+      const res = await handleR2DeleteAudio({
+        authHeader: request.headers.get('authorization') || undefined,
+        r2Key: body?.r2Key,
+      });
       return jsonResponse(res.status, res.body);
     }
 

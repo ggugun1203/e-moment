@@ -1,11 +1,6 @@
-import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { getEnv } from './apiCore';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
+const DEFAULT_FIREBASE_PROJECT_ID = 'massive-helix-n91ww';
 const BOOTSTRAPPED_SUPER_ADMIN_EMAIL = 'r12.ggunawan@gmail.com';
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
 const MIN_AUDIO_BYTES = 256;
@@ -38,6 +33,9 @@ const EXT_BY_MIME: Record<string, string> = {
   'audio/webm': 'webm',
 };
 
+const TEXT_ENCODER = new TextEncoder();
+const TEXT_DECODER = new TextDecoder();
+
 interface R2Config {
   accountId: string;
   accessKeyId: string;
@@ -61,35 +59,19 @@ interface JwkEntry {
   e?: string;
 }
 
-let cachedProjectId: string | null = null;
 let cachedJwks: { keys: Map<string, JwkEntry>; expiresAt: number } | null = null;
 
 function getFirebaseProjectId(): string {
-  if (cachedProjectId) return cachedProjectId;
-  const fromEnv = (process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || '').trim();
-  if (fromEnv) {
-    cachedProjectId = fromEnv;
-    return cachedProjectId;
-  }
-  try {
-    const configPath = path.resolve(__dirname, '../firebase-applet-config.json');
-    const parsed = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as { projectId?: string };
-    if (parsed.projectId && parsed.projectId.trim()) {
-      cachedProjectId = parsed.projectId.trim();
-      return cachedProjectId;
-    }
-  } catch {
-    // ignore
-  }
-  return '';
+  const fromEnv = (getEnv('VITE_FIREBASE_PROJECT_ID') || getEnv('FIREBASE_PROJECT_ID') || '').trim();
+  return fromEnv || DEFAULT_FIREBASE_PROJECT_ID;
 }
 
 function getR2Config(): R2Config | null {
-  const accountId = (process.env.R2_ACCOUNT_ID || '').trim();
-  const accessKeyId = (process.env.R2_ACCESS_KEY_ID || '').trim();
-  const secretAccessKey = (process.env.R2_SECRET_ACCESS_KEY || '').trim();
-  const bucketName = (process.env.R2_BUCKET_NAME || '').trim();
-  const rawPublicUrl = (process.env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  const accountId = (getEnv('R2_ACCOUNT_ID') || '').trim();
+  const accessKeyId = (getEnv('R2_ACCESS_KEY_ID') || '').trim();
+  const secretAccessKey = (getEnv('R2_SECRET_ACCESS_KEY') || '').trim();
+  const bucketName = (getEnv('R2_BUCKET_NAME') || '').trim();
+  const rawPublicUrl = (getEnv('R2_PUBLIC_URL') || '').trim().replace(/\/+$/, '');
 
   if (!accountId || !accessKeyId || !secretAccessKey || !bucketName || !rawPublicUrl) {
     return null;
@@ -115,7 +97,7 @@ export function getR2MissingEnvVars(): string[] {
     'R2_PUBLIC_URL',
   ];
   return required.filter((name) => {
-    const value = (process.env[name] || '').trim();
+    const value = (getEnv(name) || '').trim();
     if (!value) return true;
     if (name === 'R2_PUBLIC_URL' && !/^https?:\/\//i.test(value)) return true;
     return false;
@@ -138,10 +120,62 @@ export function getR2Status() {
   };
 }
 
-function base64UrlDecode(input: string): Buffer {
+function base64UrlDecode(input: string): Uint8Array<ArrayBuffer> {
   const normalized = input.replace(/-/g, '+').replace(/_/g, '/');
   const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
-  return Buffer.from(padded, 'base64');
+  const binary = atob(padded);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function toExactUint8Array(input: unknown): Uint8Array<ArrayBuffer> | null {
+  if (input instanceof Uint8Array) {
+    const copy = new Uint8Array(new ArrayBuffer(input.byteLength));
+    copy.set(input);
+    return copy;
+  }
+  if (input instanceof ArrayBuffer) {
+    const copy = new Uint8Array(new ArrayBuffer(input.byteLength));
+    copy.set(new Uint8Array(input));
+    return copy;
+  }
+  return null;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+async function sha256Hex(data: Uint8Array<ArrayBuffer> | string): Promise<string> {
+  const bytes = typeof data === 'string' ? toExactUint8Array(TEXT_ENCODER.encode(data))! : data;
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return bytesToHex(new Uint8Array(digest));
+}
+
+async function hmacSha256(key: Uint8Array<ArrayBuffer> | string, data: string): Promise<Uint8Array<ArrayBuffer>> {
+  const keyBytes = typeof key === 'string' ? toExactUint8Array(TEXT_ENCODER.encode(key))! : key;
+  const cryptoKey = await crypto.subtle.importKey(
+    'raw',
+    keyBytes,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', cryptoKey, toExactUint8Array(TEXT_ENCODER.encode(data))!);
+  return new Uint8Array(sig);
+}
+
+function randomHex(byteCount: number): string {
+  const bytes = new Uint8Array(byteCount);
+  crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
 }
 
 async function fetchGoogleJwks(forceRefresh = false): Promise<Map<string, JwkEntry>> {
@@ -175,11 +209,11 @@ export async function verifyFirebaseBearerToken(authHeader?: string): Promise<Ve
   if (!projectId) return null;
 
   try {
-    const header = JSON.parse(base64UrlDecode(parts[0]).toString('utf-8')) as {
+    const header = JSON.parse(TEXT_DECODER.decode(base64UrlDecode(parts[0]))) as {
       alg?: string;
       kid?: string;
     };
-    const payload = JSON.parse(base64UrlDecode(parts[1]).toString('utf-8')) as {
+    const payload = JSON.parse(TEXT_DECODER.decode(base64UrlDecode(parts[1]))) as {
       iss?: string;
       aud?: string;
       sub?: string;
@@ -209,14 +243,17 @@ export async function verifyFirebaseBearerToken(authHeader?: string): Promise<Ve
     }
     if (!jwk || !jwk.n || !jwk.e) return null;
 
-    const publicKey = crypto.createPublicKey({
-      key: { kty: 'RSA', n: jwk.n, e: jwk.e },
-      format: 'jwk',
-    });
+    const publicKey = await crypto.subtle.importKey(
+      'jwk',
+      { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
 
-    const signedData = Buffer.from(`${parts[0]}.${parts[1]}`, 'utf-8');
+    const signedData = toExactUint8Array(TEXT_ENCODER.encode(`${parts[0]}.${parts[1]}`))!;
     const signature = base64UrlDecode(parts[2]);
-    const ok = crypto.verify('RSA-SHA256', signedData, publicKey, signature);
+    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', publicKey, signature, signedData);
     if (!ok) return null;
 
     const email = (payload.email || '').trim().toLowerCase();
@@ -230,14 +267,6 @@ export async function verifyFirebaseBearerToken(authHeader?: string): Promise<Ve
   } catch {
     return null;
   }
-}
-
-function sha256Hex(data: Buffer | string): string {
-  return crypto.createHash('sha256').update(data).digest('hex');
-}
-
-function hmacSha256(key: Buffer | string, data: string): Buffer {
-  return crypto.createHmac('sha256', key).update(data, 'utf-8').digest();
 }
 
 function encodeRfc3986(segment: string): string {
@@ -259,14 +288,14 @@ function toAmzDate(date: Date): { amzDate: string; dateStamp: string } {
   };
 }
 
-function signR2Request(params: {
+async function signR2Request(params: {
   config: R2Config;
   method: 'PUT' | 'DELETE';
   objectKey: string;
   payloadHash: string;
   contentType?: string;
   cacheControl?: string;
-}): { url: string; headers: Record<string, string> } {
+}): Promise<{ url: string; headers: Record<string, string> }> {
   const { config, method, objectKey, payloadHash, contentType, cacheControl } = params;
   const host = `${config.accountId}.r2.cloudflarestorage.com`;
   const canonicalUri = `/${encodeRfc3986(config.bucketName)}/${encodeObjectPath(objectKey)}`;
@@ -300,14 +329,15 @@ function signR2Request(params: {
     'AWS4-HMAC-SHA256',
     amzDate,
     credentialScope,
-    sha256Hex(canonicalRequest),
+    await sha256Hex(canonicalRequest),
   ].join('\n');
 
-  const kDate = hmacSha256(`AWS4${config.secretAccessKey}`, dateStamp);
-  const kRegion = hmacSha256(kDate, region);
-  const kService = hmacSha256(kRegion, service);
-  const kSigning = hmacSha256(kService, 'aws4_request');
-  const signature = crypto.createHmac('sha256', kSigning).update(stringToSign, 'utf-8').digest('hex');
+  const kDate = await hmacSha256(`AWS4${config.secretAccessKey}`, dateStamp);
+  const kRegion = await hmacSha256(kDate, region);
+  const kService = await hmacSha256(kRegion, service);
+  const kSigning = await hmacSha256(kService, 'aws4_request');
+  const signatureBytes = await hmacSha256(kSigning, stringToSign);
+  const signature = bytesToHex(signatureBytes);
 
   const authorization = `AWS4-HMAC-SHA256 Credential=${config.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
 
@@ -337,9 +367,17 @@ function slugifyAudioName(raw: string): string {
   return cleaned || 'musik-undangan';
 }
 
-function hasValidAudioSignature(buf: Buffer): boolean {
-  if (buf.length < 12) return false;
-  const asciiPrefix = buf.subarray(0, 32).toString('latin1').trimStart().toLowerCase();
+function readAscii(bytes: Uint8Array, start: number, end: number): string {
+  let out = '';
+  for (let i = start; i < end && i < bytes.length; i++) {
+    out += String.fromCharCode(bytes[i]);
+  }
+  return out;
+}
+
+function hasValidAudioSignature(bytes: Uint8Array): boolean {
+  if (bytes.length < 12) return false;
+  const asciiPrefix = readAscii(bytes, 0, 32).trimStart().toLowerCase();
   if (
     asciiPrefix.startsWith('<!doctype') ||
     asciiPrefix.startsWith('<html') ||
@@ -351,23 +389,23 @@ function hasValidAudioSignature(buf: Buffer): boolean {
     return false;
   }
   // Reject PE/ELF executables
-  if (buf[0] === 0x4d && buf[1] === 0x5a) return false;
-  if (buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46) return false;
+  if (bytes[0] === 0x4d && bytes[1] === 0x5a) return false;
+  if (bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) return false;
 
   // MP3 ID3 tag
-  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return true;
+  if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) return true;
   // MP3 / AAC ADTS frame sync
-  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return true;
+  if (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) return true;
   // WAV (RIFF....WAVE)
-  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WAVE') return true;
+  if (readAscii(bytes, 0, 4) === 'RIFF' && readAscii(bytes, 8, 12) === 'WAVE') return true;
   // OGG
-  if (buf.subarray(0, 4).toString('ascii') === 'OggS') return true;
+  if (readAscii(bytes, 0, 4) === 'OggS') return true;
   // M4A / MP4 (ftyp box)
-  if (buf.subarray(4, 8).toString('ascii') === 'ftyp') return true;
+  if (readAscii(bytes, 4, 8) === 'ftyp') return true;
   // WebM / Matroska
-  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return true;
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return true;
   // FLAC
-  if (buf.subarray(0, 4).toString('ascii') === 'fLaC') return true;
+  if (readAscii(bytes, 0, 4) === 'fLaC') return true;
 
   return false;
 }
@@ -413,21 +451,21 @@ export async function handleR2UploadAudio(params: {
     };
   }
 
-  if (!Buffer.isBuffer(params.body)) {
+  const audioBytes = toExactUint8Array(params.body);
+  if (!audioBytes) {
     return {
       status: 400,
       body: { error: 'Data file audio tidak diterima oleh server.' },
     };
   }
 
-  const audioBuffer = params.body;
-  if (audioBuffer.length < MIN_AUDIO_BYTES) {
+  if (audioBytes.byteLength < MIN_AUDIO_BYTES) {
     return {
       status: 400,
       body: { error: 'File audio kosong atau terlalu kecil.' },
     };
   }
-  if (audioBuffer.length > MAX_AUDIO_BYTES) {
+  if (audioBytes.byteLength > MAX_AUDIO_BYTES) {
     return {
       status: 413,
       body: { error: 'Ukuran file melebihi batas maksimal 10 MB.' },
@@ -454,7 +492,7 @@ export async function handleR2UploadAudio(params: {
     };
   }
 
-  if (!hasValidAudioSignature(audioBuffer)) {
+  if (!hasValidAudioSignature(audioBytes)) {
     return {
       status: 400,
       body: { error: 'Isi file bukan audio yang valid atau rusak. Pastikan Anda mengunggah file musik asli.' },
@@ -464,11 +502,11 @@ export async function handleR2UploadAudio(params: {
   const contentType = MIME_BY_EXT[resolvedExt] || 'audio/mpeg';
   const safeUid = user.uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'user';
   const slug = slugifyAudioName(rawTitle || originalName);
-  const rand = crypto.randomBytes(4).toString('hex');
+  const rand = randomHex(4);
   const objectKey = `music/${safeUid}/${slug}-${Date.now().toString(36)}-${rand}.${resolvedExt}`;
 
-  const payloadHash = sha256Hex(audioBuffer);
-  const signed = signR2Request({
+  const payloadHash = await sha256Hex(audioBytes);
+  const signed = await signR2Request({
     config,
     method: 'PUT',
     objectKey,
@@ -482,9 +520,9 @@ export async function handleR2UploadAudio(params: {
       method: 'PUT',
       headers: {
         ...signed.headers,
-        'Content-Length': String(audioBuffer.length),
+        'Content-Length': String(audioBytes.byteLength),
       },
-      body: new Uint8Array(audioBuffer),
+      body: audioBytes,
     });
 
     if (!r2Res.ok) {
@@ -508,8 +546,12 @@ export async function handleR2UploadAudio(params: {
         r2Key: objectKey,
         audioUrl: publicUrl,
         mimeType: contentType,
-        fileSizeBytes: audioBuffer.length,
-        suggestedTitle: (rawTitle || originalName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Musik Undangan').slice(0, 120),
+        fileSizeBytes: audioBytes.byteLength,
+        suggestedTitle: (
+          rawTitle ||
+          originalName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() ||
+          'Musik Undangan'
+        ).slice(0, 120),
       },
     };
   } catch (err) {
@@ -557,11 +599,11 @@ export async function handleR2DeleteAudio(params: {
     };
   }
 
-  const signed = signR2Request({
+  const signed = await signR2Request({
     config,
     method: 'DELETE',
     objectKey: key,
-    payloadHash: sha256Hex(''),
+    payloadHash: await sha256Hex(''),
   });
 
   try {
