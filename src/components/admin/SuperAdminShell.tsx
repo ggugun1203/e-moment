@@ -7,6 +7,7 @@ import {
   CreditCard,
   FileText,
   Globe,
+  Handshake,
   Heart,
   Image as ImageIcon,
   Layers,
@@ -23,6 +24,10 @@ import {
 } from 'lucide-react';
 import {
   AdminNavSection,
+  AffiliateCodeDoc,
+  AffiliateCommissionDoc,
+  AffiliatePayoutDoc,
+  AffiliateProfileDoc,
   AiProviderDoc,
   AiUsageLogDoc,
   CouponDoc,
@@ -39,6 +44,10 @@ import {
 import {
   adminFetchAiProviders,
   adminFetchAiUsageLogs,
+  adminFetchAllAffiliateCodes,
+  adminFetchAllAffiliateCommissions,
+  adminFetchAllAffiliatePayouts,
+  adminFetchAllAffiliates,
   adminFetchAllCoupons,
   adminFetchAllInvitations,
   adminFetchAllMedia,
@@ -68,6 +77,7 @@ import {
   AdminPricingPackages,
   AdminWebsiteAndSeo,
 } from './AdminCommerceAndOpsModules';
+import { AdminAffiliateModule } from './AdminAffiliateModule';
 
 interface SuperAdminShellProps {
   user: UserProfile;
@@ -87,6 +97,7 @@ const ADMIN_NAV_ITEMS: Array<{ id: AdminNavSection; label: string; icon: React.C
   { id: 'admin-payments', label: 'Verifikasi Pembayaran', icon: CreditCard },
   { id: 'admin-pricing', label: 'Harga & Paket', icon: BarChart3 },
   { id: 'admin-coupons', label: 'Kupon & Promo', icon: Tag },
+  { id: 'admin-affiliates', label: 'Afiliasi & Komisi (30%)', icon: Handshake },
   { id: 'admin-transactions', label: 'Laporan Transaksi', icon: FileText },
   { id: 'admin-website', label: 'Pengaturan Situs', icon: Globe },
   { id: 'admin-seo', label: 'Manajemen SEO', icon: Search },
@@ -121,25 +132,34 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
   const [adminRoles, setAdminRoles] = useState<
     Array<{ uid: string; email: string; role: 'admin' | 'super_admin'; permissions?: string[] }>
   >([]);
+  const [affiliates, setAffiliates] = useState<AffiliateProfileDoc[]>([]);
+  const [affiliateCodes, setAffiliateCodes] = useState<AffiliateCodeDoc[]>([]);
+  const [affiliateCommissions, setAffiliateCommissions] = useState<AffiliateCommissionDoc[]>([]);
+  const [affiliatePayouts, setAffiliatePayouts] = useState<AffiliatePayoutDoc[]>([]);
 
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [u, inv, tpl, prov, al, pl, pay, cpn, st, med, tkt, lg, adm] = await Promise.all([
-        adminListUsers(),
-        adminFetchAllInvitations(),
-        adminFetchAllTemplates(),
-        adminFetchAiProviders(),
-        adminFetchAiUsageLogs(),
-        fetchSubscriptionPlans(),
-        adminFetchAllPayments(),
-        adminFetchAllCoupons(),
-        fetchPublicPlatformSettings(),
-        adminFetchAllMedia(),
-        adminFetchAllTickets(),
-        adminFetchSystemLogs(),
-        adminListAdminRoles(),
-      ]);
+      const [u, inv, tpl, prov, al, pl, pay, cpn, st, med, tkt, lg, adm, aff, affC, affComm, affPay] =
+        await Promise.all([
+          adminListUsers(),
+          adminFetchAllInvitations(),
+          adminFetchAllTemplates(),
+          adminFetchAiProviders(),
+          adminFetchAiUsageLogs(),
+          fetchSubscriptionPlans(),
+          adminFetchAllPayments(),
+          adminFetchAllCoupons(),
+          fetchPublicPlatformSettings(),
+          adminFetchAllMedia(),
+          adminFetchAllTickets(),
+          adminFetchSystemLogs(),
+          adminListAdminRoles(),
+          adminFetchAllAffiliates().catch(() => [] as AffiliateProfileDoc[]),
+          adminFetchAllAffiliateCodes().catch(() => [] as AffiliateCodeDoc[]),
+          adminFetchAllAffiliateCommissions().catch(() => [] as AffiliateCommissionDoc[]),
+          adminFetchAllAffiliatePayouts().catch(() => [] as AffiliatePayoutDoc[]),
+        ]);
       setUsers(u);
       setInvitations(inv);
       setTemplates(tpl);
@@ -153,6 +173,10 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
       setTickets(tkt);
       setLogs(lg);
       setAdminRoles(adm);
+      setAffiliates(aff);
+      setAffiliateCodes(affC);
+      setAffiliateCommissions(affComm);
+      setAffiliatePayouts(affPay);
     } finally {
       setLoading(false);
     }
@@ -187,11 +211,11 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
     <div className="min-h-screen flex bg-[#FAF7F2] text-[#24201C]">
       {/* Dark Charcoal Admin Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#181614] text-[#EAE2D6] flex flex-col border-r border-[#2E2924] transition-transform lg:translate-x-0 lg:static ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#181614] text-[#EAE2D6] flex flex-col border-r border-[#2E2924] transition-transform lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 ${
           mobileMenu ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="px-5 py-5 border-b border-[#2B2621] flex items-center justify-between">
+        <div className="shrink-0 px-5 py-5 border-b border-[#2B2621] flex items-center justify-between">
           <BrandLogo size="md" variant="gold" subtitle="Konsol Super Admin" />
           <button type="button" onClick={() => setMobileMenu(false)} className="lg:hidden text-[#A89E92]">
             <X className="w-5 h-5" />
@@ -223,7 +247,7 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
           })}
         </nav>
 
-        <div className="p-3 border-t border-[#2B2621]">
+        <div className="shrink-0 p-3 border-t border-[#2B2621] bg-[#181614]">
           <button
             type="button"
             onClick={onExitAdmin}
@@ -332,6 +356,16 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
               )}
               {section === 'admin-coupons' && (
                 <AdminCouponsView coupons={coupons} onRefresh={loadAll} />
+              )}
+              {section === 'admin-affiliates' && (
+                <AdminAffiliateModule
+                  actor={user}
+                  affiliates={affiliates}
+                  affiliateCodes={affiliateCodes}
+                  commissions={affiliateCommissions}
+                  payouts={affiliatePayouts}
+                  onRefresh={loadAll}
+                />
               )}
               {section === 'admin-website' && (
                 <AdminWebsiteAndSeo

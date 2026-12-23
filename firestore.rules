@@ -46,7 +46,7 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'subscriptionTier', 'subscriptionStatus', 'isActive', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'subscriptionTier', 'subscriptionStatus', 'subscriptionExpiresAt', 'favoriteTemplates', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'subscriptionTier', 'subscriptionStatus', 'subscriptionExpiresAt', 'favoriteTemplates', 'referredByCode', 'referredByUid', 'isActive', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
@@ -56,6 +56,8 @@ service cloud.firestore {
         && data.subscriptionStatus in ['active', 'expired', 'suspended', 'trial']
         && isValidOptionalString(data, 'subscriptionExpiresAt', 64)
         && (!('favoriteTemplates' in data) || (data.favoriteTemplates is list && data.favoriteTemplates.size() <= 50 && (data.favoriteTemplates.size() == 0 || data.favoriteTemplates[0] is string)))
+        && isValidOptionalString(data, 'referredByCode', 24)
+        && isValidOptionalString(data, 'referredByUid', 128)
         && data.isActive is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -179,7 +181,7 @@ service cloud.firestore {
 
     function isValidPayment(data) {
       return data.keys().hasAll(['id', 'userId', 'planId', 'targetTier', 'method', 'amountIdr', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'userId', 'userEmail', 'planId', 'targetTier', 'method', 'amountIdr', 'couponCode', 'referenceNote', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'userEmail', 'planId', 'targetTier', 'method', 'amountIdr', 'couponCode', 'referralCode', 'referredByUid', 'referenceNote', 'status', 'createdAt', 'updatedAt'])
         && isValidId(data.id)
         && isValidId(data.userId)
         && isValidOptionalString(data, 'userEmail', 200)
@@ -188,6 +190,8 @@ service cloud.firestore {
         && data.method in ['bank_transfer', 'qris', 'gateway']
         && data.amountIdr is number && data.amountIdr >= 0
         && isValidOptionalString(data, 'couponCode', 40)
+        && isValidOptionalString(data, 'referralCode', 24)
+        && isValidOptionalString(data, 'referredByUid', 128)
         && isValidOptionalString(data, 'referenceNote', 200)
         && data.status in ['pending', 'verified', 'rejected', 'refunded']
         && data.createdAt is timestamp
@@ -290,6 +294,77 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidReferralCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 24 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isValidAffiliateProfile(data) {
+      return data.keys().hasAll(['uid', 'referralCode', 'displayName', 'email', 'commissionRatePercent', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'referralCode', 'displayName', 'email', 'whatsapp', 'bankName', 'bankAccountNumber', 'bankAccountHolder', 'commissionRatePercent', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidReferralCode(data.referralCode)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && isValidOptionalString(data, 'whatsapp', 30)
+        && isValidOptionalString(data, 'bankName', 60)
+        && isValidOptionalString(data, 'bankAccountNumber', 50)
+        && isValidOptionalString(data, 'bankAccountHolder', 120)
+        && data.commissionRatePercent is number && data.commissionRatePercent >= 1 && data.commissionRatePercent <= 70
+        && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAffiliateCode(data) {
+      return data.keys().hasAll(['code', 'affiliateUid', 'displayName', 'commissionRatePercent', 'isActive', 'clicksCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'affiliateUid', 'displayName', 'commissionRatePercent', 'isActive', 'clicksCount', 'createdAt', 'updatedAt'])
+        && isValidReferralCode(data.code)
+        && isValidId(data.affiliateUid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.commissionRatePercent is number && data.commissionRatePercent >= 1 && data.commissionRatePercent <= 70
+        && data.isActive is bool
+        && data.clicksCount is number && data.clicksCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAffiliateCommission(data) {
+      return data.keys().hasAll(['id', 'affiliateUid', 'affiliateCode', 'paymentId', 'buyerUid', 'buyerLabel', 'planTier', 'grossAmountIdr', 'commissionRatePercent', 'commissionAmountIdr', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'affiliateUid', 'affiliateCode', 'paymentId', 'buyerUid', 'buyerLabel', 'planTier', 'grossAmountIdr', 'commissionRatePercent', 'commissionAmountIdr', 'status', 'payoutId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.affiliateUid)
+        && isValidReferralCode(data.affiliateCode)
+        && isValidId(data.paymentId)
+        && isValidId(data.buyerUid)
+        && data.buyerLabel is string && data.buyerLabel.size() >= 1 && data.buyerLabel.size() <= 120
+        && data.planTier in ['free', 'premium', 'enterprise']
+        && data.grossAmountIdr is number && data.grossAmountIdr >= 0
+        && data.commissionRatePercent is number && data.commissionRatePercent >= 1 && data.commissionRatePercent <= 70
+        && data.commissionAmountIdr is number && data.commissionAmountIdr >= 0 && data.commissionAmountIdr <= data.grossAmountIdr
+        && data.status in ['approved', 'paid', 'cancelled']
+        && isValidOptionalString(data, 'payoutId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAffiliatePayout(data) {
+      return data.keys().hasAll(['id', 'affiliateUid', 'affiliateName', 'affiliateCode', 'amountIdr', 'bankName', 'bankAccountNumber', 'bankAccountHolder', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'affiliateUid', 'affiliateName', 'affiliateCode', 'amountIdr', 'bankName', 'bankAccountNumber', 'bankAccountHolder', 'status', 'adminNote', 'proofReference', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.affiliateUid)
+        && data.affiliateName is string && data.affiliateName.size() >= 1 && data.affiliateName.size() <= 120
+        && isValidReferralCode(data.affiliateCode)
+        && data.amountIdr is number && data.amountIdr >= 50000 && data.amountIdr <= 100000000
+        && data.bankName is string && data.bankName.size() >= 2 && data.bankName.size() <= 60
+        && data.bankAccountNumber is string && data.bankAccountNumber.size() >= 4 && data.bankAccountNumber.size() <= 50
+        && data.bankAccountHolder is string && data.bankAccountHolder.size() >= 2 && data.bankAccountHolder.size() <= 120
+        && data.status in ['pending', 'processing', 'paid', 'rejected']
+        && isValidOptionalString(data, 'adminNote', 300)
+        && isValidOptionalString(data, 'proofReference', 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ==================== COLLECTION RULES ====================
 
     match /test/connection {
@@ -309,7 +384,8 @@ service cloud.firestore {
             && incoming().role == (isBootstrappedSuperAdmin() ? 'super_admin' : 'customer')
             && incoming().subscriptionTier == (isBootstrappedSuperAdmin() ? 'enterprise' : 'free')
             && incoming().subscriptionStatus == 'active'
-            && incoming().isActive == true)
+            && incoming().isActive == true
+            && (!('referredByUid' in incoming()) || incoming().referredByUid == '' || incoming().referredByUid != userId))
           || isAdmin()
         );
       allow update: if isValidId(userId) && isVerified()
@@ -494,6 +570,7 @@ service cloud.firestore {
         && incoming().id == paymentId
         && incoming().userId == request.auth.uid
         && incoming().status == 'pending'
+        && (!('referredByUid' in incoming()) || incoming().referredByUid == '' || incoming().referredByUid != request.auth.uid)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(paymentId) && isAdmin()
@@ -617,6 +694,117 @@ service cloud.firestore {
         && incoming().actorUid == request.auth.uid
         && incoming().createdAt == request.time;
       allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // ==================== AFFILIATE PROGRAM (30% REVENUE SHARE) ====================
+
+    match /affiliates/{userId} {
+      allow get: if isValidId(userId) && isVerified() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified()
+        && isValidAffiliateProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (request.auth.uid == userId
+            && incoming().commissionRatePercent == 30
+            && incoming().status == 'active'
+            && existsAfter(/databases/$(database)/documents/affiliateCodes/$(incoming().referralCode)))
+          || isAdmin()
+        );
+      allow update: if isValidId(userId) && isVerified()
+        && isValidAffiliateProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().referralCode == existing().referralCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'whatsapp', 'bankName', 'bankAccountNumber', 'bankAccountHolder', 'commissionRatePercent', 'status', 'updatedAt']))
+          || (request.auth.uid == userId
+            && existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'whatsapp', 'bankName', 'bankAccountNumber', 'bankAccountHolder', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /affiliateCodes/{code} {
+      allow get: if isValidReferralCode(code);
+      allow list: if isAdmin();
+      allow create: if isValidReferralCode(code) && isVerified()
+        && isValidAffiliateCode(incoming())
+        && incoming().code == code
+        && incoming().clicksCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().affiliateUid == request.auth.uid
+            && incoming().commissionRatePercent == 30
+            && incoming().isActive == true
+            && existsAfter(/databases/$(database)/documents/affiliates/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/affiliates/$(request.auth.uid)).data.referralCode == code)
+          || isAdmin()
+        );
+      allow update: if isValidReferralCode(code)
+        && isValidAffiliateCode(incoming())
+        && incoming().code == existing().code
+        && incoming().affiliateUid == existing().affiliateUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'commissionRatePercent', 'isActive', 'clicksCount', 'updatedAt']))
+          || (isVerified() && existing().affiliateUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+          || (existing().isActive == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['clicksCount', 'updatedAt'])
+            && incoming().clicksCount == existing().clicksCount + 1)
+        );
+      allow delete: if isValidReferralCode(code) && isAdmin();
+    }
+
+    match /affiliateCommissions/{commissionId} {
+      allow get: if isValidId(commissionId) && isVerified() && (existing().affiliateUid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().affiliateUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(commissionId) && isAdmin()
+        && isValidAffiliateCommission(incoming())
+        && incoming().id == commissionId
+        && commissionId == 'comm_' + incoming().paymentId
+        && incoming().affiliateUid != incoming().buyerUid
+        && incoming().status == 'approved'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(commissionId) && isAdmin()
+        && isValidAffiliateCommission(incoming())
+        && incoming().id == existing().id
+        && incoming().affiliateUid == existing().affiliateUid
+        && incoming().paymentId == existing().paymentId
+        && incoming().buyerUid == existing().buyerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'payoutId', 'updatedAt']);
+      allow delete: if isValidId(commissionId) && isAdmin();
+    }
+
+    match /affiliatePayouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isVerified() && (existing().affiliateUid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().affiliateUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(payoutId) && isVerified()
+        && isValidAffiliatePayout(incoming())
+        && incoming().id == payoutId
+        && incoming().affiliateUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/affiliates/$(request.auth.uid))
+        && get(/databases/$(database)/documents/affiliates/$(request.auth.uid)).data.status == 'active';
+      allow update: if isValidId(payoutId) && isAdmin()
+        && isValidAffiliatePayout(incoming())
+        && incoming().id == existing().id
+        && incoming().affiliateUid == existing().affiliateUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'proofReference', 'updatedAt']);
+      allow delete: if isValidId(payoutId) && isAdmin();
     }
   }
 }

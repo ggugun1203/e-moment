@@ -6,6 +6,7 @@ import {
   CreditCard,
   Crown,
   Edit3,
+  Handshake,
   Heart,
   HelpCircle,
   Image as ImageIcon,
@@ -38,6 +39,7 @@ import {
   testFirestoreConnection,
 } from './lib/firebase';
 import {
+  captureReferralFromUrl,
   createInvitationProject,
   deleteInvitationProject,
   ensureUserProfile,
@@ -73,6 +75,7 @@ import {
   HelpCenterView,
   SubscriptionBillingView,
 } from './components/billing/BillingAndAccountView';
+import { AffiliateProgramView } from './components/affiliate/AffiliateProgramView';
 import { SuperAdminShell } from './components/admin/SuperAdminShell';
 import { ConfirmDialog } from './components/ui/ConfirmDialog';
 import { BrandLogo } from './components/ui/BrandLogo';
@@ -94,6 +97,7 @@ const CUSTOMER_NAV: Array<{
   { id: 'gallery', label: 'Galeri Foto', icon: ImageIcon },
   { id: 'analytics', label: 'Analitik', icon: BarChart3 },
   { id: 'billing', label: 'Langganan & Tagihan', icon: CreditCard },
+  { id: 'affiliate', label: 'Program Afiliasi', icon: Handshake },
   { id: 'settings', label: 'Pengaturan', icon: Settings },
   { id: 'help', label: 'Pusat Bantuan', icon: HelpCircle },
 ];
@@ -167,9 +171,10 @@ function AppInner() {
     }
   };
 
-  // Startup Firestore connectivity probe
+  // Startup Firestore connectivity probe + referral code attribution (?ref=CODE)
   useEffect(() => {
     testFirestoreConnection();
+    captureReferralFromUrl().catch(() => {});
   }, []);
 
   // Browser back/forward route sync
@@ -450,12 +455,12 @@ function AppInner() {
     <div className="min-h-screen w-full overflow-x-clip flex bg-[#FAF7F2] text-[#24201C]">
       {/* Dark Charcoal Navigation Sidebar (Reference Visual Direction) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#1E1B18] text-[#EAE2D6] flex flex-col border-r border-[#302B26] transition-transform lg:translate-x-0 lg:static ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#1E1B18] text-[#EAE2D6] flex flex-col border-r border-[#302B26] transition-transform lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand Header */}
-        <div className="px-5 py-5 flex items-center justify-between border-b border-[#2D2823]">
+        <div className="shrink-0 px-5 py-5 flex items-center justify-between border-b border-[#2D2823]">
           <BrandLogo size="md" variant="light" subtitle="Undangan Pernikahan" />
           <button
             type="button"
@@ -494,7 +499,7 @@ function AppInner() {
         </nav>
 
         {/* Bottom Upgrade & Role Switcher */}
-        <div className="p-3.5 space-y-3 border-t border-[#2D2823]">
+        <div className="shrink-0 p-3.5 space-y-3 border-t border-[#2D2823] bg-[#1E1B18]">
           {user.subscriptionTier === 'free' && (
             <div className="p-3.5 rounded-xl bg-[#27231F] border border-[#3E352B] text-center space-y-2">
               <Crown className="w-5 h-5 text-[#DFBA74] mx-auto" />
@@ -815,6 +820,13 @@ function AppInner() {
             <SubscriptionBillingView
               user={user}
               plans={plans}
+              platformSettings={platformSettings}
+            />
+          )}
+
+          {activeNav === 'affiliate' && (
+            <AffiliateProgramView
+              user={user}
               platformSettings={platformSettings}
             />
           )}

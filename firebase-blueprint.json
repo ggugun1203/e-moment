@@ -14,6 +14,8 @@
         "subscriptionStatus": { "type": "string", "enum": ["active", "expired", "suspended", "trial"] },
         "subscriptionExpiresAt": { "type": "string", "maxLength": 64 },
         "favoriteTemplates": { "type": "array", "description": "Up to 50 favorite template IDs." },
+        "referredByCode": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9_\\-]*$" },
+        "referredByUid": { "type": "string", "maxLength": 128 },
         "isActive": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -170,6 +172,8 @@
         "method": { "type": "string", "enum": ["bank_transfer", "qris", "gateway"] },
         "amountIdr": { "type": "number" },
         "couponCode": { "type": "string", "maxLength": 40 },
+        "referralCode": { "type": "string", "maxLength": 24 },
+        "referredByUid": { "type": "string", "maxLength": 128 },
         "referenceNote": { "type": "string", "maxLength": 200 },
         "status": { "type": "string", "enum": ["pending", "verified", "rejected", "refunded"] },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -293,6 +297,85 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "actorUid", "level", "action", "details", "createdAt"]
+    },
+    "AffiliateProfile": {
+      "title": "AffiliateProfile",
+      "description": "Private affiliate partner profile including payout bank account details (PII restricted to owner and admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referralCode": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "bankName": { "type": "string", "maxLength": 60 },
+        "bankAccountNumber": { "type": "string", "maxLength": 50 },
+        "bankAccountHolder": { "type": "string", "maxLength": 120 },
+        "commissionRatePercent": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "referralCode", "displayName", "email", "commissionRatePercent", "status", "createdAt", "updatedAt"]
+    },
+    "AffiliateCode": {
+      "title": "AffiliateCode",
+      "description": "Public non-PII lookup document mapping a referral code to its affiliate owner and click counter.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "affiliateUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "commissionRatePercent": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "clicksCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "affiliateUid", "displayName", "commissionRatePercent", "isActive", "clicksCount", "createdAt", "updatedAt"]
+    },
+    "AffiliateCommission": {
+      "title": "AffiliateCommission",
+      "description": "Admin-verified 30% revenue-sharing commission record generated when a referred payment is verified.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "affiliateUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "affiliateCode": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "paymentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerLabel": { "type": "string", "maxLength": 120 },
+        "planTier": { "type": "string", "enum": ["free", "premium", "enterprise"] },
+        "grossAmountIdr": { "type": "number" },
+        "commissionRatePercent": { "type": "number" },
+        "commissionAmountIdr": { "type": "number" },
+        "status": { "type": "string", "enum": ["approved", "paid", "cancelled"] },
+        "payoutId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "affiliateUid", "affiliateCode", "paymentId", "buyerUid", "buyerLabel", "planTier", "grossAmountIdr", "commissionRatePercent", "commissionAmountIdr", "status", "createdAt", "updatedAt"]
+    },
+    "AffiliatePayout": {
+      "title": "AffiliatePayout",
+      "description": "Withdrawal request submitted by an affiliate partner and fulfilled by Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "affiliateUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "affiliateName": { "type": "string", "maxLength": 120 },
+        "affiliateCode": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "amountIdr": { "type": "number" },
+        "bankName": { "type": "string", "maxLength": 60 },
+        "bankAccountNumber": { "type": "string", "maxLength": 50 },
+        "bankAccountHolder": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "processing", "paid", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "proofReference": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "affiliateUid", "affiliateName", "affiliateCode", "amountIdr", "bankName", "bankAccountNumber", "bankAccountHolder", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -359,6 +442,22 @@
     "/systemLogs/{logId}": {
       "schema": { "$ref": "#/entities/SystemLog" },
       "description": "Super Admin system and audit logs."
+    },
+    "/affiliates/{userId}": {
+      "schema": { "$ref": "#/entities/AffiliateProfile" },
+      "description": "Private affiliate partner profiles with bank payout info isolated to owner and admin."
+    },
+    "/affiliateCodes/{code}": {
+      "schema": { "$ref": "#/entities/AffiliateCode" },
+      "description": "Public non-PII referral code directory for attribution lookup and click counting."
+    },
+    "/affiliateCommissions/{commissionId}": {
+      "schema": { "$ref": "#/entities/AffiliateCommission" },
+      "description": "Admin-verified 30% revenue-sharing commission ledger."
+    },
+    "/affiliatePayouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/AffiliatePayout" },
+      "description": "Affiliate commission payout requests reviewed and settled by Super Admin."
     }
   }
 }

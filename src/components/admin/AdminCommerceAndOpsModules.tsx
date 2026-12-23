@@ -22,9 +22,11 @@ import {
 } from '../../types';
 import { formatIdr } from '../../services/apiClient';
 import {
+  adminCancelCommissionForPayment,
   adminCreateSystemLog,
   adminDeleteCoupon,
   adminGrantAdminRole,
+  adminRecordCommissionForVerifiedPayment,
   adminReplyTicket,
   adminRevokeAdminRole,
   adminSaveCoupon,
@@ -74,6 +76,7 @@ export const AdminPaymentsAndSubs: React.FC<{
     setBusyId(p.id);
     try {
       await adminUpdatePaymentStatus(p.id, nextStatus);
+      let commDetail = '';
       if (nextStatus === 'verified') {
         const exp = new Date();
         exp.setDate(exp.getDate() + (p.targetTier === 'enterprise' ? 365 : 180));
@@ -82,13 +85,19 @@ export const AdminPaymentsAndSubs: React.FC<{
           subscriptionStatus: 'active',
           subscriptionExpiresAt: exp.toISOString().slice(0, 10),
         });
+        const comm = await adminRecordCommissionForVerifiedPayment(p);
+        if (comm) {
+          commDetail = ` · Komisi afiliasi ${comm.commissionRatePercent}% (${formatIdr(comm.commissionAmountIdr)}) dicatat untuk ${comm.affiliateCode}`;
+        }
+      } else if (nextStatus === 'rejected' || nextStatus === 'refunded') {
+        await adminCancelCommissionForPayment(p.id);
       }
       await adminCreateSystemLog({
         actorUid: actor.uid,
         actorEmail: actor.email,
         level: 'info',
         action: `PAYMENT_${nextStatus.toUpperCase()}`,
-        details: `Pembayaran ${p.id} (${formatIdr(p.amountIdr)}) ditandai ${ADMIN_STATUS_LABEL_ID[nextStatus] || nextStatus}`,
+        details: `Pembayaran ${p.id} (${formatIdr(p.amountIdr)}) ditandai ${ADMIN_STATUS_LABEL_ID[nextStatus] || nextStatus}${commDetail}`,
       });
       await onRefresh();
     } finally {
@@ -269,6 +278,11 @@ export const AdminPaymentsAndSubs: React.FC<{
                   <td className="py-3 px-4">
                     <p className="font-medium text-[#24201C]">{p.userEmail || p.userId}</p>
                     <p className="text-[11px] text-[#8C8073]">{p.referenceNote || p.id}</p>
+                    {p.referralCode && (
+                      <p className="text-[11px] text-[#1F7A4D] font-medium mt-0.5">
+                        Referral: {p.referralCode} · Komisi 30% ({formatIdr(Math.round(p.amountIdr * 0.3))})
+                      </p>
+                    )}
                   </td>
                   <td className="py-3 px-4 uppercase">
                     {p.targetTier} · {ADMIN_METHOD_LABEL_ID[p.method] || p.method.replace('_', ' ')}

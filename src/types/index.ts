@@ -364,6 +364,8 @@ export interface UserProfile {
   subscriptionStatus: SubscriptionStatus;
   subscriptionExpiresAt?: string;
   favoriteTemplates?: string[];
+  referredByCode?: string;
+  referredByUid?: string;
   isActive: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -395,8 +397,69 @@ export interface PaymentDoc {
   method: 'bank_transfer' | 'qris' | 'gateway';
   amountIdr: number;
   couponCode?: string;
+  referralCode?: string;
+  referredByUid?: string;
   referenceNote?: string;
   status: 'pending' | 'verified' | 'rejected' | 'refunded';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AffiliateProfileDoc {
+  uid: string;
+  referralCode: string;
+  displayName: string;
+  email: string;
+  whatsapp?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankAccountHolder?: string;
+  commissionRatePercent: number;
+  status: 'active' | 'suspended';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AffiliateCodeDoc {
+  code: string;
+  affiliateUid: string;
+  displayName: string;
+  commissionRatePercent: number;
+  isActive: boolean;
+  clicksCount: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AffiliateCommissionDoc {
+  id: string;
+  affiliateUid: string;
+  affiliateCode: string;
+  paymentId: string;
+  buyerUid: string;
+  buyerLabel: string;
+  planTier: SubscriptionTier;
+  grossAmountIdr: number;
+  commissionRatePercent: number;
+  commissionAmountIdr: number;
+  status: 'approved' | 'paid' | 'cancelled';
+  payoutId?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AffiliatePayoutDoc {
+  id: string;
+  affiliateUid: string;
+  affiliateName: string;
+  affiliateCode: string;
+  amountIdr: number;
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+  status: 'pending' | 'processing' | 'paid' | 'rejected';
+  adminNote?: string;
+  proofReference?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -543,6 +606,7 @@ export type CustomerNavSection =
   | 'gallery'
   | 'analytics'
   | 'billing'
+  | 'affiliate'
   | 'settings'
   | 'help';
 
@@ -557,6 +621,7 @@ export type AdminNavSection =
   | 'admin-payments'
   | 'admin-pricing'
   | 'admin-coupons'
+  | 'admin-affiliates'
   | 'admin-transactions'
   | 'admin-website'
   | 'admin-seo'

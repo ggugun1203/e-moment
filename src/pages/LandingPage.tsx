@@ -16,6 +16,7 @@ import { TEMPLATE_CATEGORY_LABELS } from '../data/templateRegistry';
 import { DEFAULT_INVITATION_SECTIONS, createDefaultInvitationContent } from '../data/defaultData';
 import { formatIdr } from '../services/apiClient';
 import { BrandLogo } from '../components/ui/BrandLogo';
+import { GENERATED_ASSETS } from '../lib/assets';
 import { TemplateSplashThumbnail } from '../components/templates/TemplateSplashThumbnail';
 import { InvitationRenderer } from '../components/invitation/InvitationRenderer';
 
@@ -146,6 +147,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <a href="#harga" className="hover:text-[#1C1917] transition-colors whitespace-nowrap">
               Paket Harga
             </a>
+            <a href="#afiliasi" className="hover:text-[#1C1917] transition-colors whitespace-nowrap">
+              Afiliasi
+            </a>
             <a href="#faq" className="hover:text-[#1C1917] transition-colors whitespace-nowrap">
               FAQ
             </a>
@@ -179,6 +183,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               { href: '#tema', label: 'Koleksi Tema' },
               { href: '#fitur', label: 'Keunggulan' },
               { href: '#harga', label: 'Paket Harga' },
+              { href: '#afiliasi', label: 'Program Afiliasi' },
               { href: '#faq', label: 'FAQ' },
             ].map((item) => (
               <a
@@ -433,6 +438,63 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      {/* ==================== BANNER PROMOSI UNDANGAN DIGITAL ==================== */}
+      <section className="max-w-7xl mx-auto px-5 sm:px-8 pb-16 sm:pb-24">
+        <div className="relative rounded-3xl overflow-hidden border border-[#E4D9C7] bg-[#F3ECE1] min-h-[340px] sm:min-h-[400px] flex items-center">
+          <img
+            src={GENERATED_ASSETS.promoInvitationBanner}
+            alt="Ilustrasi undangan pernikahan digital e-Moment dengan amplop segel emas dan bunga mawar putih"
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-right"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#FAF7F2]/96 via-[#FAF7F2]/88 to-[#FAF7F2]/18 sm:to-transparent"
+          />
+          <div className="relative z-10 w-full max-w-xl p-7 sm:p-12 lg:p-14 space-y-5">
+            <p className="text-xs font-semibold tracking-[0.22em] uppercase text-[#9A7136]">
+              Promosi Undangan Digital · Siap Terbit dalam Menit
+            </p>
+            <h2
+              className="font-serif text-2xl sm:text-4xl font-semibold text-[#1C1917] leading-[1.12]"
+              style={{ textWrap: 'balance' }}
+            >
+              Satu Tautan Elegan untuk Semua Momen Bahagia Anda
+            </h2>
+            <p className="text-sm text-[#4F473E] leading-relaxed">
+              Mulai gratis tanpa kartu kredit. Sesuaikan foto, kisah cinta, musik latar, amplop
+              digital, dan kirim link dengan nama setiap tamu langsung lewat WhatsApp.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B6156]">
+              <span>{templates.length}+ Tema Eksklusif</span>
+              <span aria-hidden="true">·</span>
+              <span>RSVP Real-time</span>
+              <span aria-hidden="true">·</span>
+              <span>Siap untuk HP &amp; Desktop</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="px-6 py-3 rounded-xl bg-[#1C1917] hover:bg-[#322C27] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <span>Buat Undangan Sekarang</span>
+                <ArrowRight className="w-4 h-4 text-[#DFBA74]" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenDemo}
+                className="px-4 py-3 text-sm font-medium text-[#1C1917] hover:text-[#9A7136] underline underline-offset-4 transition-colors whitespace-nowrap"
+              >
+                Lihat Demo Langsung
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ==================== KEUNGGULAN BENTO ==================== */}
       <section id="fitur" className="bg-[#F3ECE1] border-y border-[#E5DAC8] py-16 sm:py-24">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
@@ -620,6 +682,82 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      {/* ==================== BANNER PROGRAM AFILIASI 30% ==================== */}
+      <section id="afiliasi" className="max-w-7xl mx-auto px-5 sm:px-8 pb-16 sm:pb-24">
+        <div className="rounded-3xl overflow-hidden bg-[#1C1917] text-[#FAF7F2] border border-[#342D26] grid grid-cols-1 lg:grid-cols-12 items-stretch">
+          <div className="lg:col-span-7 p-7 sm:p-12 lg:p-14 flex flex-col justify-center space-y-5">
+            <p className="text-xs font-semibold tracking-[0.22em] uppercase text-[#DFBA74]">
+              Program Kemitraan &amp; Afiliasi · Bagi Hasil 30%
+            </p>
+            <h2
+              className="font-serif text-2xl sm:text-4xl font-semibold text-white leading-[1.12]"
+              style={{ textWrap: 'balance' }}
+            >
+              Rekomendasikan e-Moment, Terima Komisi 30% Setiap Transaksi
+            </h2>
+            <p className="text-sm text-[#CFC5B8] leading-relaxed max-w-xl">
+              Cocok untuk wedding organizer, fotografer, vendor dekorasi, maupun kreator konten.
+              Cukup bagikan tautan referral unik Anda — setiap pembayaran langganan yang
+              terverifikasi otomatis menambah saldo komisi Anda.
+            </p>
+
+            <div className="grid grid-cols-3 gap-4 pt-2 pb-1 border-t border-white/12 max-w-md">
+              <div>
+                <p className="font-serif text-2xl sm:text-3xl font-semibold text-[#DFBA74] tabular-nums">
+                  30%
+                </p>
+                <p className="text-xs text-[#BDB2A5] mt-0.5">Bagi Hasil</p>
+              </div>
+              <div>
+                <p className="font-serif text-2xl sm:text-3xl font-semibold text-white tabular-nums">
+                  Rp 50rb
+                </p>
+                <p className="text-xs text-[#BDB2A5] mt-0.5">Minimal Tarik</p>
+              </div>
+              <div>
+                <p className="font-serif text-2xl sm:text-3xl font-semibold text-white">
+                  Gratis
+                </p>
+                <p className="text-xs text-[#BDB2A5] mt-0.5">Biaya Daftar</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="px-6 py-3 rounded-xl bg-[#DFBA74] hover:bg-[#CFA75E] text-[#1C1917] text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <span>Gabung Program Afiliasi</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <span className="text-xs text-[#A89E92]">
+                Pantau klik, komisi, dan pencairan langsung dari dasbor
+              </span>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 relative min-h-[260px] sm:min-h-[320px] lg:min-h-0 bg-[#27221D]">
+            <img
+              src={GENERATED_ASSETS.promoAffiliatePhoto}
+              alt="Meja kerja kemitraan e-Moment dengan laptop, kartu undangan berlapis emas, dan pena kuningan"
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-center lg:absolute lg:inset-0"
+            />
+            <div
+              aria-hidden="true"
+              className="hidden lg:block absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-[#1C1917] to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="lg:hidden absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#1C1917] to-transparent"
+            />
+          </div>
+        </div>
+      </section>
+
       {/* ==================== FAQ ==================== */}
       <section id="faq" className="bg-[#FFFDF9] border-t border-[#E7DEC9] py-16 sm:py-24">
         <div className="max-w-3xl mx-auto px-5 sm:px-8">
@@ -693,6 +831,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </a>
             <a href="#harga" className="hover:text-white transition-colors">
               Harga
+            </a>
+            <a href="#afiliasi" className="hover:text-white transition-colors">
+              Afiliasi
             </a>
             {supportWa && (
               <a

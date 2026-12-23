@@ -65,6 +65,8 @@ export const GENERATED_ASSETS = {
   refIvoryLanternBg: '/src/assets/images/ref_ivory_lantern_bg_1798003015062.jpg',
   refPhinisiBlushBg: '/src/assets/images/ref_phinisi_blush_bg_1798003015429.jpg',
   refNoirGoldFloralCorner: '/src/assets/images/ref_noir_gold_floral_corner_transparent.png',
+  promoInvitationBanner: '/src/assets/images/promo_invitation_banner.jpg',
+  promoAffiliatePhoto: '/src/assets/images/promo_affiliate_photo.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [

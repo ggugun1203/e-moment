@@ -24,8 +24,10 @@ import {
   fetchActiveCoupons,
   fetchUserPayments,
   fetchUserTickets,
+  lookupAffiliateCode,
   updateOwnUserProfile,
 } from '../../services/firestoreService';
+import { getStoredReferral, normalizeReferralCode } from '../../lib/affiliate';
 
 // ==================== SUBSCRIPTION & BILLING ====================
 
@@ -63,6 +65,13 @@ export const SubscriptionBillingView: React.FC<{
   const [method, setMethod] = useState<'bank_transfer' | 'qris' | 'gateway'>('bank_transfer');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<CouponDoc | null>(null);
+  const [referralInput, setReferralInput] = useState('');
+  const [appliedRef, setAppliedRef] = useState<{
+    code: string;
+    affiliateUid: string;
+    displayName?: string;
+  } | null>(null);
+  const [refChecking, setRefChecking] = useState(false);
   const [referenceNote, setReferenceNote] = useState('');
   const [coupons, setCoupons] = useState<CouponDoc[]>([]);
   const [payments, setPayments] = useState<PaymentDoc[]>([]);
@@ -79,6 +88,23 @@ export const SubscriptionBillingView: React.FC<{
     loadBilling().catch(() => {});
   }, [user.uid]);
 
+  useEffect(() => {
+    if (user.referredByCode && user.referredByUid && user.referredByUid !== user.uid) {
+      setAppliedRef({ code: user.referredByCode, affiliateUid: user.referredByUid });
+      setReferralInput(user.referredByCode);
+      return;
+    }
+    const stored = getStoredReferral();
+    if (stored && stored.affiliateUid !== user.uid) {
+      setAppliedRef({
+        code: stored.code,
+        affiliateUid: stored.affiliateUid,
+        displayName: stored.displayName,
+      });
+      setReferralInput(stored.code);
+    }
+  }, [user.uid, user.referredByCode, user.referredByUid]);
+
   const handleApplyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
     const match = coupons.find((c) => c.code.toUpperCase() === code && c.isActive && c.usedCount < c.maxUses);
@@ -89,6 +115,40 @@ export const SubscriptionBillingView: React.FC<{
     }
     setAppliedCoupon(match);
     setNotice({ type: 'success', text: `Kupon ${match.code} berhasil diterapkan (diskon ${match.discountPercent}%).` });
+  };
+
+  const handleApplyReferral = async () => {
+    const clean = normalizeReferralCode(referralInput);
+    if (!clean) {
+      setAppliedRef(null);
+      return;
+    }
+    setRefChecking(true);
+    setNotice(null);
+    try {
+      const info = await lookupAffiliateCode(clean);
+      if (!info || !info.isActive) {
+        setAppliedRef(null);
+        setNotice({ type: 'error', text: `Kode referral "${clean}" tidak ditemukan atau tidak aktif.` });
+        return;
+      }
+      if (info.affiliateUid === user.uid) {
+        setAppliedRef(null);
+        setNotice({ type: 'error', text: 'Anda tidak dapat menggunakan kode referral milik sendiri.' });
+        return;
+      }
+      setAppliedRef({
+        code: info.code,
+        affiliateUid: info.affiliateUid,
+        displayName: info.displayName,
+      });
+      setNotice({
+        type: 'success',
+        text: `Kode referral ${info.code} (${info.displayName}) berhasil diterapkan.`,
+      });
+    } finally {
+      setRefChecking(false);
+    }
   };
 
   const finalAmount = selectedPlan
@@ -114,6 +174,8 @@ export const SubscriptionBillingView: React.FC<{
         method,
         amountIdr: finalAmount,
         couponCode: appliedCoupon?.code || '',
+        referralCode: appliedRef?.code || '',
+        referredByUid: appliedRef?.affiliateUid || '',
         referenceNote: referenceNote.trim() || `Dikirim via ${METHOD_LABEL_ID[method] || method}`,
       });
       await loadBilling();
@@ -271,7 +333,7 @@ export const SubscriptionBillingView: React.FC<{
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div>
               <label className="block font-medium text-[#595047] mb-1">Kode Promo / Kupon</label>
               <div className="flex gap-2">
@@ -280,16 +342,41 @@ export const SubscriptionBillingView: React.FC<{
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value)}
                   placeholder="Masukkan kode kupon"
-                  className="flex-1 px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white uppercase"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white uppercase"
                 />
                 <button
                   type="button"
                   onClick={handleApplyCoupon}
-                  className="px-3.5 py-2 rounded-xl border border-[#E4D9C7] bg-white font-medium inline-flex items-center gap-1"
+                  className="px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white font-medium inline-flex items-center gap-1 shrink-0"
                 >
-                  <Tag className="w-3.5 h-3.5" /> Terapkan
+                  <Tag className="w-3.5 h-3.5" /> Pakai
                 </button>
               </div>
+            </div>
+            <div>
+              <label className="block font-medium text-[#595047] mb-1">Kode Referral Mitra (Opsional)</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={referralInput}
+                  onChange={(e) => setReferralInput(e.target.value.toUpperCase())}
+                  placeholder="cth. RIZKY8F2A"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white uppercase"
+                />
+                <button
+                  type="button"
+                  disabled={refChecking}
+                  onClick={handleApplyReferral}
+                  className="px-3 py-2 rounded-xl border border-[#E4D9C7] bg-white font-medium shrink-0"
+                >
+                  {refChecking ? '...' : 'Cek'}
+                </button>
+              </div>
+              {appliedRef && (
+                <p className="text-[11px] text-[#1F7A4D] mt-1">
+                  Direferensikan oleh {appliedRef.displayName || appliedRef.code} ({appliedRef.code})
+                </p>
+              )}
             </div>
             <div>
               <label className="block font-medium text-[#595047] mb-1">Referensi Transfer / Nama Pengirim</label>

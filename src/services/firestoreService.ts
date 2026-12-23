@@ -11,6 +11,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   BOOTSTRAPPED_SUPER_ADMIN_EMAIL,
@@ -27,6 +28,10 @@ import {
 } from '../data/defaultData';
 import { INITIAL_TEMPLATES } from '../data/templateRegistry';
 import {
+  AffiliateCodeDoc,
+  AffiliateCommissionDoc,
+  AffiliatePayoutDoc,
+  AffiliateProfileDoc,
   AiProviderDoc,
   AiUsageLogDoc,
   CouponDoc,
@@ -43,6 +48,17 @@ import {
   UserProfile,
   WishDoc,
 } from '../types';
+import {
+  AFFILIATE_DEFAULT_RATE,
+  AFFILIATE_MIN_PAYOUT_IDR,
+  getStoredReferral,
+  isValidReferralCodeFormat,
+  maskBuyerEmail,
+  normalizeReferralCode,
+  readRefCodeFromUrl,
+  saveStoredReferral,
+  shouldRecordReferralClick,
+} from '../lib/affiliate';
 
 export function makeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 9);
@@ -77,6 +93,9 @@ export async function ensureUserProfile(authUser: {
     }
 
     const isSuperAdmin = authUser.email === BOOTSTRAPPED_SUPER_ADMIN_EMAIL;
+    const storedRef = getStoredReferral();
+    const validRef =
+      storedRef && storedRef.affiliateUid !== authUser.uid ? storedRef : null;
     const newProfile: UserProfile = {
       uid: authUser.uid,
       email: (authUser.email || 'user@e-moment.web.id').slice(0, 200),
@@ -87,6 +106,12 @@ export async function ensureUserProfile(authUser: {
       subscriptionStatus: 'active',
       subscriptionExpiresAt: isSuperAdmin ? '2028-12-31' : '',
       favoriteTemplates: ['tpl-classic-ivory'],
+      ...(validRef
+        ? {
+            referredByCode: validRef.code.slice(0, 24),
+            referredByUid: validRef.affiliateUid.slice(0, 128),
+          }
+        : {}),
       isActive: true,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -609,9 +634,18 @@ export async function createPendingPayment(params: {
   method: 'bank_transfer' | 'qris' | 'gateway';
   amountIdr: number;
   couponCode?: string;
+  referralCode?: string;
+  referredByUid?: string;
   referenceNote?: string;
 }): Promise<PaymentDoc> {
   const id = makeId('pay');
+  const safeRefUid =
+    params.referredByUid && params.referredByUid !== params.userId
+      ? params.referredByUid.slice(0, 128)
+      : '';
+  const safeRefCode = safeRefUid && params.referralCode
+    ? normalizeReferralCode(params.referralCode)
+    : '';
   const docData: PaymentDoc = {
     id,
     userId: params.userId,
@@ -621,6 +655,9 @@ export async function createPendingPayment(params: {
     method: params.method,
     amountIdr: Math.max(0, Number(params.amountIdr) || 0),
     couponCode: (params.couponCode || '').slice(0, 40),
+    ...(safeRefCode && safeRefUid
+      ? { referralCode: safeRefCode, referredByUid: safeRefUid }
+      : {}),
     referenceNote: (params.referenceNote || '').slice(0, 200),
     status: 'pending',
     createdAt: serverTimestamp(),
@@ -975,5 +1012,384 @@ export async function adminRevokeAdminRole(uid: string): Promise<void> {
     await deleteDoc(doc(db, 'admins', uid));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `admins/${uid}`);
+  }
+}
+
+// ==================== AFFILIATE PROGRAM (30% REVENUE SHARE) ====================
+
+export async function lookupAffiliateCode(rawCode: string): Promise<AffiliateCodeDoc | null> {
+  const code = normalizeReferralCode(rawCode);
+  if (!isValidReferralCodeFormat(code)) return null;
+  try {
+    const snap = await getDoc(doc(db, 'affiliateCodes', code));
+    if (!snap.exists()) return null;
+    return snap.data() as AffiliateCodeDoc;
+  } catch {
+    return null;
+  }
+}
+
+export async function captureReferralFromUrl(): Promise<AffiliateCodeDoc | null> {
+  const code = readRefCodeFromUrl();
+  if (!code) return null;
+  const info = await lookupAffiliateCode(code);
+  if (!info || !info.isActive) return null;
+
+  saveStoredReferral({
+    code: info.code,
+    affiliateUid: info.affiliateUid,
+    displayName: info.displayName,
+    capturedAt: new Date().toISOString(),
+  });
+
+  if (shouldRecordReferralClick(info.code)) {
+    try {
+      await updateDoc(doc(db, 'affiliateCodes', info.code), {
+        clicksCount: (Number(info.clicksCount) || 0) + 1,
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      // Non-blocking click increment
+    }
+  }
+  return info;
+}
+
+export async function fetchMyAffiliateProfile(uid: string): Promise<AffiliateProfileDoc | null> {
+  const path = `affiliates/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'affiliates', uid));
+    if (!snap.exists()) return null;
+    return snap.data() as AffiliateProfileDoc;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function fetchMyAffiliateCode(code: string): Promise<AffiliateCodeDoc | null> {
+  const clean = normalizeReferralCode(code);
+  if (!isValidReferralCodeFormat(clean)) return null;
+  try {
+    const snap = await getDoc(doc(db, 'affiliateCodes', clean));
+    if (!snap.exists()) return null;
+    return snap.data() as AffiliateCodeDoc;
+  } catch {
+    return null;
+  }
+}
+
+export async function registerAsAffiliate(params: {
+  uid: string;
+  email: string;
+  displayName: string;
+  referralCode: string;
+  whatsapp?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankAccountHolder?: string;
+}): Promise<AffiliateProfileDoc> {
+  const code = normalizeReferralCode(params.referralCode);
+  if (!isValidReferralCodeFormat(code)) {
+    throw new Error('Kode referral harus 4–24 karakter (huruf besar, angka, garis bawah, atau tanda hubung).');
+  }
+
+  const existingCode = await lookupAffiliateCode(code);
+  if (existingCode) {
+    throw new Error(`Kode referral "${code}" sudah digunakan mitra lain. Silakan pilih kode lain.`);
+  }
+
+  const profileData: AffiliateProfileDoc = {
+    uid: params.uid,
+    referralCode: code,
+    displayName: params.displayName.trim().slice(0, 120) || 'Mitra e-Moment',
+    email: params.email.trim().slice(0, 200),
+    whatsapp: (params.whatsapp || '').trim().slice(0, 30),
+    bankName: (params.bankName || '').trim().slice(0, 60),
+    bankAccountNumber: (params.bankAccountNumber || '').trim().slice(0, 50),
+    bankAccountHolder: (params.bankAccountHolder || '').trim().slice(0, 120),
+    commissionRatePercent: AFFILIATE_DEFAULT_RATE,
+    status: 'active',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  const codeData: AffiliateCodeDoc = {
+    code,
+    affiliateUid: params.uid,
+    displayName: profileData.displayName,
+    commissionRatePercent: AFFILIATE_DEFAULT_RATE,
+    isActive: true,
+    clicksCount: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'affiliates', params.uid), profileData);
+    batch.set(doc(db, 'affiliateCodes', code), codeData);
+    await batch.commit();
+    return profileData;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `affiliates/${params.uid}`);
+  }
+}
+
+export async function updateMyAffiliateProfile(
+  uid: string,
+  referralCode: string,
+  updates: Partial<Pick<AffiliateProfileDoc, 'displayName' | 'whatsapp' | 'bankName' | 'bankAccountNumber' | 'bankAccountHolder'>>
+): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    const profilePayload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (updates.displayName !== undefined) {
+      profilePayload.displayName = updates.displayName.trim().slice(0, 120) || 'Mitra e-Moment';
+    }
+    if (updates.whatsapp !== undefined) profilePayload.whatsapp = updates.whatsapp.trim().slice(0, 30);
+    if (updates.bankName !== undefined) profilePayload.bankName = updates.bankName.trim().slice(0, 60);
+    if (updates.bankAccountNumber !== undefined) {
+      profilePayload.bankAccountNumber = updates.bankAccountNumber.trim().slice(0, 50);
+    }
+    if (updates.bankAccountHolder !== undefined) {
+      profilePayload.bankAccountHolder = updates.bankAccountHolder.trim().slice(0, 120);
+    }
+    batch.update(doc(db, 'affiliates', uid), profilePayload);
+    if (updates.displayName !== undefined && isValidReferralCodeFormat(referralCode)) {
+      batch.update(doc(db, 'affiliateCodes', referralCode), {
+        displayName: updates.displayName.trim().slice(0, 120) || 'Mitra e-Moment',
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `affiliates/${uid}`);
+  }
+}
+
+export async function fetchMyAffiliateCommissions(uid: string): Promise<AffiliateCommissionDoc[]> {
+  try {
+    const q = query(
+      collection(db, 'affiliateCommissions'),
+      where('affiliateUid', '==', uid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as AffiliateCommissionDoc);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'affiliateCommissions');
+  }
+}
+
+export async function fetchMyAffiliatePayouts(uid: string): Promise<AffiliatePayoutDoc[]> {
+  try {
+    const q = query(
+      collection(db, 'affiliatePayouts'),
+      where('affiliateUid', '==', uid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as AffiliatePayoutDoc);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'affiliatePayouts');
+  }
+}
+
+export async function requestAffiliatePayout(params: {
+  affiliate: AffiliateProfileDoc;
+  amountIdr: number;
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+}): Promise<AffiliatePayoutDoc> {
+  const amount = Math.round(Number(params.amountIdr) || 0);
+  if (amount < AFFILIATE_MIN_PAYOUT_IDR) {
+    throw new Error(`Minimal penarikan dana adalah Rp ${AFFILIATE_MIN_PAYOUT_IDR.toLocaleString('id-ID')}.`);
+  }
+  if (!params.bankName.trim() || !params.bankAccountNumber.trim() || !params.bankAccountHolder.trim()) {
+    throw new Error('Lengkapi nama bank, nomor rekening, dan nama pemilik rekening terlebih dahulu.');
+  }
+
+  const id = makeId('payo');
+  const docData: AffiliatePayoutDoc = {
+    id,
+    affiliateUid: params.affiliate.uid,
+    affiliateName: params.affiliate.displayName.slice(0, 120),
+    affiliateCode: params.affiliate.referralCode,
+    amountIdr: amount,
+    bankName: params.bankName.trim().slice(0, 60),
+    bankAccountNumber: params.bankAccountNumber.trim().slice(0, 50),
+    bankAccountHolder: params.bankAccountHolder.trim().slice(0, 120),
+    status: 'pending',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'affiliatePayouts', id), docData);
+    return docData;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `affiliatePayouts/${id}`);
+  }
+}
+
+// Admin Affiliate Operations
+
+export async function adminFetchAllAffiliates(): Promise<AffiliateProfileDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'affiliates'), limit(200)));
+    return snap.docs.map((d) => d.data() as AffiliateProfileDoc);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'affiliates');
+  }
+}
+
+export async function adminFetchAllAffiliateCodes(): Promise<AffiliateCodeDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'affiliateCodes'), limit(200)));
+    return snap.docs.map((d) => d.data() as AffiliateCodeDoc);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'affiliateCodes');
+  }
+}
+
+export async function adminFetchAllAffiliateCommissions(): Promise<AffiliateCommissionDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'affiliateCommissions'), limit(200)));
+    return snap.docs.map((d) => d.data() as AffiliateCommissionDoc);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'affiliateCommissions');
+  }
+}
+
+export async function adminFetchAllAffiliatePayouts(): Promise<AffiliatePayoutDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'affiliatePayouts'), limit(200)));
+    return snap.docs.map((d) => d.data() as AffiliatePayoutDoc);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'affiliatePayouts');
+  }
+}
+
+export async function adminUpdateAffiliate(
+  uid: string,
+  referralCode: string,
+  updates: { status?: 'active' | 'suspended'; commissionRatePercent?: number }
+): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    const affPayload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    const codePayload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (updates.status !== undefined) {
+      affPayload.status = updates.status;
+      codePayload.isActive = updates.status === 'active';
+    }
+    if (updates.commissionRatePercent !== undefined) {
+      const clamped = Math.max(1, Math.min(70, Math.round(updates.commissionRatePercent)));
+      affPayload.commissionRatePercent = clamped;
+      codePayload.commissionRatePercent = clamped;
+    }
+    batch.update(doc(db, 'affiliates', uid), affPayload);
+    if (isValidReferralCodeFormat(referralCode)) {
+      batch.update(doc(db, 'affiliateCodes', referralCode), codePayload);
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `affiliates/${uid}`);
+  }
+}
+
+export async function adminRecordCommissionForVerifiedPayment(
+  payment: PaymentDoc
+): Promise<AffiliateCommissionDoc | null> {
+  if (!payment.referralCode || !payment.referredByUid) return null;
+  if (payment.referredByUid === payment.userId) return null;
+  if ((Number(payment.amountIdr) || 0) <= 0) return null;
+
+  const commId = `comm_${payment.id}`;
+  const ref = doc(db, 'affiliateCommissions', commId);
+  const existing = await getDoc(ref);
+  if (existing.exists()) {
+    return existing.data() as AffiliateCommissionDoc;
+  }
+
+  let rate = AFFILIATE_DEFAULT_RATE;
+  const affSnap = await getDoc(doc(db, 'affiliates', payment.referredByUid));
+  if (affSnap.exists()) {
+    const affData = affSnap.data() as AffiliateProfileDoc;
+    if (affData.status !== 'active') return null;
+    if (typeof affData.commissionRatePercent === 'number' && affData.commissionRatePercent >= 1) {
+      rate = Math.min(70, affData.commissionRatePercent);
+    }
+  }
+
+  const gross = Math.round(Number(payment.amountIdr) || 0);
+  const commAmount = Math.round((gross * rate) / 100);
+  const commDoc: AffiliateCommissionDoc = {
+    id: commId,
+    affiliateUid: payment.referredByUid,
+    affiliateCode: normalizeReferralCode(payment.referralCode),
+    paymentId: payment.id,
+    buyerUid: payment.userId,
+    buyerLabel: maskBuyerEmail(payment.userEmail || ''),
+    planTier: payment.targetTier,
+    grossAmountIdr: gross,
+    commissionRatePercent: rate,
+    commissionAmountIdr: commAmount,
+    status: 'approved',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(ref, commDoc);
+    return commDoc;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `affiliateCommissions/${commId}`);
+  }
+}
+
+export async function adminCancelCommissionForPayment(paymentId: string): Promise<void> {
+  const commId = `comm_${paymentId}`;
+  try {
+    const ref = doc(db, 'affiliateCommissions', commId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    await updateDoc(ref, {
+      status: 'cancelled',
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking if commission does not exist
+  }
+}
+
+export async function adminUpdateCommissionStatus(
+  commissionId: string,
+  status: 'approved' | 'paid' | 'cancelled',
+  payoutId?: string
+): Promise<void> {
+  try {
+    const payload: Record<string, unknown> = { status, updatedAt: serverTimestamp() };
+    if (payoutId !== undefined) payload.payoutId = payoutId.slice(0, 128);
+    await updateDoc(doc(db, 'affiliateCommissions', commissionId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `affiliateCommissions/${commissionId}`);
+  }
+}
+
+export async function adminUpdatePayoutStatus(
+  payoutId: string,
+  status: 'pending' | 'processing' | 'paid' | 'rejected',
+  adminNote?: string,
+  proofReference?: string
+): Promise<void> {
+  try {
+    const payload: Record<string, unknown> = { status, updatedAt: serverTimestamp() };
+    if (adminNote !== undefined) payload.adminNote = adminNote.trim().slice(0, 300);
+    if (proofReference !== undefined) payload.proofReference = proofReference.trim().slice(0, 200);
+    await updateDoc(doc(db, 'affiliatePayouts', payoutId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `affiliatePayouts/${payoutId}`);
   }
 }
