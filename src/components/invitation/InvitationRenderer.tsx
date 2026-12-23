@@ -47,6 +47,7 @@ import {
   CornerOrnament,
   FallingPetalsOverlay,
   FloatingAmbientParticles,
+  isFloralPngMotif,
   MonogramWreathCrest,
   RoamingButterfliesOverlay,
   SafeImage,
@@ -401,6 +402,20 @@ const ScrollRevealSection: React.FC<{
 };
 
 const EMPTY_WISHES: WishDoc[] = [];
+
+function resolveSafeBrandUrl(raw?: string): string | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   invitation,
@@ -1582,9 +1597,9 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 ? 'relative overflow-hidden py-10 px-5'
                 : isSand
                   ? 'py-10 px-6 rounded-t-[32px] -mt-3 relative z-10'
-                  : bg
-                    ? 'py-14 px-6'
-                    : sectionPad
+                : bg
+                  ? 'relative overflow-hidden py-14 px-6'
+                  : `relative overflow-hidden ${sectionPad}`
             } text-center`}
             style={{
               color: isHighland ? '#FFFFFF' : st.text,
@@ -1668,7 +1683,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               </>
             ) : (
               <>
-                <div className="reveal-child reveal-child-zoom">
+                {isFloralPngMotif(ornamentMotif) && (
+                  <>
+                    <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-left" subtle />
+                    <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-right" subtle />
+                  </>
+                )}
+                <div className="relative z-10 reveal-child reveal-child-zoom">
                   <MonogramWreathCrest
                     initials={coupleMonogram}
                     color={st.primary}
@@ -1677,20 +1698,20 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   />
                 </div>
                 <p
-                  className="text-base italic leading-relaxed max-w-md mx-auto mt-4 reveal-child reveal-child-up reveal-delay-1"
+                  className="relative z-10 text-base italic leading-relaxed max-w-md mx-auto mt-4 reveal-child reveal-child-up reveal-delay-1"
                   style={{ fontFamily: template.typography.accentFont, color: st.text }}
                 >
                   {c.openingQuote}
                 </p>
                 {c.openingQuoteSource && (
-                  <p className="text-xs font-medium mt-2 reveal-child reveal-child-up reveal-delay-2" style={{ color: st.primary }}>
+                  <p className="relative z-10 text-xs font-medium mt-2 reveal-child reveal-child-up reveal-delay-2" style={{ color: st.primary }}>
                     — {c.openingQuoteSource}
                   </p>
                 )}
-                <div className="reveal-child reveal-child-zoom reveal-delay-2">
+                <div className="relative z-10 reveal-child reveal-child-zoom reveal-delay-2">
                   <SectionDivider style={template.decorations.dividerStyle} color={st.primary} />
                 </div>
-                <p className="text-sm leading-relaxed max-w-md mx-auto reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
+                <p className="relative z-10 text-sm leading-relaxed max-w-md mx-auto reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
                   {c.invitationHeadline}
                 </p>
               </>
@@ -3965,9 +3986,35 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   <p className="text-[11px] font-medium mt-2 reveal-child reveal-child-right reveal-delay-3" style={{ color: mistyPack.mutedColor }}>
                     {c.ceremonyDate}
                   </p>
-                  <p className="text-[10px] mt-5 opacity-75 reveal-child reveal-child-up reveal-delay-4" style={{ color: mistyPack.mutedColor }}>
-                    Dibuat dengan Undangan Digital e-Moment
-                  </p>
+                  {!(invitation.seo?.whiteLabelEnabled && invitation.seo?.hideWatermark) && (() => {
+                    const isWl = invitation.seo?.whiteLabelEnabled === true;
+                    const customBrand = isWl ? (invitation.seo?.brandName || '').trim() : '';
+                    const safeUrl = isWl ? resolveSafeBrandUrl(invitation.seo?.brandUrl) : null;
+                    if (isWl && customBrand) {
+                      return (
+                        <p className="text-[10px] mt-5 opacity-75 reveal-child reveal-child-up reveal-delay-4" style={{ color: mistyPack.mutedColor }}>
+                          Dibuat dengan{' '}
+                          {safeUrl ? (
+                            <a
+                              href={safeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline underline-offset-2 hover:opacity-100"
+                            >
+                              {customBrand}
+                            </a>
+                          ) : (
+                            <span>{customBrand}</span>
+                          )}
+                        </p>
+                      );
+                    }
+                    return (
+                      <p className="text-[10px] mt-5 opacity-75 reveal-child reveal-child-up reveal-delay-4" style={{ color: mistyPack.mutedColor }}>
+                        Dibuat dengan Undangan Digital e-Moment
+                      </p>
+                    );
+                  })()}
                 </div>
               </OgeeMedallionFrame>
             </ScrollRevealSection>
@@ -4016,7 +4063,35 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               >
                 {c.closingSignature || `${c.groomName} & ${c.brideName}`}
               </h3>
-              <p className="text-[11px] mt-6 opacity-60 reveal-child reveal-child-up reveal-delay-3">Dibuat dengan Undangan Digital e-Moment</p>
+              {!(invitation.seo?.whiteLabelEnabled && invitation.seo?.hideWatermark) && (() => {
+                const isWl = invitation.seo?.whiteLabelEnabled === true;
+                const customBrand = isWl ? (invitation.seo?.brandName || '').trim() : '';
+                const safeUrl = isWl ? resolveSafeBrandUrl(invitation.seo?.brandUrl) : null;
+                if (isWl && customBrand) {
+                  return (
+                    <p className="text-[11px] mt-6 opacity-60 reveal-child reveal-child-up reveal-delay-3">
+                      Dibuat dengan{' '}
+                      {safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline underline-offset-2 hover:opacity-100"
+                        >
+                          {customBrand}
+                        </a>
+                      ) : (
+                        <span>{customBrand}</span>
+                      )}
+                    </p>
+                  );
+                }
+                return (
+                  <p className="text-[11px] mt-6 opacity-60 reveal-child reveal-child-up reveal-delay-3">
+                    Dibuat dengan Undangan Digital e-Moment
+                  </p>
+                );
+              })()}
             </div>
           </ScrollRevealSection>
         );

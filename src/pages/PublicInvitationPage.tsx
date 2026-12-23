@@ -47,7 +47,15 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
           setInvitation(inv);
           setTemplate(resolveTemplateById(templates, inv.templateId));
           setIsFallbackShowcase(false);
-          document.title = inv.seo?.metaTitle || `${inv.title} — e-Moment`;
+          const isWl = inv.seo?.whiteLabelEnabled === true;
+          const customBrand = isWl ? (inv.seo?.brandName || '').trim() : '';
+          document.title =
+            inv.seo?.metaTitle ||
+            (isWl
+              ? customBrand
+                ? `${inv.title} — ${customBrand}`
+                : inv.title
+              : `${inv.title} — e-Moment`);
           incrementPublicInvitationView(inv);
           const wishList = await fetchPublicWishes(inv.id);
           if (active) setWishes(wishList);
@@ -197,24 +205,26 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
 
   return (
     <div className="min-h-[100dvh] w-full relative">
-      {/* Compact translucent return button for owners testing their public link */}
-      <div className="fixed top-3 left-3 z-40">
-        <button
-          type="button"
-          onClick={onBackToApp}
-          title="Kembali ke Dasbor e-Moment"
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium bg-[#1E1B18]/65 text-white/95 backdrop-blur-md border border-white/15 hover:bg-[#1E1B18]/90 transition-all shadow-sm"
-        >
-          <ArrowLeft className="w-3 h-3" />
-          <img
-            src={GENERATED_ASSETS.brandIcon}
-            alt="e-Moment"
-            referrerPolicy="no-referrer"
-            className="w-4 h-4 rounded-full object-cover border border-[#DFBA74]/50"
-          />
-          <span className="hidden sm:inline">e-Moment</span>
-        </button>
-      </div>
+      {/* Compact translucent return button for owners testing their public link (hidden in White-Label mode) */}
+      {!invitation.seo?.whiteLabelEnabled && (
+        <div className="fixed top-3 left-3 z-40">
+          <button
+            type="button"
+            onClick={onBackToApp}
+            title="Kembali ke Dasbor e-Moment"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium bg-[#1E1B18]/65 text-white/95 backdrop-blur-md border border-white/15 hover:bg-[#1E1B18]/90 transition-all shadow-sm"
+          >
+            <ArrowLeft className="w-3 h-3" />
+            <img
+              src={GENERATED_ASSETS.brandIcon}
+              alt="e-Moment"
+              referrerPolicy="no-referrer"
+              className="w-4 h-4 rounded-full object-cover border border-[#DFBA74]/50"
+            />
+            <span className="hidden sm:inline">e-Moment</span>
+          </button>
+        </div>
+      )}
 
       {isMistyHighlandSplit ? (
         <div className="lg:flex lg:min-h-screen">

@@ -13,6 +13,7 @@ import {
   handleHealth,
   handleValidateSubscriptionAction,
 } from './server/apiCore';
+import { buildInvitationOpenGraph, injectOpenGraphHtml } from './server/openGraph';
 
 export type { AiDesignRequest, AiDesignResponse, AiImageRequest, AiImageResponse } from './server/apiCore';
 
@@ -21,27 +22,6 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
-
-function sanitizeMeta(str: string): string {
-  return str.replace(/[<>"'&]/g, (ch) => {
-    switch (ch) {
-      case '<': return '&lt;';
-      case '>': return '&gt;';
-      case '"': return '&quot;';
-      case "'": return '&#39;';
-      case '&': return '&amp;';
-      default: return ch;
-    }
-  });
-}
-
-function humanizeSlug(slug: string): string {
-  return slug
-    .split('-')
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' & ');
-}
 
 async function startServer() {
   const app = express();
@@ -121,21 +101,14 @@ async function startServer() {
 
       const invMatch = req.path.match(/^\/i\/([a-z0-9-]+)\/?$/i);
       if (invMatch) {
-        const coupleDisplay = sanitizeMeta(humanizeSlug(invMatch[1]));
-        const guestParam = typeof req.query.to === 'string' && req.query.to.trim() ? sanitizeMeta(req.query.to.trim().slice(0, 80)) : '';
-        const ogTitle = `Undangan Pernikahan ${coupleDisplay} | e-Moment`;
-        const ogDesc = guestParam
-          ? `Kepada Yth. ${guestParam}, Anda diundang untuk menghadiri hari bahagia pernikahan ${coupleDisplay}.`
-          : `Anda diundang untuk menghadiri hari bahagia pernikahan ${coupleDisplay}. Buka untuk melihat detail acara, lokasi, dan RSVP.`;
-
-        html = html
-          .replace(/<title>.*?<\/title>/, `<title>${ogTitle}</title>`)
-          .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${ogDesc}" />`)
-          .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${ogTitle}" />`)
-          .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${ogDesc}" />`);
+        const host = req.get('host') || `localhost:${PORT}`;
+        const proto = req.protocol || 'https';
+        const fullUrl = new URL(req.originalUrl, `${proto}://${host}`);
+        const og = await buildInvitationOpenGraph(fullUrl, invMatch[1]);
+        html = injectOpenGraphHtml(html, og);
       }
 
-      res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(html);
     } catch (err) {
       next(err);
     }

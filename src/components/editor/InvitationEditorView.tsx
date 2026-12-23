@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Check,
   Copy,
+  Crown,
   ExternalLink,
   Eye,
   EyeOff,
@@ -15,6 +16,7 @@ import {
   Image as ImageIcon,
   Layers,
   Link2,
+  Lock,
   MapPin,
   MessageSquareHeart,
   Monitor,
@@ -92,6 +94,7 @@ const BACKDROP_SUPPORTED_SECTIONS: SectionType[] = [
 interface InvitationEditorViewProps {
   invitation: InvitationDoc | null;
   templates: TemplateConfig[];
+  canUseWhiteLabel?: boolean;
   onSaveInvitation: (updated: InvitationDoc) => Promise<void>;
   onOpenPublicSlug: (slug: string) => void;
   onCreateNew: () => void;
@@ -138,6 +141,7 @@ function makeItemId(prefix: string): string {
 export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   invitation,
   templates,
+  canUseWhiteLabel = false,
   onSaveInvitation,
   onOpenPublicSlug,
   onCreateNew,
@@ -2976,6 +2980,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                       commitChange((p) => ({
                         ...p,
                         seo: {
+                          ...(p.seo || {}),
                           metaDescription: p.seo?.metaDescription || '',
                           metaTitle: e.target.value,
                         },
@@ -2994,6 +2999,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                       commitChange((p) => ({
                         ...p,
                         seo: {
+                          ...(p.seo || {}),
                           metaTitle: p.seo?.metaTitle || p.title,
                           metaDescription: e.target.value,
                         },
@@ -3002,6 +3008,163 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                     placeholder="Kami mengundang Anda untuk hadir dan memberikan doa restu pada hari bahagia kami."
                     className={inputCls}
                   />
+                </div>
+                <div>
+                  <label className="text-[11px] text-[#756B61]">
+                    URL Foto Thumbnail Share (OG Image)
+                  </label>
+                  <input
+                    type="url"
+                    value={draft.seo?.ogImage || ''}
+                    onChange={(e) =>
+                      commitChange((p) => ({
+                        ...p,
+                        seo: {
+                          ...(p.seo || {}),
+                          metaTitle: p.seo?.metaTitle || '',
+                          metaDescription: p.seo?.metaDescription || '',
+                          ogImage: e.target.value.trim(),
+                        },
+                      }))
+                    }
+                    placeholder="https://contoh.com/foto-thumbnail.jpg"
+                    className={inputCls}
+                  />
+                  <p className="mt-1 text-[10px] text-[#8C8073] leading-relaxed">
+                    Opsional. Gunakan URL gambar HTTPS (rekomendasi rasio 1200×630 px). Jika kosong, otomatis memakai foto sampul.
+                  </p>
+                  {draft.seo?.ogImage && !isValidExternalHttpUrl(draft.seo.ogImage) && (
+                    <p className="mt-1 text-[10px] text-rose-600">
+                      Masukkan URL valid yang diawali https:// atau http://
+                    </p>
+                  )}
+                </div>
+
+                {/* White-Label & Brand Klien */}
+                <div className="pt-2 border-t border-[#EAE1D3] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Crown className="w-3.5 h-3.5 text-[#B8894A]" />
+                      <h5 className="font-semibold text-[#24201C] text-xs">
+                        White-Label &amp; Brand Klien
+                      </h5>
+                    </div>
+                    {!canUseWhiteLabel && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F5EFE4] border border-[#E2D5BE] text-[9px] font-semibold text-[#8C6A35]">
+                        <Lock className="w-2.5 h-2.5" />
+                        Enterprise
+                      </span>
+                    )}
+                  </div>
+
+                  {!canUseWhiteLabel ? (
+                    <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E4D9C7] text-[11px] text-[#756B61] leading-relaxed">
+                      Fitur paket <strong className="text-[#24201C]">Enterprise</strong>. Sembunyikan atau ganti label <span className="font-medium">e-Moment</span> pada link undangan klien dengan nama brand / studio Anda sendiri.
+                    </div>
+                  ) : (
+                    <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E4D9C7] space-y-2.5">
+                      <label className="flex items-center justify-between gap-2 cursor-pointer">
+                        <span className="text-[11px] font-medium text-[#24201C]">
+                          Aktifkan White-Label
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={draft.seo?.whiteLabelEnabled === true}
+                          onChange={(e) =>
+                            commitChange((p) => ({
+                              ...p,
+                              seo: {
+                                ...(p.seo || {}),
+                                metaTitle: p.seo?.metaTitle || '',
+                                metaDescription: p.seo?.metaDescription || '',
+                                whiteLabelEnabled: e.target.checked,
+                              },
+                            }))
+                          }
+                          className="w-4 h-4 accent-[#B8894A] rounded cursor-pointer"
+                        />
+                      </label>
+                      <p className="text-[10px] text-[#8C8073] leading-relaxed">
+                        Menyembunyikan tombol kembali e-Moment di halaman publik serta mengganti nama situs pada judul tab &amp; pratinjau share.
+                      </p>
+
+                      {draft.seo?.whiteLabelEnabled && (
+                        <div className="space-y-2 pt-1">
+                          <div>
+                            <label className="text-[11px] text-[#756B61]">
+                              Nama Brand / Studio
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={draft.seo?.brandName || ''}
+                              onChange={(e) =>
+                                commitChange((p) => ({
+                                  ...p,
+                                  seo: {
+                                    ...(p.seo || {}),
+                                    metaTitle: p.seo?.metaTitle || '',
+                                    metaDescription: p.seo?.metaDescription || '',
+                                    brandName: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder="Contoh: Studio Bahagia"
+                              className={inputCls}
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] text-[#756B61]">
+                              Link Website / Instagram (opsional)
+                            </label>
+                            <input
+                              type="url"
+                              value={draft.seo?.brandUrl || ''}
+                              onChange={(e) =>
+                                commitChange((p) => ({
+                                  ...p,
+                                  seo: {
+                                    ...(p.seo || {}),
+                                    metaTitle: p.seo?.metaTitle || '',
+                                    metaDescription: p.seo?.metaDescription || '',
+                                    brandUrl: e.target.value.trim(),
+                                  },
+                                }))
+                              }
+                              placeholder="https://instagram.com/studiobahagia"
+                              className={inputCls}
+                            />
+                            {draft.seo?.brandUrl && !isValidExternalHttpUrl(draft.seo.brandUrl) && (
+                              <p className="mt-1 text-[10px] text-rose-600">
+                                Gunakan tautan valid yang diawali https:// atau http://
+                              </p>
+                            )}
+                          </div>
+                          <label className="flex items-start gap-2 pt-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={draft.seo?.hideWatermark === true}
+                              onChange={(e) =>
+                                commitChange((p) => ({
+                                  ...p,
+                                  seo: {
+                                    ...(p.seo || {}),
+                                    metaTitle: p.seo?.metaTitle || '',
+                                    metaDescription: p.seo?.metaDescription || '',
+                                    hideWatermark: e.target.checked,
+                                  },
+                                }))
+                              }
+                              className="mt-0.5 w-3.5 h-3.5 accent-[#B8894A] rounded cursor-pointer"
+                            />
+                            <span className="text-[11px] text-[#4F473F] leading-snug">
+                              Sembunyikan tulisan &ldquo;Dibuat dengan...&rdquo; di bagian penutup
+                            </span>
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

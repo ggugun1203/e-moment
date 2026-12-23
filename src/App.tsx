@@ -725,6 +725,11 @@ function AppInner() {
             <InvitationEditorView
               invitation={activeInvitation}
               templates={templates}
+              canUseWhiteLabel={
+                user.subscriptionTier === 'enterprise' ||
+                user.role === 'admin' ||
+                user.role === 'super_admin'
+              }
               onSaveInvitation={handleSaveInvitation}
               onOpenPublicSlug={(slug) => navigateToPublicSlug(slug)}
               onCreateNew={() => setActiveNav('create-invitation')}

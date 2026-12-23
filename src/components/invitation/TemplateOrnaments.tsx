@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimationPreset, OrnamentMotif } from '../../types';
+import { GENERATED_ASSETS } from '../../lib/assets';
 
 export function isSafeMediaUrl(url?: string): boolean {
   if (!url) return false;
@@ -1362,11 +1363,32 @@ export const FloatingAmbientParticles: React.FC<{
   );
 };
 
+interface FloralCornerAsset {
+  src: string;
+  flipBaseX?: boolean;
+}
+
+const FLORAL_CORNER_ASSETS: Partial<Record<OrnamentMotif, FloralCornerAsset>> = {
+  'blush-petals': { src: GENERATED_ASSETS.floralBlushPeonyCorner },
+  'garden-butterfly': { src: GENERATED_ASSETS.floralWisteriaGardenCorner },
+  'olive-botanical': { src: GENERATED_ASSETS.floralOliveBotanicalCorner },
+  'botanical-petals': { src: GENERATED_ASSETS.floralOliveBotanicalCorner },
+  'rustic-wreath': { src: GENERATED_ASSETS.floralOliveBotanicalCorner },
+  // watercolorCornerRose apex sits in the top-right corner naturally, so flip X to normalize to top-left
+  'white-roses': { src: GENERATED_ASSETS.watercolorCornerRose, flipBaseX: true },
+};
+
+export function isFloralPngMotif(motif: OrnamentMotif): boolean {
+  return Boolean(FLORAL_CORNER_ASSETS[motif]);
+}
+
 export const CornerOrnament: React.FC<{
   motif: OrnamentMotif;
   color: string;
   position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
-}> = ({ motif, color, position }) => {
+  compact?: boolean;
+  subtle?: boolean;
+}> = ({ motif, color, position, compact = false, subtle = false }) => {
   const rotationClass =
     position === 'top-left'
       ? ''
@@ -1453,57 +1475,43 @@ export const CornerOrnament: React.FC<{
     );
   }
 
-  if (motif === 'olive-botanical' || motif === 'rustic-wreath') {
+  const floralAsset = FLORAL_CORNER_ASSETS[motif];
+  if (floralAsset) {
+    const flushPosClass =
+      position === 'top-left'
+        ? '-top-1 -left-1'
+        : position === 'top-right'
+          ? '-top-1 -right-1'
+          : position === 'bottom-left'
+            ? '-bottom-1 -left-1'
+            : '-bottom-1 -right-1';
+    const sizeClass = compact
+      ? 'w-[70px] h-[70px]'
+      : subtle
+        ? 'w-24 h-24 sm:w-28 sm:h-28 opacity-90'
+        : 'w-28 h-28 sm:w-36 sm:h-36';
     return (
-      <div className={`pointer-events-none absolute ${posClass} ${rotationClass} z-[2]`}>
-        <svg
-          className={`w-20 h-20 opacity-75 ${swayClass}`}
-          viewBox="0 0 84 84"
-          fill="none"
-          style={{ color, ...originStyle }}
-        >
-          <path
-            d="M8 70C10 42 24 22 64 10"
-            stroke="currentColor"
-            strokeWidth="1.25"
-            strokeLinecap="round"
+      <div
+        className={`pointer-events-none select-none absolute ${flushPosClass} ${rotationClass} z-[2]`}
+        aria-hidden="true"
+      >
+        <div className={compact ? '' : swayClass} style={originStyle}>
+          <img
+            src={floralAsset.src}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            decoding="async"
+            className={`${sizeClass} object-contain object-left-top drop-shadow-[0_4px_10px_rgba(32,24,18,0.14)] ${
+              floralAsset.flipBaseX ? 'scale-x-[-1]' : ''
+            }`}
           />
-          <path
-            d="M16 54C8 48 9 37 18 33C24 40 23 49 16 54Z"
-            fill="currentColor"
-            fillOpacity="0.16"
-            stroke="currentColor"
-            strokeWidth="1"
-          />
-          <path
-            d="M27 38C18 32 21 21 31 19C35 27 33 35 27 38Z"
-            fill="currentColor"
-            fillOpacity="0.18"
-            stroke="currentColor"
-            strokeWidth="1"
-          />
-          <path
-            d="M42 23C36 14 45 7 54 11C53 19 48 24 42 23Z"
-            fill="currentColor"
-            fillOpacity="0.16"
-            stroke="currentColor"
-            strokeWidth="1"
-          />
-          <path
-            d="M24 56C32 52 38 44 37 36C29 38 24 46 24 56Z"
-            fill="currentColor"
-            fillOpacity="0.12"
-            stroke="currentColor"
-            strokeWidth="0.95"
-          />
-          <circle cx="20" cy="24" r="2.2" fill="currentColor" fillOpacity="0.55" />
-          <circle cx="38" cy="14" r="1.8" fill="currentColor" fillOpacity="0.5" />
-        </svg>
+        </div>
       </div>
     );
   }
 
-  // Default floral rose & botanical corner (white-roses / blush-petals)
+  // Fallback delicate SVG floral corner
   return (
     <div className={`pointer-events-none absolute ${posClass} ${rotationClass} z-[2]`}>
       <svg
@@ -1532,7 +1540,6 @@ export const CornerOrnament: React.FC<{
           fill="currentColor"
           fillOpacity="0.12"
         />
-        {/* Layered Rosebud */}
         <circle cx="20" cy="18" r="6.5" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="1" />
         <path
           d="M17 18C17 15.8 20 15 21.5 16.5C23 18 21.5 21 19 20.5C17.2 20 17 18.8 18.2 18"

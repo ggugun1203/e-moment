@@ -12,6 +12,7 @@ import {
   ButterflyGardenOverlay,
   CornerOrnament,
   FallingPetalsThumbOverlay,
+  isFloralPngMotif,
   MonogramWreathCrest,
   SafeImage,
 } from '../invitation/TemplateOrnaments';
@@ -319,18 +320,29 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
           <FallingPetalsThumbOverlay color={theme.primary} secondaryColor={theme.accent} />
         )}
 
-        <div className="scale-[0.42] origin-top-left absolute top-0 left-0 pointer-events-none">
-          <CornerOrnament motif={motif} color={theme.primary} position="top-left" />
-        </div>
-        <div className="scale-[0.42] origin-top-right absolute top-0 right-0 pointer-events-none">
-          <CornerOrnament motif={motif} color={theme.primary} position="top-right" />
-        </div>
-        <div className="scale-[0.42] origin-bottom-left absolute bottom-0 left-0 pointer-events-none">
-          <CornerOrnament motif={motif} color={theme.primary} position="bottom-left" />
-        </div>
-        <div className="scale-[0.42] origin-bottom-right absolute bottom-0 right-0 pointer-events-none">
-          <CornerOrnament motif={motif} color={theme.primary} position="bottom-right" />
-        </div>
+        {isFloralPngMotif(motif) ? (
+          <>
+            <CornerOrnament motif={motif} color={theme.primary} position="top-left" compact />
+            <CornerOrnament motif={motif} color={theme.primary} position="top-right" compact />
+            <CornerOrnament motif={motif} color={theme.primary} position="bottom-left" compact />
+            <CornerOrnament motif={motif} color={theme.primary} position="bottom-right" compact />
+          </>
+        ) : (
+          <>
+            <div className="scale-[0.42] origin-top-left absolute top-0 left-0 pointer-events-none">
+              <CornerOrnament motif={motif} color={theme.primary} position="top-left" />
+            </div>
+            <div className="scale-[0.42] origin-top-right absolute top-0 right-0 pointer-events-none">
+              <CornerOrnament motif={motif} color={theme.primary} position="top-right" />
+            </div>
+            <div className="scale-[0.42] origin-bottom-left absolute bottom-0 left-0 pointer-events-none">
+              <CornerOrnament motif={motif} color={theme.primary} position="bottom-left" />
+            </div>
+            <div className="scale-[0.42] origin-bottom-right absolute bottom-0 right-0 pointer-events-none">
+              <CornerOrnament motif={motif} color={theme.primary} position="bottom-right" />
+            </div>
+          </>
+        )}
 
         <div
           className={`relative z-10 w-[88%] px-2.5 py-3.5 border backdrop-blur-[2px] flex flex-col items-center ${

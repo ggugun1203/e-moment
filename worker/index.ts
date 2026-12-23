@@ -9,6 +9,7 @@ import {
   handleValidateSubscriptionAction,
   setRuntimeEnv,
 } from '../server/apiCore';
+import { buildInvitationOpenGraph, injectOpenGraphHtml } from '../server/openGraph';
 
 interface WorkerEnv extends Record<string, unknown> {
   ASSETS: {
@@ -51,27 +52,6 @@ function normalizeApiRoute(pathname: string): string {
   const stripped = pathname.replace(/^\/api/, '');
   const clean = stripped.replace(/\/+$/, '');
   return clean.startsWith('/') ? clean : `/${clean}`;
-}
-
-function sanitizeMeta(str: string): string {
-  return str.replace(/[<>"'&]/g, (ch) => {
-    switch (ch) {
-      case '<': return '&lt;';
-      case '>': return '&gt;';
-      case '"': return '&quot;';
-      case "'": return '&#39;';
-      case '&': return '&amp;';
-      default: return ch;
-    }
-  });
-}
-
-function humanizeSlug(slug: string): string {
-  return slug
-    .split('-')
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' & ');
 }
 
 async function handleApiRequest(request: Request, url: URL): Promise<Response> {
@@ -137,30 +117,20 @@ async function handlePublicInvitationMeta(request: Request, env: WorkerEnv, url:
     return env.ASSETS.fetch(request);
   }
 
-  let html = await res.text();
-  const coupleDisplay = sanitizeMeta(humanizeSlug(match[1]));
-  const guestRaw = url.searchParams.get('to')?.trim();
-  const guestParam = guestRaw ? sanitizeMeta(guestRaw.slice(0, 80)) : '';
+  const og = await buildInvitationOpenGraph(url, match[1]);
+  const html = injectOpenGraphHtml(await res.text(), og);
+  const headers = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Cache-Control': 'public, max-age=300, s-maxage=600',
+  };
 
-  const ogTitle = `Undangan Pernikahan ${coupleDisplay} | e-Moment`;
-  const ogDesc = guestParam
-    ? `Kepada Yth. ${guestParam}, Anda diundang untuk menghadiri hari bahagia pernikahan ${coupleDisplay}.`
-    : `Anda diundang untuk menghadiri hari bahagia pernikahan ${coupleDisplay}. Buka untuk melihat detail acara, lokasi, dan RSVP.`;
+  if (request.method.toUpperCase() === 'HEAD') {
+    return new Response(null, { status: 200, headers });
+  }
 
-  html = html
-    .replace(/<title>.*?<\/title>/, `<title>${ogTitle}</title>`)
-    .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${ogDesc}" />`)
-    .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${ogTitle}" />`)
-    .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${ogDesc}" />`);
-
-  return new Response(html, {
-    status: 200,
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-    },
-  });
+  return new Response(html, { status: 200, headers });
 }
 
 export default {
@@ -172,7 +142,8 @@ export default {
       return handleApiRequest(request, url);
     }
 
-    if (request.method === 'GET' && /^\/i\/[a-z0-9-]+\/?$/i.test(url.pathname)) {
+    const method = request.method.toUpperCase();
+    if ((method === 'GET' || method === 'HEAD') && /^\/i\/[a-z0-9-]+\/?$/i.test(url.pathname)) {
       return handlePublicInvitationMeta(request, env, url);
     }
 

@@ -298,6 +298,11 @@ export interface InvitationDoc {
   seo?: {
     metaTitle: string;
     metaDescription: string;
+    ogImage?: string;
+    whiteLabelEnabled?: boolean;
+    brandName?: string;
+    brandUrl?: string;
+    hideWatermark?: boolean;
   };
   viewCount: number;
   createdAt?: unknown;
