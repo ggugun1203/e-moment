@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /blog
+Allow: /blog/
+Disallow: /api/
+
+Sitemap: https://e-moment.web.id/sitemap.xml

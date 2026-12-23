@@ -26,6 +26,7 @@ interface LandingPageProps {
   platformSettings: PlatformSettingDoc;
   onOpenAuth: () => void;
   onOpenDemo: () => void;
+  onOpenBlog?: () => void;
 }
 
 const FEATURED_HERO_IDS = [
@@ -67,6 +68,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   platformSettings,
   onOpenAuth,
   onOpenDemo,
+  onOpenBlog,
 }) => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeHeroId, setActiveHeroId] = useState<string>(FEATURED_HERO_IDS[0]);
@@ -150,6 +152,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <a href="#afiliasi" className="hover:text-[#1C1917] transition-colors whitespace-nowrap">
               Afiliasi
             </a>
+            {onOpenBlog && (
+              <a
+                href="/blog"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenBlog();
+                }}
+                className="hover:text-[#1C1917] transition-colors whitespace-nowrap"
+              >
+                Blog
+              </a>
+            )}
             <a href="#faq" className="hover:text-[#1C1917] transition-colors whitespace-nowrap">
               FAQ
             </a>
@@ -195,6 +209,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {item.label}
               </a>
             ))}
+            {onOpenBlog && (
+              <a
+                href="/blog"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMobileNavOpen(false);
+                  onOpenBlog();
+                }}
+                className="block py-2 text-sm font-medium text-[#24201C] border-t border-[#F2EAE0]"
+              >
+                Blog &amp; Panduan
+              </a>
+            )}
           </div>
         )}
       </header>
@@ -835,6 +862,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <a href="#afiliasi" className="hover:text-white transition-colors">
               Afiliasi
             </a>
+            {onOpenBlog && (
+              <a
+                href="/blog"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenBlog();
+                }}
+                className="hover:text-white transition-colors"
+              >
+                Blog
+              </a>
+            )}
             {supportWa && (
               <a
                 href={`https://wa.me/${supportWa}`}

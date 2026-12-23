@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowLeft,
   BarChart3,
+  BookOpen,
   Cpu,
   CreditCard,
   FileText,
@@ -80,6 +81,7 @@ import {
 } from './AdminCommerceAndOpsModules';
 import { AdminAffiliateModule } from './AdminAffiliateModule';
 import { AdminPromoVideoStudio } from './AdminPromoVideoStudio';
+import { AdminBlogManager } from './AdminBlogManager';
 
 interface SuperAdminShellProps {
   user: UserProfile;
@@ -104,6 +106,7 @@ const ADMIN_NAV_ITEMS: Array<{ id: AdminNavSection; label: string; icon: React.C
   { id: 'admin-transactions', label: 'Laporan Transaksi', icon: FileText },
   { id: 'admin-website', label: 'Pengaturan Situs', icon: Globe },
   { id: 'admin-seo', label: 'Manajemen SEO', icon: Search },
+  { id: 'admin-blog', label: 'Blog & Jadwal Artikel', icon: BookOpen },
   { id: 'admin-media', label: 'Pustaka Media', icon: ImageIcon },
   { id: 'admin-support', label: 'Bantuan & Keluhan', icon: LifeBuoy },
   { id: 'admin-logs', label: 'Log Sistem', icon: ScrollText },
@@ -334,6 +337,7 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
                   actor={user}
                   users={users}
                   payments={payments}
+                  plans={plans}
                   onRefresh={loadAll}
                 />
               )}
@@ -343,6 +347,7 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
                   actor={user}
                   users={users}
                   payments={payments}
+                  plans={plans}
                   platformSettings={settings}
                   onEditPaymentInfo={() => setSection('admin-website')}
                   onRefresh={loadAll}
@@ -354,6 +359,7 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
                   actor={user}
                   users={users}
                   payments={payments}
+                  plans={plans}
                   onRefresh={loadAll}
                 />
               )}
@@ -387,6 +393,7 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
               {section === 'admin-seo' && (
                 <AdminWebsiteAndSeo mode="seo" settings={settings} onRefresh={loadAll} />
               )}
+              {section === 'admin-blog' && <AdminBlogManager />}
               {section === 'admin-media' && (
                 <AdminOpsModules
                   mode="media"

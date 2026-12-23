@@ -90,7 +90,14 @@ export async function requestAiFreshImage(payload: {
 
 export async function validateSubscriptionAction(params: {
   tier: SubscriptionTier;
-  action: 'create_invitation' | 'use_template' | 'add_guest';
+  action:
+    | 'create_invitation'
+    | 'use_template'
+    | 'add_guest'
+    | 'csv_import'
+    | 'use_ai_studio'
+    | 'white_label'
+    | 'custom_seo';
   currentInvitationCount?: number;
   currentGuestCount?: number;
   templateIsPremium?: boolean;
@@ -102,7 +109,9 @@ export async function validateSubscriptionAction(params: {
     maxGuestsPerInvitation: number;
     allowPremiumTemplates: boolean;
     allowAiStudio: boolean;
+    allowCsvTools: boolean;
     allowResellerMode: boolean;
+    allowCustomSeo: boolean;
   };
 }> {
   const res = await fetch('/api/subscriptions/validate-action', {
@@ -306,5 +315,38 @@ export async function checkMidtransPaymentStatus(orderId: string): Promise<Midtr
     throw new Error(data.error || 'Gagal memeriksa status transaksi Midtrans.');
   }
   return data as MidtransStatusResponse;
+}
+
+export interface GeneratedBlogArticlePayload {
+  title: string;
+  slug: string;
+  metaTitle: string;
+  metaDescription: string;
+  focusKeyword: string;
+  keywords: string[];
+  category: string;
+  excerpt: string;
+  contentMarkdown: string;
+  coverImage: string;
+  coverAlt: string;
+  readingMinutes: number;
+  faqs: Array<{ question: string; answer: string }>;
+}
+
+export async function generateAiBlogArticle(payload: {
+  topic: string;
+  category: string;
+  focusKeyword?: string;
+}): Promise<GeneratedBlogArticlePayload> {
+  const res = await fetch('/api/admin/blog/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Gagal membuat artikel blog dengan AI.');
+  }
+  return data as GeneratedBlogArticlePayload;
 }
 

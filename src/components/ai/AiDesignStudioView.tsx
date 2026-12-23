@@ -15,6 +15,7 @@ import {
   AiDesignResult,
   InvitationDoc,
   SectionBackgroundConfig,
+  SubscriptionPlanDoc,
   TemplateConfig,
   UserProfile,
 } from '../../types';
@@ -27,11 +28,13 @@ import {
 } from '../../services/apiClient';
 import { logAiUsage } from '../../services/firestoreService';
 import { resolveTemplateById } from '../../data/templateRegistry';
+import { resolveEffectiveSubscription } from '../../lib/subscription';
 import { InvitationRenderer } from '../invitation/InvitationRenderer';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 interface AiDesignStudioViewProps {
   user: UserProfile;
+  plans?: SubscriptionPlanDoc[];
   initialPrompt?: string;
   activeInvitation: InvitationDoc | null;
   templates: TemplateConfig[];
@@ -42,6 +45,7 @@ interface AiDesignStudioViewProps {
     wording?: AiDesignResult['wording'];
     coverTagline?: string;
   }) => Promise<void>;
+  onUpgradeClick?: () => void;
 }
 
 const DISPLAY_FONT_MAP: Record<string, string> = {
@@ -74,11 +78,14 @@ const PROMPT_PRESETS = [
 
 export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
   user,
+  plans,
   initialPrompt,
   activeInvitation,
   templates,
   onApplyAiStyle,
+  onUpgradeClick,
 }) => {
+  const entitlement = resolveEffectiveSubscription(user, plans);
   const [prompt, setPrompt] = useState(
     initialPrompt ||
       'Buat undangan pernikahan elegan dengan bunga mawar putih, ornamen emas sampanye, latar putih gading, tipografi mewah dan suasana romantis.'
@@ -368,6 +375,31 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
             : activeInvitation.content,
       }
     : null;
+
+  if (!entitlement.limits.allowAiStudio) {
+    return (
+      <div className="max-w-xl mx-auto my-12 bg-[#FFFDF9] border border-[#E4D9C7] rounded-2xl p-8 text-center space-y-4">
+        <Sparkles className="w-8 h-8 text-[#B8894A] mx-auto" />
+        <h1 className="font-serif text-2xl font-semibold text-[#24201C]">
+          AI Desain Studio Memerlukan Upgrade Paket
+        </h1>
+        <p className="text-sm text-[#756B61] leading-relaxed">
+          Fitur AI Desain Studio saat ini tidak aktif untuk paket{' '}
+          <strong className="uppercase text-[#24201C]">{entitlement.effectiveTier}</strong> Anda.
+          Tingkatkan paket untuk membuka perancangan desain undangan otomatis dengan AI.
+        </p>
+        {onUpgradeClick && (
+          <button
+            type="button"
+            onClick={onUpgradeClick}
+            className="px-6 py-2.5 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-xs font-semibold"
+          >
+            Lihat Pilihan Paket Upgrade
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 min-w-0 overflow-x-clip">

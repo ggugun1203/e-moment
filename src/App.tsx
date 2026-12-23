@@ -54,12 +54,14 @@ import {
   updateInvitationProject,
   updateOwnUserProfile,
 } from './services/firestoreService';
-import { validateSubscriptionAction } from './services/apiClient';
+import { formatIdr, validateSubscriptionAction } from './services/apiClient';
 import { INITIAL_TEMPLATES } from './data/templateRegistry';
 import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS } from './data/defaultData';
+import { resolveEffectiveSubscription } from './lib/subscription';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { LandingPage } from './pages/LandingPage';
+import { PublicBlogPage } from './pages/BlogPages';
 import { PublicInvitationPage } from './pages/PublicInvitationPage';
 import { DashboardOverview } from './components/dashboard/DashboardOverview';
 import { TemplateGalleryView } from './components/templates/TemplateGalleryView';
@@ -113,10 +115,19 @@ function parsePublicRoute(): { slug: string; guestName?: string } | null {
   };
 }
 
+function parseBlogRoute(): { slug?: string } | null {
+  if (typeof window === 'undefined') return null;
+  if (/^\/blog\/?$/i.test(window.location.pathname)) return {};
+  const match = window.location.pathname.match(/^\/blog\/([a-z0-9-]+)\/?$/i);
+  if (!match) return null;
+  return { slug: match[1].toLowerCase() };
+}
+
 function AppInner() {
   const [publicRoute, setPublicRoute] = useState<{ slug: string; guestName?: string } | null>(
     parsePublicRoute
   );
+  const [blogRoute, setBlogRoute] = useState<{ slug?: string } | null>(parseBlogRoute);
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [showAuthScreen, setShowAuthScreen] = useState(false);
@@ -179,7 +190,10 @@ function AppInner() {
 
   // Browser back/forward route sync
   useEffect(() => {
-    const onPop = () => setPublicRoute(parsePublicRoute());
+    const onPop = () => {
+      setPublicRoute(parsePublicRoute());
+      setBlogRoute(parseBlogRoute());
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -187,12 +201,28 @@ function AppInner() {
   const navigateToPublicSlug = (slug: string, guestName?: string) => {
     const queryStr = guestName ? `?to=${encodeURIComponent(guestName)}` : '';
     window.history.pushState({}, '', `/i/${slug}${queryStr}`);
+    setBlogRoute(null);
     setPublicRoute({ slug, guestName });
   };
 
   const exitPublicRoute = () => {
     window.history.pushState({}, '', '/');
     setPublicRoute(null);
+    setBlogRoute(null);
+  };
+
+  const navigateToBlog = (slug?: string) => {
+    const nextPath = slug ? `/blog/${slug.toLowerCase()}` : '/blog';
+    window.history.pushState({}, '', nextPath);
+    setPublicRoute(null);
+    setBlogRoute(slug ? { slug: slug.toLowerCase() } : {});
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const exitBlogRoute = () => {
+    window.history.pushState({}, '', '/');
+    setBlogRoute(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const refreshSharedCatalog = useCallback(async () => {
@@ -286,6 +316,21 @@ function AppInner() {
     );
   }
 
+  // 1b. Public SEO Wedding Blog (/blog and /blog/:slug)
+  if (blogRoute) {
+    return (
+      <PublicBlogPage
+        slug={blogRoute.slug}
+        onNavigateHome={exitBlogRoute}
+        onNavigateBlog={navigateToBlog}
+        onGetStarted={() => {
+          exitBlogRoute();
+          setShowAuthScreen(true);
+        }}
+      />
+    );
+  }
+
   // Loading Auth Gate
   if (!authReady) {
     return (
@@ -327,6 +372,7 @@ function AppInner() {
         platformSettings={platformSettings}
         onOpenAuth={() => setShowAuthScreen(true)}
         onOpenDemo={() => navigateToPublicSlug('rizky-sinta', 'Ahmad Fauzi')}
+        onOpenBlog={() => navigateToBlog()}
       />
     );
   }
@@ -345,28 +391,46 @@ function AppInner() {
 
   // ==================== CUSTOMER HANDLERS ====================
 
+  const entitlement = resolveEffectiveSubscription(user, plans);
+  const premiumPlan = plans.find((p) => p.tier === 'premium');
+  const premiumTplCount = templates.filter((t) => t.isPremium).length;
+
   const handleSaveInvitation = async (updated: InvitationDoc) => {
-    await updateInvitationProject(updated.id, {
-      slug: updated.slug,
-      title: updated.title,
-      templateId: updated.templateId,
-      isPublished: updated.isPublished,
-      content: updated.content,
-      styleOverrides: updated.styleOverrides,
-      sections: updated.sections,
-      music: updated.music,
-      seo: updated.seo,
+    const safeSeo = updated.seo
+      ? entitlement.limits.allowResellerMode
+        ? updated.seo
+        : {
+            ...updated.seo,
+            whiteLabelEnabled: false,
+            brandName: '',
+            brandUrl: '',
+          }
+      : undefined;
+    const nextDoc: InvitationDoc = { ...updated, seo: safeSeo };
+    await updateInvitationProject(nextDoc.id, {
+      slug: nextDoc.slug,
+      title: nextDoc.title,
+      templateId: nextDoc.templateId,
+      isPublished: nextDoc.isPublished,
+      content: nextDoc.content,
+      styleOverrides: nextDoc.styleOverrides,
+      sections: nextDoc.sections,
+      music: nextDoc.music,
+      seo: nextDoc.seo,
     });
-    setInvitations((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+    setInvitations((prev) => prev.map((i) => (i.id === nextDoc.id ? nextDoc : i)));
   };
 
   const handleSelectTemplate = async (tpl: TemplateConfig) => {
+    if (tpl.isPremium && !entitlement.limits.allowPremiumTemplates) {
+      throw new Error('Template ini khusus untuk pelanggan paket Premium dan Enterprise.');
+    }
     const check = await validateSubscriptionAction({
-      tier: user.subscriptionTier,
+      tier: entitlement.effectiveTier,
       action: 'use_template',
       templateIsPremium: tpl.isPremium,
-    });
-    if (!check.allowed) {
+    }).catch(() => ({ allowed: true, reason: undefined }));
+    if (!check.allowed && !entitlement.limits.allowPremiumTemplates) {
       throw new Error(check.reason || 'Upgrade ke paket Premium untuk menggunakan template ini.');
     }
     if (!activeInvitation) return;
@@ -382,23 +446,13 @@ function AppInner() {
     templateId: string;
   }) => {
     const tpl = templates.find((t) => t.id === params.templateId);
-    const checkCount = await validateSubscriptionAction({
-      tier: user.subscriptionTier,
-      action: 'create_invitation',
-      currentInvitationCount: invitations.length,
-    });
-    if (!checkCount.allowed) {
-      throw new Error(checkCount.reason || 'Batas jumlah undangan untuk paket Anda telah tercapai.');
+    if (invitations.length >= entitlement.limits.maxInvitations) {
+      throw new Error(
+        `Paket ${entitlement.effectiveTier.toUpperCase()} mendukung maksimal ${entitlement.limits.maxInvitations} proyek undangan. Upgrade untuk menambah kuota.`
+      );
     }
-    if (tpl?.isPremium) {
-      const checkTpl = await validateSubscriptionAction({
-        tier: user.subscriptionTier,
-        action: 'use_template',
-        templateIsPremium: true,
-      });
-      if (!checkTpl.allowed) {
-        throw new Error(checkTpl.reason || 'Template yang dipilih memerlukan paket Premium.');
-      }
+    if (tpl?.isPremium && !entitlement.limits.allowPremiumTemplates) {
+      throw new Error('Template yang dipilih memerlukan paket Premium atau Enterprise.');
     }
 
     const created = await createInvitationProject({
@@ -500,11 +554,15 @@ function AppInner() {
 
         {/* Bottom Upgrade & Role Switcher */}
         <div className="shrink-0 p-3.5 space-y-3 border-t border-[#2D2823] bg-[#1E1B18]">
-          {user.subscriptionTier === 'free' && (
+          {entitlement.effectiveTier === 'free' && (
             <div className="p-3.5 rounded-xl bg-[#27231F] border border-[#3E352B] text-center space-y-2">
               <Crown className="w-5 h-5 text-[#DFBA74] mx-auto" />
               <p className="text-xs font-semibold text-[#F7EFE2]">Paket Premium</p>
-              <p className="text-[11px] text-[#A89E92]">Buka 10+ template &amp; 500 tamu mulai Rp 99.000</p>
+              <p className="text-[11px] text-[#A89E92]">
+                Buka {premiumTplCount} tema premium, CSV tamu &amp;{' '}
+                {(premiumPlan?.maxGuestsPerInvitation || 500).toLocaleString('id-ID')} tamu mulai{' '}
+                {formatIdr(premiumPlan?.priceIdr || 99000)}
+              </p>
               <button
                 type="button"
                 onClick={() => setActiveNav('billing')}
@@ -537,7 +595,8 @@ function AppInner() {
             <div className="min-w-0">
               <p className="text-xs font-medium text-[#F7EFE2] truncate">{user.displayName}</p>
               <p className="text-[11px] text-[#9E9386] capitalize truncate">
-                Paket {user.subscriptionTier === 'free' ? 'Gratis' : user.subscriptionTier}
+                Paket {entitlement.effectiveTier === 'free' ? 'Gratis' : entitlement.effectiveTier}
+                {entitlement.isExpired ? ' (Kedaluwarsa)' : entitlement.isSuspended ? ' (Ditangguhkan)' : ''}
               </p>
             </div>
           </button>
@@ -594,6 +653,22 @@ function AppInner() {
 
         {/* Active View Content */}
         <main className="flex-1 min-w-0 overflow-x-clip p-4 sm:p-7 max-w-[1440px] w-full mx-auto">
+          {(entitlement.isExpired || entitlement.isSuspended) && activeNav !== 'billing' && (
+            <div className="mb-5 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-3">
+              <span>
+                {entitlement.isSuspended
+                  ? 'Langganan Anda sedang ditangguhkan sementara sehingga akses fitur dibatasi ke paket Gratis.'
+                  : `Masa aktif paket ${entitlement.rawTier.toUpperCase()} Anda telah berakhir (${user.subscriptionExpiresAt || ''}). Fitur sementara kembali ke batas paket Gratis.`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveNav('billing')}
+                className="px-3.5 py-1.5 rounded-lg bg-[#1E1B18] text-white font-semibold shrink-0"
+              >
+                Perpanjang Paket
+              </button>
+            </div>
+          )}
           {activeNav === 'dashboard' && (
             <DashboardOverview
               user={user}
@@ -661,11 +736,13 @@ function AppInner() {
           {(activeNav === 'my-invitations' || activeNav === 'create-invitation') && (
             <MyInvitationsView
               user={user}
+              plans={plans}
               invitations={invitations}
               activeInvitation={activeInvitation}
               templates={templates}
               baseDomain={platformSettings.baseDomain}
               initialCreateOpen={activeNav === 'create-invitation'}
+              onUpgradeClick={() => setActiveNav('billing')}
               onSelectAndEdit={(inv) => {
                 setActiveInvitationId(inv.id);
                 setActiveNav('digital-invitation');
@@ -710,19 +787,23 @@ function AppInner() {
             <TemplateGalleryView
               templates={templates}
               user={user}
+              plans={plans}
               activeInvitation={activeInvitation}
               onToggleFavorite={handleToggleFavoriteTemplate}
               onSelectTemplate={handleSelectTemplate}
+              onUpgradeClick={() => setActiveNav('billing')}
             />
           )}
 
           {activeNav === 'ai-studio' && (
             <AiDesignStudioView
               user={user}
+              plans={plans}
               initialPrompt={aiInitialPrompt}
               activeInvitation={activeInvitation}
               templates={templates}
               onApplyAiStyle={handleApplyAiStyle}
+              onUpgradeClick={() => setActiveNav('billing')}
             />
           )}
 
@@ -730,11 +811,7 @@ function AppInner() {
             <InvitationEditorView
               invitation={activeInvitation}
               templates={templates}
-              canUseWhiteLabel={
-                user.subscriptionTier === 'enterprise' ||
-                user.role === 'admin' ||
-                user.role === 'super_admin'
-              }
+              canUseWhiteLabel={entitlement.limits.allowResellerMode}
               onSaveInvitation={handleSaveInvitation}
               onOpenPublicSlug={(slug) => navigateToPublicSlug(slug)}
               onCreateNew={() => setActiveNav('create-invitation')}
@@ -744,6 +821,7 @@ function AppInner() {
           {activeNav === 'guests' && (
             <GuestManagementView
               user={user}
+              plans={plans}
               activeInvitation={activeInvitation}
               guests={guests}
               onRefreshGuests={async () => {
@@ -752,6 +830,7 @@ function AppInner() {
                   setGuests(list);
                 }
               }}
+              onUpgradeClick={() => setActiveNav('billing')}
             />
           )}
 

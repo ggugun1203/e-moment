@@ -66,11 +66,18 @@ export const AdminPaymentsAndSubs: React.FC<{
   actor: UserProfile;
   users: UserProfile[];
   payments: PaymentDoc[];
+  plans?: SubscriptionPlanDoc[];
   platformSettings?: PlatformSettingDoc;
   onEditPaymentInfo?: () => void;
   onRefresh: () => Promise<void>;
-}> = ({ mode, actor, users, payments, platformSettings, onEditPaymentInfo, onRefresh }) => {
+}> = ({ mode, actor, users, payments, plans, platformSettings, onEditPaymentInfo, onRefresh }) => {
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const getTierDurationDays = (tier: PaymentDoc['targetTier']) => {
+    const found = plans?.find((pl) => pl.tier === tier);
+    if (found && found.durationDays > 0) return found.durationDays;
+    return tier === 'enterprise' ? 365 : tier === 'premium' ? 180 : 30;
+  };
 
   const handleVerifyPayment = async (p: PaymentDoc, nextStatus: PaymentDoc['status']) => {
     setBusyId(p.id);
@@ -79,7 +86,7 @@ export const AdminPaymentsAndSubs: React.FC<{
       let commDetail = '';
       if (nextStatus === 'verified') {
         const exp = new Date();
-        exp.setDate(exp.getDate() + (p.targetTier === 'enterprise' ? 365 : 180));
+        exp.setDate(exp.getDate() + getTierDurationDays(p.targetTier));
         await adminUpdateUser(p.userId, {
           subscriptionTier: p.targetTier,
           subscriptionStatus: 'active',
@@ -155,12 +162,12 @@ export const AdminPaymentsAndSubs: React.FC<{
                   <td className="py-3 px-4 uppercase font-semibold text-[#A67C3D]">{u.subscriptionTier}</td>
                   <td className="py-3 px-4">{ADMIN_STATUS_LABEL_ID[u.subscriptionStatus] || u.subscriptionStatus}</td>
                   <td className="py-3 px-4 font-mono">{u.subscriptionExpiresAt || '—'}</td>
-                  <td className="py-3 px-4 text-right space-x-1.5">
+                  <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                     <button
                       type="button"
                       onClick={async () => {
                         const d = new Date();
-                        d.setDate(d.getDate() + 180);
+                        d.setDate(d.getDate() + getTierDurationDays('premium'));
                         await adminUpdateUser(u.uid, {
                           subscriptionTier: 'premium',
                           subscriptionStatus: 'active',
@@ -168,19 +175,56 @@ export const AdminPaymentsAndSubs: React.FC<{
                         });
                         await onRefresh();
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-[#1E1B18] text-white text-[11px]"
+                      className="px-2.5 py-1 rounded-lg bg-[#B8894A] text-white text-[11px]"
                     >
-                      Perpanjang +180h
+                      Premium +{getTierDurationDays('premium')}h
                     </button>
                     <button
                       type="button"
                       onClick={async () => {
-                        await adminUpdateUser(u.uid, { subscriptionStatus: 'suspended' });
+                        const d = new Date();
+                        d.setDate(d.getDate() + getTierDurationDays('enterprise'));
+                        await adminUpdateUser(u.uid, {
+                          subscriptionTier: 'enterprise',
+                          subscriptionStatus: 'active',
+                          subscriptionExpiresAt: d.toISOString().slice(0, 10),
+                        });
                         await onRefresh();
                       }}
-                      className="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 text-[11px]"
+                      className="px-2.5 py-1 rounded-lg bg-[#1E1B18] text-white text-[11px]"
                     >
-                      Tangguhkan
+                      Enterprise +{getTierDurationDays('enterprise')}h
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await adminUpdateUser(u.uid, {
+                          subscriptionTier: 'free',
+                          subscriptionStatus: 'active',
+                          subscriptionExpiresAt: '',
+                        });
+                        await onRefresh();
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-[#E4D9C7] text-[#595047] text-[11px]"
+                    >
+                      Gratis
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await adminUpdateUser(u.uid, {
+                          subscriptionStatus:
+                            u.subscriptionStatus === 'suspended' ? 'active' : 'suspended',
+                        });
+                        await onRefresh();
+                      }}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] ${
+                        u.subscriptionStatus === 'suspended'
+                          ? 'border-emerald-200 text-emerald-700'
+                          : 'border-red-200 text-red-700'
+                      }`}
+                    >
+                      {u.subscriptionStatus === 'suspended' ? 'Aktifkan' : 'Tangguhkan'}
                     </button>
                   </td>
                 </tr>
@@ -395,14 +439,32 @@ export const AdminPricingPackages: React.FC<{
                 />
               </div>
             </div>
-            <label className="flex items-center gap-2 pt-1">
-              <input
-                type="checkbox"
-                checked={plan.allowPremiumTemplates}
-                onChange={(e) => updateDraft(idx, { allowPremiumTemplates: e.target.checked })}
-              />
-              <span>Buka Akses Template Premium</span>
-            </label>
+            <div className="space-y-1.5 pt-1">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={plan.allowPremiumTemplates}
+                  onChange={(e) => updateDraft(idx, { allowPremiumTemplates: e.target.checked })}
+                />
+                <span>Buka Akses Template Premium</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={plan.allowAiStudio !== false}
+                  onChange={(e) => updateDraft(idx, { allowAiStudio: e.target.checked })}
+                />
+                <span>Aktifkan AI Desain Studio</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean(plan.allowResellerMode)}
+                  onChange={(e) => updateDraft(idx, { allowResellerMode: e.target.checked })}
+                />
+                <span>White-Label &amp; Mode Reseller / SEO Kustom</span>
+              </label>
+            </div>
             <button
               type="button"
               onClick={async () => {

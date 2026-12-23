@@ -22,6 +22,13 @@ import {
   handleMidtransWebhook,
 } from './server/midtrans';
 import { buildInvitationOpenGraph, injectOpenGraphHtml } from './server/openGraph';
+import {
+  buildRobotsTxt,
+  buildSitemapXml,
+  injectBlogArticleSeo,
+  injectBlogIndexSeo,
+} from './server/blogSeo';
+import { handleGenerateBlogArticle } from './server/blogAi';
 
 export type { AiDesignRequest, AiDesignResponse, AiImageRequest, AiImageResponse } from './server/apiCore';
 
@@ -107,6 +114,31 @@ async function startServer() {
     res.status(result.status).json(result.body);
   });
 
+  // AI SEO Blog Generator Endpoint (server-side Gemini gemini-helium)
+  app.post('/api/admin/blog/generate', async (req, res) => {
+    const result = await handleGenerateBlogArticle(req.body);
+    res.status(result.status).json(result.body);
+  });
+
+  // Dynamic robots.txt and XML sitemap for Google Search indexing
+  app.get('/robots.txt', (req, res) => {
+    const host = req.get('host') || `localhost:${PORT}`;
+    const proto = req.protocol || 'https';
+    const fullUrl = new URL(req.originalUrl, `${proto}://${host}`);
+    res.status(200).set({ 'Content-Type': 'text/plain; charset=utf-8' }).end(buildRobotsTxt(fullUrl));
+  });
+
+  app.get('/sitemap.xml', async (req, res) => {
+    const host = req.get('host') || `localhost:${PORT}`;
+    const proto = req.protocol || 'https';
+    const fullUrl = new URL(req.originalUrl, `${proto}://${host}`);
+    const xml = await buildSitemapXml(fullUrl);
+    res
+      .status(200)
+      .set({ 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=1800' })
+      .end(xml);
+  });
+
   // Vite dev middleware or production static assets
   let vite: Awaited<ReturnType<typeof import('vite')['createServer']>> | null = null;
   if (!isProduction) {
@@ -138,13 +170,22 @@ async function startServer() {
         html = await vite.transformIndexHtml(req.originalUrl, html);
       }
 
+      const host = req.get('host') || `localhost:${PORT}`;
+      const proto = req.protocol || 'https';
+      const fullUrl = new URL(req.originalUrl, `${proto}://${host}`);
+
       const invMatch = req.path.match(/^\/i\/([a-z0-9-]+)\/?$/i);
+      const blogArticleMatch = req.path.match(/^\/blog\/([a-z0-9-]+)\/?$/i);
+      const isBlogIndex = /^\/blog\/?$/i.test(req.path);
+
       if (invMatch) {
-        const host = req.get('host') || `localhost:${PORT}`;
-        const proto = req.protocol || 'https';
-        const fullUrl = new URL(req.originalUrl, `${proto}://${host}`);
         const og = await buildInvitationOpenGraph(fullUrl, invMatch[1]);
         html = injectOpenGraphHtml(html, og);
+      } else if (blogArticleMatch) {
+        const result = await injectBlogArticleSeo(html, fullUrl, blogArticleMatch[1]);
+        html = result.html;
+      } else if (isBlogIndex) {
+        html = await injectBlogIndexSeo(html, fullUrl);
       }
 
       res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(html);

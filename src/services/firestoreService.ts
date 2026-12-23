@@ -9,6 +9,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
@@ -27,6 +28,7 @@ import {
   createDefaultInvitationContent,
 } from '../data/defaultData';
 import { INITIAL_TEMPLATES } from '../data/templateRegistry';
+import { BLOG_SEED_POSTS, isBlogPostLive } from '../data/blogSeed';
 import {
   AffiliateCodeDoc,
   AffiliateCommissionDoc,
@@ -34,6 +36,7 @@ import {
   AffiliateProfileDoc,
   AiProviderDoc,
   AiUsageLogDoc,
+  BlogPostDoc,
   CouponDoc,
   GuestDoc,
   InvitationDoc,
@@ -1391,5 +1394,215 @@ export async function adminUpdatePayoutStatus(
     await updateDoc(doc(db, 'affiliatePayouts', payoutId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `affiliatePayouts/${payoutId}`);
+  }
+}
+
+// ==================== BLOG & DAILY SCHEDULER ====================
+
+function mapBlogPostSnapshot(id: string, data: Record<string, unknown>): BlogPostDoc {
+  const pubRaw = data.publishAt;
+  let publishAtIso = new Date().toISOString();
+  if (pubRaw instanceof Timestamp) {
+    publishAtIso = pubRaw.toDate().toISOString();
+  } else if (typeof pubRaw === 'string') {
+    publishAtIso = pubRaw;
+  }
+  const toIso = (val: unknown): string | undefined => {
+    if (val instanceof Timestamp) return val.toDate().toISOString();
+    if (typeof val === 'string') return val;
+    return undefined;
+  };
+  return {
+    id,
+    slug: String(data.slug || id),
+    title: String(data.title || ''),
+    metaTitle: String(data.metaTitle || data.title || ''),
+    metaDescription: String(data.metaDescription || data.excerpt || ''),
+    focusKeyword: String(data.focusKeyword || ''),
+    keywords: Array.isArray(data.keywords) ? data.keywords.map(String).slice(0, 10) : [],
+    category: (String(data.category || 'Undangan Digital')) as BlogPostDoc['category'],
+    excerpt: String(data.excerpt || ''),
+    contentMarkdown: String(data.contentMarkdown || ''),
+    coverImage: String(data.coverImage || '/assets/blog/blog_digital_invite.jpg'),
+    coverAlt: String(data.coverAlt || data.title || ''),
+    authorName: String(data.authorName || 'Tim Editorial e-Moment'),
+    readingMinutes: Math.max(1, Math.min(60, Number(data.readingMinutes) || 5)),
+    status: (String(data.status || 'published')) as BlogPostDoc['status'],
+    publishAt: publishAtIso,
+    faqs: Array.isArray(data.faqs)
+      ? data.faqs
+          .map((item) => {
+            const f = item as { question?: string; answer?: string };
+            return f?.question && f?.answer
+              ? { question: String(f.question), answer: String(f.answer) }
+              : null;
+          })
+          .filter((item): item is { question: string; answer: string } => Boolean(item))
+      : [],
+    source: 'firestore',
+    createdAt: toIso(data.createdAt),
+    updatedAt: toIso(data.updatedAt),
+  };
+}
+
+export async function fetchLiveBlogPosts(): Promise<BlogPostDoc[]> {
+  const nowMs = Date.now();
+  const bySlug = new Map<string, BlogPostDoc>();
+  for (const seed of BLOG_SEED_POSTS) {
+    if (isBlogPostLive(seed, nowMs)) bySlug.set(seed.slug, { ...seed, source: 'seed' });
+  }
+  try {
+    const q = query(
+      collection(db, 'blogPosts'),
+      where('status', 'in', ['published', 'scheduled']),
+      where('publishAt', '<=', Timestamp.now()),
+      orderBy('publishAt', 'desc'),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      const post = mapBlogPostSnapshot(d.id, d.data() as Record<string, unknown>);
+      if (isBlogPostLive(post, nowMs)) {
+        bySlug.set(post.slug, post);
+      }
+    }
+  } catch {
+    // Gracefully show built-in editorial calendar while rules/index propagate
+  }
+  return Array.from(bySlug.values()).sort(
+    (a, b) => Date.parse(b.publishAt) - Date.parse(a.publishAt)
+  );
+}
+
+export async function adminFetchAllBlogPosts(): Promise<BlogPostDoc[]> {
+  const byId = new Map<string, BlogPostDoc>();
+  for (const seed of BLOG_SEED_POSTS) {
+    byId.set(seed.id, { ...seed, source: 'seed' });
+  }
+  try {
+    const q = query(collection(db, 'blogPosts'), orderBy('publishAt', 'desc'), limit(120));
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      byId.set(d.id, mapBlogPostSnapshot(d.id, d.data() as Record<string, unknown>));
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'blogPosts');
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => Date.parse(b.publishAt) - Date.parse(a.publishAt)
+  );
+}
+
+export async function adminSaveBlogPost(
+  post: Omit<BlogPostDoc, 'createdAt' | 'updatedAt' | 'source'>
+): Promise<void> {
+  const safeId = post.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) || `blog-${Date.now()}`;
+  const safeSlug = post.slug
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 120);
+  const parsedDate = new Date(post.publishAt);
+  const publishTimestamp = Number.isNaN(parsedDate.getTime())
+    ? Timestamp.now()
+    : Timestamp.fromDate(parsedDate);
+
+  const payload = {
+    id: safeId,
+    slug: safeSlug || safeId.toLowerCase(),
+    title: post.title.trim().slice(0, 160),
+    metaTitle: (post.metaTitle || post.title).trim().slice(0, 100),
+    metaDescription: (post.metaDescription || post.excerpt).trim().slice(0, 200),
+    focusKeyword: post.focusKeyword.trim().slice(0, 100),
+    keywords: (post.keywords || []).map((k) => k.trim()).filter(Boolean).slice(0, 10),
+    category: post.category,
+    excerpt: post.excerpt.trim().slice(0, 400),
+    contentMarkdown: post.contentMarkdown.trim().slice(0, 25000),
+    coverImage: (post.coverImage || '/assets/blog/blog_digital_invite.jpg').trim().slice(0, 500),
+    coverAlt: (post.coverAlt || post.title).trim().slice(0, 200),
+    authorName: (post.authorName || 'Tim Editorial e-Moment').trim().slice(0, 100),
+    readingMinutes: Math.max(1, Math.min(60, Math.round(Number(post.readingMinutes) || 5))),
+    status: post.status,
+    publishAt: publishTimestamp,
+    faqs: (post.faqs || [])
+      .filter((f) => f.question.trim() && f.answer.trim())
+      .slice(0, 10)
+      .map((f) => ({ question: f.question.trim().slice(0, 200), answer: f.answer.trim().slice(0, 600) })),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const ref = doc(db, 'blogPosts', safeId);
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      const { id: _omitId, ...updateFields } = payload;
+      void _omitId;
+      await updateDoc(ref, updateFields);
+    } else {
+      await setDoc(ref, { ...payload, createdAt: serverTimestamp() });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `blogPosts/${safeId}`);
+  }
+}
+
+export async function adminDeleteBlogPost(postId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'blogPosts', postId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `blogPosts/${postId}`);
+  }
+}
+
+export async function adminSeedBlogSchedule(overwriteExisting = false): Promise<number> {
+  let count = 0;
+  try {
+    // Chunk into batches <= 7 docs per skill guideline
+    for (let i = 0; i < BLOG_SEED_POSTS.length; i += 7) {
+      const chunk = BLOG_SEED_POSTS.slice(i, i + 7);
+      const batch = writeBatch(db);
+      let chunkCount = 0;
+      for (const seed of chunk) {
+        const ref = doc(db, 'blogPosts', seed.id);
+        const existingSnap = await getDoc(ref);
+        if (!existingSnap.exists() || overwriteExisting) {
+          const payload = {
+            id: seed.id,
+            slug: seed.slug,
+            title: seed.title,
+            metaTitle: seed.metaTitle,
+            metaDescription: seed.metaDescription,
+            focusKeyword: seed.focusKeyword,
+            keywords: seed.keywords,
+            category: seed.category,
+            excerpt: seed.excerpt,
+            contentMarkdown: seed.contentMarkdown,
+            coverImage: seed.coverImage,
+            coverAlt: seed.coverAlt,
+            authorName: seed.authorName,
+            readingMinutes: seed.readingMinutes,
+            status: seed.status,
+            publishAt: Timestamp.fromDate(new Date(seed.publishAt)),
+            faqs: seed.faqs || [],
+            updatedAt: serverTimestamp(),
+          };
+          if (existingSnap.exists()) {
+            batch.set(ref, payload, { merge: true });
+          } else {
+            batch.set(ref, { ...payload, createdAt: serverTimestamp() });
+          }
+          chunkCount++;
+          count++;
+        }
+      }
+      if (chunkCount > 0) {
+        await batch.commit();
+      }
+    }
+    return count;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'blogPosts');
+    return count;
   }
 }

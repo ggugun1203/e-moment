@@ -365,6 +365,30 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBlogPost(data) {
+      return data.keys().hasAll(['id', 'slug', 'title', 'metaTitle', 'metaDescription', 'focusKeyword', 'category', 'excerpt', 'contentMarkdown', 'coverImage', 'coverAlt', 'authorName', 'readingMinutes', 'status', 'publishAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'slug', 'title', 'metaTitle', 'metaDescription', 'focusKeyword', 'keywords', 'category', 'excerpt', 'contentMarkdown', 'coverImage', 'coverAlt', 'authorName', 'readingMinutes', 'status', 'publishAt', 'faqs', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.metaTitle is string && data.metaTitle.size() >= 2 && data.metaTitle.size() <= 100
+        && data.metaDescription is string && data.metaDescription.size() >= 2 && data.metaDescription.size() <= 200
+        && data.focusKeyword is string && data.focusKeyword.size() <= 100
+        && (!('keywords' in data) || (data.keywords is list && data.keywords.size() <= 10 && (data.keywords.size() == 0 || data.keywords[0] is string)))
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 50
+        && data.excerpt is string && data.excerpt.size() <= 400
+        && data.contentMarkdown is string && data.contentMarkdown.size() >= 10 && data.contentMarkdown.size() <= 25000
+        && data.coverImage is string && data.coverImage.size() <= 500
+        && data.coverAlt is string && data.coverAlt.size() <= 200
+        && data.authorName is string && data.authorName.size() <= 100
+        && data.readingMinutes is int && data.readingMinutes >= 1 && data.readingMinutes <= 60
+        && data.status in ['draft', 'scheduled', 'published']
+        && data.publishAt is timestamp
+        && (!('faqs' in data) || (data.faqs is list && data.faqs.size() <= 10 && (data.faqs.size() == 0 || data.faqs[0] is map)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ==================== COLLECTION RULES ====================
 
     match /test/connection {
@@ -805,6 +829,26 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'proofReference', 'updatedAt']);
       allow delete: if isValidId(payoutId) && isAdmin();
+    }
+
+    match /blogPosts/{postId} {
+      allow get: if isValidId(postId) && (
+        (existing().status in ['published', 'scheduled'] && existing().publishAt <= request.time)
+        || isAdmin()
+      );
+      allow list: if (existing().status in ['published', 'scheduled'] && existing().publishAt <= request.time) || isAdmin();
+      allow create: if isValidId(postId) && isAdmin()
+        && isValidBlogPost(incoming())
+        && incoming().id == postId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(postId) && isAdmin()
+        && isValidBlogPost(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'metaTitle', 'metaDescription', 'focusKeyword', 'keywords', 'category', 'excerpt', 'contentMarkdown', 'coverImage', 'coverAlt', 'authorName', 'readingMinutes', 'status', 'publishAt', 'faqs', 'updatedAt']);
+      allow delete: if isValidId(postId) && isAdmin();
     }
   }
 }

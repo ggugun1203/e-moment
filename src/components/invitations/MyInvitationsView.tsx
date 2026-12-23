@@ -11,7 +11,7 @@ import {
   Share2,
   Trash2,
 } from 'lucide-react';
-import { InvitationDoc, TemplateConfig, UserProfile } from '../../types';
+import { InvitationDoc, SubscriptionPlanDoc, TemplateConfig, UserProfile } from '../../types';
 import {
   buildDisplayDomainUrl,
   buildInvitationUrl,
@@ -19,9 +19,11 @@ import {
   generateQrDataUrl,
 } from '../../services/apiClient';
 import { resolveTemplateById } from '../../data/templateRegistry';
+import { resolveEffectiveSubscription } from '../../lib/subscription';
 
 interface MyInvitationsViewProps {
   user: UserProfile;
+  plans?: SubscriptionPlanDoc[];
   invitations: InvitationDoc[];
   activeInvitation: InvitationDoc | null;
   templates: TemplateConfig[];
@@ -37,9 +39,12 @@ interface MyInvitationsViewProps {
   onDeleteInvitation: (invId: string) => Promise<void>;
   onTogglePublish: (inv: InvitationDoc) => Promise<void>;
   onOpenPublicSlug: (slug: string) => void;
+  onUpgradeClick?: () => void;
 }
 
 export const MyInvitationsView: React.FC<MyInvitationsViewProps> = ({
+  user,
+  plans,
   invitations,
   activeInvitation,
   templates,
@@ -50,7 +55,12 @@ export const MyInvitationsView: React.FC<MyInvitationsViewProps> = ({
   onDeleteInvitation,
   onTogglePublish,
   onOpenPublicSlug,
+  onUpgradeClick,
 }) => {
+  const entitlement = resolveEffectiveSubscription(user, plans);
+  const maxInvitations = entitlement.limits.maxInvitations;
+  const allowPremiumTemplates = entitlement.limits.allowPremiumTemplates;
+  const quotaReached = invitations.length >= maxInvitations;
   const [showCreate, setShowCreate] = useState(initialCreateOpen);
   const [groomName, setGroomName] = useState('');
   const [brideName, setBrideName] = useState('');
@@ -108,17 +118,43 @@ export const MyInvitationsView: React.FC<MyInvitationsViewProps> = ({
             Undangan Saya
           </h1>
           <p className="text-sm text-[#756B61] mt-1">
-            Kelola seluruh proyek undangan pernikahan digital Anda, tautan publik, QR code, dan tautan personal tamu.
+            Kelola seluruh proyek undangan pernikahan digital Anda · Kuota paket{' '}
+            <strong className="text-[#24201C] uppercase">{entitlement.effectiveTier}</strong>:{' '}
+            <strong className={quotaReached ? 'text-amber-700' : 'text-[#24201C]'}>
+              {invitations.length} / {maxInvitations} proyek
+            </strong>
+            .
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1E1B18] text-white text-xs font-semibold hover:bg-[#322D28] whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4 text-[#DFBA74]" />
-          <span>Proyek Undangan Baru</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {quotaReached && onUpgradeClick && (
+            <button
+              type="button"
+              onClick={onUpgradeClick}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-xs font-semibold whitespace-nowrap"
+            >
+              Upgrade Kuota
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (quotaReached) {
+                setError(
+                  `Kuota proyek paket ${entitlement.effectiveTier.toUpperCase()} telah penuh (${invitations.length}/${maxInvitations}). Upgrade paket untuk membuat lebih banyak undangan.`
+                );
+                setShowCreate(true);
+                return;
+              }
+              setError(null);
+              setShowCreate((v) => !v);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1E1B18] text-white text-xs font-semibold hover:bg-[#322D28] whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4 text-[#DFBA74]" />
+            <span>Proyek Undangan Baru</span>
+          </button>
+        </div>
       </div>
 
       {/* Create New Invitation Card */}
@@ -189,11 +225,14 @@ export const MyInvitationsView: React.FC<MyInvitationsViewProps> = ({
                 onChange={(e) => setTemplateId(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border border-[#E4D9C7] bg-white text-sm"
               >
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.isPremium ? 'Premium' : 'Gratis'})
-                  </option>
-                ))}
+                {templates.map((t) => {
+                  const locked = t.isPremium && !allowPremiumTemplates;
+                  return (
+                    <option key={t.id} value={t.id} disabled={locked}>
+                      {t.name} ({t.isPremium ? (locked ? 'Premium - Perlu Upgrade' : 'Premium') : 'Gratis'})
+                    </option>
+                  );
+                })}
               </select>
             </div>
           </div>

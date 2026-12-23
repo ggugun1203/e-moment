@@ -17,7 +17,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts';
-import { GuestDoc, InvitationDoc, UserProfile } from '../../types';
+import { GuestDoc, InvitationDoc, SubscriptionPlanDoc, UserProfile } from '../../types';
 import {
   buildInvitationUrl,
   buildWhatsAppShareUrl,
@@ -28,12 +28,15 @@ import {
   deleteInvitationGuest,
   updateInvitationGuest,
 } from '../../services/firestoreService';
+import { resolveEffectiveSubscription } from '../../lib/subscription';
 
 interface GuestManagementViewProps {
   user: UserProfile;
+  plans?: SubscriptionPlanDoc[];
   activeInvitation: InvitationDoc | null;
   guests: GuestDoc[];
   onRefreshGuests: () => Promise<void>;
+  onUpgradeClick?: () => void;
 }
 
 const GUEST_CATEGORIES = [
@@ -47,10 +50,16 @@ const GUEST_CATEGORIES = [
 
 export const GuestManagementView: React.FC<GuestManagementViewProps> = ({
   user,
+  plans,
   activeInvitation,
   guests,
   onRefreshGuests,
+  onUpgradeClick,
 }) => {
+  const entitlement = useMemo(() => resolveEffectiveSubscription(user, plans), [user, plans]);
+  const maxGuests = entitlement.limits.maxGuestsPerInvitation;
+  const allowCsvTools = entitlement.limits.allowCsvTools;
+  const remainingGuests = Math.max(0, maxGuests - guests.length);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'attending' | 'not_attending' | 'pending'>('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -106,12 +115,19 @@ export const GuestManagementView: React.FC<GuestManagementViewProps> = ({
     setBusy(true);
     setFeedback(null);
     try {
+      if (guests.length >= maxGuests) {
+        setFeedback({
+          type: 'error',
+          text: `Kuota tamu paket ${entitlement.effectiveTier.toUpperCase()} telah penuh (${guests.length}/${maxGuests}). Upgrade paket untuk menambah kapasitas.`,
+        });
+        return;
+      }
       const check = await validateSubscriptionAction({
-        tier: user.subscriptionTier,
+        tier: entitlement.effectiveTier,
         action: 'add_guest',
         currentGuestCount: guests.length,
-      });
-      if (!check.allowed) {
+      }).catch(() => ({ allowed: true, reason: undefined }));
+      if (!check.allowed && !entitlement.isAdmin && entitlement.plan.maxGuestsPerInvitation <= guests.length) {
         setFeedback({ type: 'error', text: check.reason || 'Kuota tamu untuk paket Anda telah tercapai.' });
         return;
       }
@@ -143,11 +159,31 @@ export const GuestManagementView: React.FC<GuestManagementViewProps> = ({
     if (!file) return;
     setFeedback(null);
 
+    if (!allowCsvTools) {
+      setFeedback({
+        type: 'error',
+        text: 'Fitur impor CSV massal tersedia mulai paket Premium dan Enterprise.',
+      });
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      onUpgradeClick?.();
+      return;
+    }
+
     Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: true,
       complete: async (results) => {
-        const rows = results.data.slice(0, 50);
+        const batchCap = Math.min(200, Math.max(0, remainingGuests));
+        if (batchCap === 0) {
+          setFeedback({
+            type: 'error',
+            text: `Kuota tamu paket ${entitlement.effectiveTier.toUpperCase()} sudah penuh (${guests.length}/${maxGuests}).`,
+          });
+          if (fileInputRef.current) fileInputRef.current.value = '';
+          return;
+        }
+        const totalInFile = results.data.length;
+        const rows = results.data.slice(0, batchCap);
         if (rows.length === 0) {
           setFeedback({
             type: 'error',
@@ -155,15 +191,10 @@ export const GuestManagementView: React.FC<GuestManagementViewProps> = ({
           });
           return;
         }
-        const check = await validateSubscriptionAction({
-          tier: user.subscriptionTier,
-          action: 'add_guest',
-          currentGuestCount: guests.length + rows.length - 1,
-        });
-        if (!check.allowed) {
-          setFeedback({ type: 'error', text: check.reason || 'Impor melebihi kuota tamu paket Anda.' });
-          return;
-        }
+        const truncatedNotice =
+          totalInFile > rows.length
+            ? ` (diproses ${rows.length} dari ${totalInFile} baris sesuai batas kuota/batch)`
+            : '';
 
         setBusy(true);
         let imported = 0;
@@ -183,7 +214,10 @@ export const GuestManagementView: React.FC<GuestManagementViewProps> = ({
             imported += 1;
           }
           await onRefreshGuests();
-          setFeedback({ type: 'success', text: `Berhasil mengimpor ${imported} tamu dari file CSV.` });
+          setFeedback({
+            type: 'success',
+            text: `Berhasil mengimpor ${imported} tamu dari file CSV${truncatedNotice}.`,
+          });
         } catch (err) {
           setFeedback({ type: 'error', text: err instanceof Error ? err.message : 'Gagal mengimpor file CSV.' });
         } finally {
@@ -195,6 +229,14 @@ export const GuestManagementView: React.FC<GuestManagementViewProps> = ({
   };
 
   const handleExportCsv = () => {
+    if (!allowCsvTools) {
+      setFeedback({
+        type: 'error',
+        text: 'Fitur ekspor CSV tersedia mulai paket Premium dan Enterprise.',
+      });
+      onUpgradeClick?.();
+      return;
+    }
     const csv = Papa.unparse(
       guests.map((g) => ({
         nama: g.name,
@@ -223,7 +265,12 @@ export const GuestManagementView: React.FC<GuestManagementViewProps> = ({
             Manajemen Tamu
           </h1>
           <p className="text-sm text-[#756B61] mt-1">
-            Undangan: <strong>{activeInvitation.title}</strong> · Link personal, kirim WhatsApp, dan impor/ekspor CSV.
+            Undangan: <strong>{activeInvitation.title}</strong> · Kuota tamu{' '}
+            <strong className="uppercase">{entitlement.effectiveTier}</strong>:{' '}
+            <strong className={remainingGuests === 0 ? 'text-amber-700' : 'text-[#24201C]'}>
+              {guests.length.toLocaleString('id-ID')} / {maxGuests.toLocaleString('id-ID')}
+            </strong>
+            .
           </p>
         </div>
 
@@ -237,17 +284,35 @@ export const GuestManagementView: React.FC<GuestManagementViewProps> = ({
           />
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="px-3.5 py-2 rounded-xl border border-[#E4D9C7] bg-[#FFFDF9] text-xs font-medium text-[#24201C] hover:border-[#C69C5D] inline-flex items-center gap-1.5 whitespace-nowrap"
+            onClick={() => {
+              if (!allowCsvTools) {
+                setFeedback({
+                  type: 'error',
+                  text: 'Impor CSV massal khusus paket Premium & Enterprise. Upgrade paket untuk membuka fitur ini.',
+                });
+                onUpgradeClick?.();
+                return;
+              }
+              fileInputRef.current?.click();
+            }}
+            className={`px-3.5 py-2 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap ${
+              allowCsvTools
+                ? 'border-[#E4D9C7] bg-[#FFFDF9] text-[#24201C] hover:border-[#C69C5D]'
+                : 'border-[#E5D3B3] bg-[#FAF4E8] text-[#8C6A35]'
+            }`}
           >
-            <Upload className="w-3.5 h-3.5" /> Impor CSV
+            <Upload className="w-3.5 h-3.5" /> {allowCsvTools ? 'Impor CSV' : 'Impor CSV (Premium)'}
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-3.5 py-2 rounded-xl border border-[#E4D9C7] bg-[#FFFDF9] text-xs font-medium text-[#24201C] hover:border-[#C69C5D] inline-flex items-center gap-1.5 whitespace-nowrap"
+            className={`px-3.5 py-2 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap ${
+              allowCsvTools
+                ? 'border-[#E4D9C7] bg-[#FFFDF9] text-[#24201C] hover:border-[#C69C5D]'
+                : 'border-[#E5D3B3] bg-[#FAF4E8] text-[#8C6A35]'
+            }`}
           >
-            <Download className="w-3.5 h-3.5" /> Ekspor CSV
+            <Download className="w-3.5 h-3.5" /> {allowCsvTools ? 'Ekspor CSV' : 'Ekspor CSV (Premium)'}
           </button>
           <button
             type="button"

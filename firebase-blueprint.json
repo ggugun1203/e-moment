@@ -376,6 +376,33 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "affiliateUid", "affiliateName", "affiliateCode", "amountIdr", "bankName", "bankAccountNumber", "bankAccountHolder", "status", "createdAt", "updatedAt"]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "SEO-optimized daily scheduled blog articles for wedding planning niche.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 120, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "metaTitle": { "type": "string", "maxLength": 100 },
+        "metaDescription": { "type": "string", "maxLength": 200 },
+        "focusKeyword": { "type": "string", "maxLength": 100 },
+        "keywords": { "type": "array", "description": "Bounded array up to 10 keyword strings." },
+        "category": { "type": "string", "maxLength": 50 },
+        "excerpt": { "type": "string", "maxLength": 400 },
+        "contentMarkdown": { "type": "string", "maxLength": 25000 },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "coverAlt": { "type": "string", "maxLength": 200 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "readingMinutes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "published"] },
+        "publishAt": { "type": "string", "format": "date-time" },
+        "faqs": { "type": "array", "description": "Bounded array up to 10 FAQ items." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "metaTitle", "metaDescription", "focusKeyword", "category", "excerpt", "contentMarkdown", "coverImage", "coverAlt", "authorName", "readingMinutes", "status", "publishAt", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -458,6 +485,10 @@
     "/affiliatePayouts/{payoutId}": {
       "schema": { "$ref": "#/entities/AffiliatePayout" },
       "description": "Affiliate commission payout requests reviewed and settled by Super Admin."
+    },
+    "/blogPosts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "SEO-optimized scheduled blog articles readable by public once published and publishAt <= now."
     }
   }
 }

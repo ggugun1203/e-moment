@@ -636,7 +636,54 @@ export type AdminNavSection =
   | 'admin-transactions'
   | 'admin-website'
   | 'admin-seo'
+  | 'admin-blog'
   | 'admin-media'
   | 'admin-support'
   | 'admin-logs'
   | 'admin-roles';
+
+export type BlogStatus = 'draft' | 'scheduled' | 'published';
+
+export type BlogCategory =
+  | 'Undangan Digital'
+  | 'Anggaran'
+  | 'Dekorasi & Tema'
+  | 'Checklist'
+  | 'Adat Nusantara'
+  | 'Etika & Kata-Kata'
+  | 'Prewedding'
+  | 'Akad & Islami'
+  | 'Fotografi'
+  | 'Tamu & RSVP'
+  | 'Venue'
+  | 'Busana & MUA'
+  | 'Musik'
+  | 'Suvenir & Kado';
+
+export interface BlogFaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface BlogPostDoc {
+  id: string;
+  slug: string;
+  title: string;
+  metaTitle: string;
+  metaDescription: string;
+  focusKeyword: string;
+  keywords: string[];
+  category: BlogCategory;
+  excerpt: string;
+  contentMarkdown: string;
+  coverImage: string;
+  coverAlt: string;
+  authorName: string;
+  readingMinutes: number;
+  status: BlogStatus;
+  publishAt: string; // ISO 8601 string (e.g. 2026-12-23T08:00:00+07:00)
+  faqs?: BlogFaqItem[];
+  source?: 'seed' | 'firestore';
+  createdAt?: string;
+  updatedAt?: string;
+}

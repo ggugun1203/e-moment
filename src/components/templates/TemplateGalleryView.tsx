@@ -13,29 +13,35 @@ import {
 import { TEMPLATE_CATEGORIES, TEMPLATE_CATEGORY_LABELS } from '../../data/templateRegistry';
 import {
   InvitationDoc,
+  SubscriptionPlanDoc,
   TemplateCategory,
   TemplateConfig,
   UserProfile,
 } from '../../types';
 import { InvitationRenderer } from '../invitation/InvitationRenderer';
 import { DEFAULT_INVITATION_SECTIONS, createDefaultInvitationContent } from '../../data/defaultData';
+import { resolveEffectiveSubscription } from '../../lib/subscription';
 import { TemplateSplashThumbnail } from './TemplateSplashThumbnail';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 interface TemplateGalleryViewProps {
   templates: TemplateConfig[];
   user: UserProfile;
+  plans?: SubscriptionPlanDoc[];
   activeInvitation: InvitationDoc | null;
   onToggleFavorite: (templateId: string) => Promise<void>;
   onSelectTemplate: (template: TemplateConfig) => Promise<void>;
+  onUpgradeClick?: () => void;
 }
 
 export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
   templates,
   user,
+  plans,
   activeInvitation,
   onToggleFavorite,
   onSelectTemplate,
+  onUpgradeClick,
 }) => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<TemplateCategory | 'All' | 'Favorites'>('All');
@@ -48,6 +54,8 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
   const [showAllTemplates, setShowAllTemplates] = useState(false);
 
   const favSet = useMemo(() => new Set(user.favoriteTemplates || []), [user.favoriteTemplates]);
+  const entitlement = useMemo(() => resolveEffectiveSubscription(user, plans), [user, plans]);
+  const canUsePremium = entitlement.limits.allowPremiumTemplates;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -199,6 +207,7 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
             ).map((tpl) => {
               const isFav = favSet.has(tpl.id);
               const isSelected = activeInvitation?.templateId === tpl.id;
+              const isLocked = tpl.isPremium && !canUsePremium;
               return (
                 <article
                   key={tpl.id}
@@ -287,15 +296,41 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
                     <button
                       type="button"
                       disabled={applyingId === tpl.id}
-                      onClick={() => setConfirmTemplate(tpl)}
+                      onClick={() => {
+                        if (isLocked) {
+                          setNotice({
+                            type: 'error',
+                            text: `Template "${tpl.name}" khusus untuk paket Premium dan Enterprise.`,
+                          });
+                          onUpgradeClick?.();
+                          return;
+                        }
+                        setConfirmTemplate(tpl);
+                      }}
                       className={`py-2 px-3 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                         isSelected
                           ? 'bg-[#2F7D57] text-white'
-                          : 'bg-[#1E1B18] text-white hover:bg-[#322D28]'
+                          : isLocked
+                            ? 'bg-[#B8894A] text-white hover:bg-[#A1753A]'
+                            : 'bg-[#1E1B18] text-white hover:bg-[#322D28]'
                       }`}
                     >
-                      {isSelected ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-                      <span>{applyingId === tpl.id ? 'Menerapkan...' : isSelected ? 'Aktif' : 'Gunakan'}</span>
+                      {isSelected ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : isLocked ? (
+                        <Crown className="w-3.5 h-3.5" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {applyingId === tpl.id
+                          ? 'Menerapkan...'
+                          : isSelected
+                            ? 'Aktif'
+                            : isLocked
+                              ? 'Upgrade'
+                              : 'Gunakan'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -358,10 +393,26 @@ export const TemplateGalleryView: React.FC<TemplateGalleryViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setConfirmTemplate(previewTemplate)}
-                  className="px-4 py-2 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-xs font-semibold"
+                  onClick={() => {
+                    if (previewTemplate.isPremium && !canUsePremium) {
+                      setPreviewTemplate(null);
+                      setNotice({
+                        type: 'error',
+                        text: `Template "${previewTemplate.name}" khusus paket Premium dan Enterprise. Upgrade untuk menerapkannya.`,
+                      });
+                      onUpgradeClick?.();
+                      return;
+                    }
+                    setConfirmTemplate(previewTemplate);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#B8894A] hover:bg-[#A1753A] text-white text-xs font-semibold inline-flex items-center gap-1.5"
                 >
-                  Pilih &amp; Sesuaikan
+                  {previewTemplate.isPremium && !canUsePremium && <Crown className="w-3.5 h-3.5" />}
+                  <span>
+                    {previewTemplate.isPremium && !canUsePremium
+                      ? 'Upgrade ke Premium'
+                      : 'Pilih & Sesuaikan'}
+                  </span>
                 </button>
                 <button
                   type="button"

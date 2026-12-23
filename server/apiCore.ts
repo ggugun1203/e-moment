@@ -1355,7 +1355,9 @@ export const SUBSCRIPTION_LIMITS: Record<
     maxGuestsPerInvitation: number;
     allowPremiumTemplates: boolean;
     allowAiStudio: boolean;
+    allowCsvTools: boolean;
     allowResellerMode: boolean;
+    allowCustomSeo: boolean;
   }
 > = {
   free: {
@@ -1363,21 +1365,27 @@ export const SUBSCRIPTION_LIMITS: Record<
     maxGuestsPerInvitation: 50,
     allowPremiumTemplates: false,
     allowAiStudio: true,
+    allowCsvTools: false,
     allowResellerMode: false,
+    allowCustomSeo: false,
   },
   premium: {
     maxInvitations: 5,
     maxGuestsPerInvitation: 500,
     allowPremiumTemplates: true,
     allowAiStudio: true,
+    allowCsvTools: true,
     allowResellerMode: false,
+    allowCustomSeo: false,
   },
   enterprise: {
     maxInvitations: 50,
     maxGuestsPerInvitation: 5000,
     allowPremiumTemplates: true,
     allowAiStudio: true,
+    allowCsvTools: true,
     allowResellerMode: true,
+    allowCustomSeo: true,
   },
 };
 
@@ -1571,6 +1579,39 @@ export function handleValidateSubscriptionAction(payload: Record<string, unknown
         },
       };
     }
+  }
+
+  if (action === 'csv_import' && !limits.allowCsvTools) {
+    return {
+      status: 403,
+      body: {
+        allowed: false,
+        reason: 'Fitur impor dan ekspor CSV massal tersedia mulai paket Premium dan Enterprise.',
+        limits,
+      },
+    };
+  }
+
+  if (action === 'use_ai_studio' && !limits.allowAiStudio) {
+    return {
+      status: 403,
+      body: {
+        allowed: false,
+        reason: 'Akses AI Desain Studio saat ini tidak tersedia pada paket Anda.',
+        limits,
+      },
+    };
+  }
+
+  if ((action === 'white_label' || action === 'custom_seo') && !limits.allowResellerMode) {
+    return {
+      status: 403,
+      body: {
+        allowed: false,
+        reason: 'Fitur White-Label dan SEO kustom khusus untuk paket Enterprise & Wedding Organizer.',
+        limits,
+      },
+    };
   }
 
   return { status: 200, body: { allowed: true, limits } };
