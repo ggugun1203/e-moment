@@ -760,17 +760,67 @@
   font-weight: var(--inv-body-weight);
 }
 
-@keyframes loaderSweep {
+@keyframes luxuryOrbitSlow {
   0% {
-    transform: translateX(-100%);
+    transform: rotate(0deg);
   }
   100% {
-    transform: translateX(220%);
+    transform: rotate(360deg);
   }
 }
 
-.animate-loader-sweep {
-  animation: loaderSweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+@keyframes luxuryOrbitReverse {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes luxuryBreath {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes luxuryShimmerLine {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.luxury-loader-orbit {
+  animation: luxuryOrbitSlow 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.luxury-loader-orbit-reverse {
+  animation: luxuryOrbitReverse 6.4s linear infinite;
+}
+
+.luxury-loader-breath {
+  animation: luxuryBreath 2.6s ease-in-out infinite;
+}
+
+.luxury-loader-shimmer {
+  animation: luxuryShimmerLine 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .luxury-loader-orbit,
+  .luxury-loader-orbit-reverse,
+  .luxury-loader-breath,
+  .luxury-loader-shimmer {
+    animation: none;
+  }
 }
 
 /* ==================== PHOTO CAROUSEL TEMPLATE ANIMATIONS ==================== */

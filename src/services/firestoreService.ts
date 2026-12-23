@@ -588,27 +588,117 @@ export async function deleteInvitationWish(invitationId: string, wishId: string)
 
 // ==================== SUBSCRIPTIONS, PAYMENTS & COUPONS ====================
 
+const TIER_ORDER: Array<'free' | 'premium' | 'enterprise'> = ['free', 'premium', 'enterprise'];
+
+export function sanitizeSubscriptionPlanForSave(plan: SubscriptionPlanDoc): SubscriptionPlanDoc {
+  const defaultPlan =
+    DEFAULT_SUBSCRIPTION_PLANS.find((d) => d.tier === plan.tier) || DEFAULT_SUBSCRIPTION_PLANS[0];
+  const cleanFeatures = (Array.isArray(plan.features) ? plan.features : defaultPlan.features || [])
+    .map((f) => String(f || '').trim())
+    .filter(Boolean)
+    .slice(0, 20);
+
+  return {
+    id: (plan.id || defaultPlan.id).trim() || defaultPlan.id,
+    tier: plan.tier,
+    name: (plan.name || '').trim().slice(0, 80) || defaultPlan.name,
+    tagline: (plan.tagline || '').trim().slice(0, 160),
+    priceIdr: Math.max(0, Math.round(Number(plan.priceIdr) || 0)),
+    priceUsd: Math.max(0, Math.round(Number(plan.priceUsd) || 0)),
+    durationDays: Math.max(1, Math.round(Number(plan.durationDays) || defaultPlan.durationDays)),
+    maxInvitations: Math.max(1, Math.round(Number(plan.maxInvitations) || 1)),
+    maxGuestsPerInvitation: Math.max(1, Math.round(Number(plan.maxGuestsPerInvitation) || 50)),
+    allowPremiumTemplates: Boolean(plan.allowPremiumTemplates),
+    allowAiStudio: plan.allowAiStudio !== false,
+    allowResellerMode: Boolean(plan.allowResellerMode),
+    features: cleanFeatures,
+  };
+}
+
+export function mergeSubscriptionPlansWithDefaults(
+  remotePlans: SubscriptionPlanDoc[]
+): SubscriptionPlanDoc[] {
+  const byTier = new Map<string, SubscriptionPlanDoc>();
+  for (const item of remotePlans) {
+    if (!item || !item.tier) continue;
+    const prev = byTier.get(item.tier);
+    // Prefer canonical id (`plan-${tier}`) if multiple docs exist for the same tier
+    if (!prev || item.id === `plan-${item.tier}`) {
+      byTier.set(item.tier, item);
+    }
+  }
+
+  return TIER_ORDER.map((tier) => {
+    const def = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.tier === tier)!;
+    const remote = byTier.get(tier);
+    if (!remote) return def;
+    return {
+      ...def,
+      ...remote,
+      features:
+        Array.isArray(remote.features) && remote.features.length > 0
+          ? remote.features
+          : def.features,
+    };
+  });
+}
+
 export async function fetchSubscriptionPlans(): Promise<SubscriptionPlanDoc[]> {
   try {
-    const q = query(collection(db, 'subscriptionPlans'), where('tier', 'in', ['free', 'premium', 'enterprise']), limit(10));
+    const q = query(
+      collection(db, 'subscriptionPlans'),
+      where('tier', 'in', ['free', 'premium', 'enterprise']),
+      limit(10)
+    );
     const snap = await getDocs(q);
     if (snap.empty) return DEFAULT_SUBSCRIPTION_PLANS;
     const plans = snap.docs.map((d) => d.data() as SubscriptionPlanDoc);
-    const order = { free: 0, premium: 1, enterprise: 2 };
-    return plans.sort((a, b) => order[a.tier] - order[b.tier]);
+    return mergeSubscriptionPlansWithDefaults(plans);
   } catch {
     return DEFAULT_SUBSCRIPTION_PLANS;
   }
 }
 
 export async function adminSaveSubscriptionPlan(plan: SubscriptionPlanDoc): Promise<void> {
+  const safePlan = sanitizeSubscriptionPlanForSave(plan);
   try {
-    await setDoc(doc(db, 'subscriptionPlans', plan.id), {
-      ...plan,
+    await setDoc(doc(db, 'subscriptionPlans', safePlan.id), {
+      ...safePlan,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `subscriptionPlans/${plan.id}`);
+    handleFirestoreError(error, OperationType.WRITE, `subscriptionPlans/${safePlan.id}`);
+  }
+}
+
+export async function adminRestoreDefaultSubscriptionPlans(opts?: {
+  onlyMissing?: boolean;
+}): Promise<number> {
+  try {
+    let existingTiers = new Set<string>();
+    if (opts?.onlyMissing) {
+      const q = query(
+        collection(db, 'subscriptionPlans'),
+        where('tier', 'in', ['free', 'premium', 'enterprise']),
+        limit(10)
+      );
+      const snap = await getDocs(q);
+      existingTiers = new Set(snap.docs.map((d) => (d.data() as SubscriptionPlanDoc).tier));
+    }
+
+    let restoredCount = 0;
+    for (const def of DEFAULT_SUBSCRIPTION_PLANS) {
+      if (opts?.onlyMissing && existingTiers.has(def.tier)) continue;
+      const safe = sanitizeSubscriptionPlanForSave(def);
+      await setDoc(doc(db, 'subscriptionPlans', safe.id), {
+        ...safe,
+        updatedAt: serverTimestamp(),
+      });
+      restoredCount += 1;
+    }
+    return restoredCount;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'subscriptionPlans');
   }
 }
 

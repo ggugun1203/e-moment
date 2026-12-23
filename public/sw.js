@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-globals */
-const CACHE_NAME = 'emoment-shell-v1';
-const RUNTIME_CACHE = 'emoment-runtime-v1';
+const CACHE_NAME = 'emoment-shell-v2';
+const RUNTIME_CACHE = 'emoment-runtime-v2';
 
 const PRECACHE_URLS = [
   '/',

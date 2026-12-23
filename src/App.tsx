@@ -82,6 +82,7 @@ import { AffiliateProgramView } from './components/affiliate/AffiliateProgramVie
 import { SuperAdminShell } from './components/admin/SuperAdminShell';
 import { ConfirmDialog } from './components/ui/ConfirmDialog';
 import { BrandLogo } from './components/ui/BrandLogo';
+import { LuxuryLoader } from './components/ui/LuxuryLoader';
 import {
   NotificationBellButton,
   OfflineIndicator,
@@ -94,7 +95,6 @@ import {
   saveNotificationPrefs,
   showAppNotification,
 } from './lib/pwa';
-import { GENERATED_ASSETS } from './lib/assets';
 
 const CUSTOMER_NAV: Array<{
   id: CustomerNavSection;
@@ -460,26 +460,7 @@ function AppInner() {
 
   // Loading Auth Gate
   if (!authReady) {
-    return (
-      <div className="min-h-[100dvh] bg-gradient-to-b from-[#FAF7F2] via-[#F5EFE4] to-[#EDE4D4] flex flex-col items-center justify-center p-6 text-center">
-        <div className="relative w-16 h-16 flex items-center justify-center mb-4">
-          <div className="absolute inset-0 rounded-full border-2 border-[#C69C5D]/25" />
-          <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#B8894A] animate-spin" />
-          <img
-            src={GENERATED_ASSETS.brandIcon}
-            alt="Logo e-Moment"
-            referrerPolicy="no-referrer"
-            className="w-11 h-11 rounded-full object-cover shadow-md border border-[#DFBA74]/40"
-          />
-        </div>
-        <p className="font-serif text-lg font-semibold text-[#24201C] mb-3">
-          Membuka Studio e-Moment...
-        </p>
-        <div className="w-40 h-1 rounded-full bg-[#DFD3BF] overflow-hidden">
-          <div className="w-2/5 h-full rounded-full bg-[#B8894A] animate-loader-sweep" />
-        </div>
-      </div>
-    );
+    return <LuxuryLoader variant="studio" />;
   }
 
   // Unauthenticated Landing Page / Sign-In Screen

@@ -111,15 +111,25 @@ const InstallGuideModal: React.FC<InstallGuideModalProps> = ({ open, isIos, onCl
             </>
           ) : (
             <>
-              <p>Buka menu browser Anda untuk memasang e-Moment sebagai aplikasi:</p>
+              <p>Pasang e-Moment sebagai aplikasi layar penuh (tanpa bilah alamat URL):</p>
               <ol className="space-y-2 rounded-xl border border-[#EFE7DA] bg-[#FAF7F2] p-3.5">
                 <li className="flex items-start gap-2">
                   <span className="font-semibold text-[#A67C3D]">1.</span>
-                  <span>Ketuk ikon menu <strong>⋮</strong> (Android Chrome) atau ikon instal di bilah alamat desktop.</span>
+                  <span>
+                    Ketuk ikon menu <strong>⋮</strong> (Android Chrome) atau ikon instal di bilah alamat desktop.
+                  </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="font-semibold text-[#A67C3D]">2.</span>
-                  <span>Pilih <strong>Instal aplikasi</strong> atau <strong>Tambahkan ke layar utama</strong>.</span>
+                  <span>
+                    Pilih <strong>Instal aplikasi</strong> (bukan <em>Buat pintasan</em>) agar terbuka sebagai aplikasi mandiri tanpa bilah URL.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="font-semibold text-[#A67C3D]">3.</span>
+                  <span>
+                    Jika ikon sebelumnya masih menampilkan bilah alamat, hapus ikon lama di layar utama lalu pasang ulang lewat tombol ini.
+                  </span>
                 </li>
               </ol>
             </>

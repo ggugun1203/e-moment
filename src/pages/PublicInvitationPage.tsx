@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Heart } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { LuxuryLoader } from '../components/ui/LuxuryLoader';
 import { InvitationDoc, TemplateConfig, WishDoc } from '../types';
 import {
   fetchPublicInvitationBySlug,
@@ -120,24 +121,7 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
   }, [slug]);
 
   if (loading) {
-    return (
-      <div className="min-h-[100dvh] bg-gradient-to-b from-[#FAF7F2] via-[#F5EFE4] to-[#EDE4D4] flex flex-col items-center justify-center p-6 text-center">
-        <div className="relative w-16 h-16 flex items-center justify-center mb-5">
-          <div className="absolute inset-0 rounded-full border-2 border-[#C69C5D]/25" />
-          <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#B8894A] animate-spin" />
-          <Heart className="w-6 h-6 text-[#B8894A] fill-[#B8894A]/15 animate-pulse" />
-        </div>
-        <p className="text-[11px] uppercase tracking-[0.26em] text-[#8C7B65] font-medium mb-1.5">
-          Undangan Digital
-        </p>
-        <p className="font-serif text-xl font-semibold text-[#24201C] mb-4">
-          Menyiapkan Halaman Undangan...
-        </p>
-        <div className="w-44 h-1 rounded-full bg-[#DFD3BF] overflow-hidden">
-          <div className="w-2/5 h-full rounded-full bg-[#B8894A] animate-loader-sweep" />
-        </div>
-      </div>
-    );
+    return <LuxuryLoader variant="invitation" />;
   }
 
   if (!invitation) {

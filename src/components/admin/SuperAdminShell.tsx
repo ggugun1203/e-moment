@@ -84,6 +84,7 @@ import { AdminAffiliateModule } from './AdminAffiliateModule';
 import { AdminPromoVideoStudio } from './AdminPromoVideoStudio';
 import { AdminBlogManager } from './AdminBlogManager';
 import { AdminMusicLibrary } from './AdminMusicLibrary';
+import { LuxuryLoader } from '../ui/LuxuryLoader';
 
 interface SuperAdminShellProps {
   user: UserProfile;
@@ -293,7 +294,11 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
 
         <main className="flex-1 p-5 sm:p-7 overflow-y-auto max-w-[1440px] w-full mx-auto">
           {loading ? (
-            <div className="py-20 text-center text-sm text-[#756B61]">Memuat data konsol platform...</div>
+            <LuxuryLoader
+              variant="compact"
+              kicker="Konsol Super Admin"
+              title="Memuat Data Platform"
+            />
           ) : (
             <>
               {section === 'admin-dashboard' && (
@@ -367,7 +372,14 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
                 />
               )}
               {section === 'admin-pricing' && (
-                <AdminPricingPackages actor={user} plans={plans} onRefresh={loadAll} />
+                <AdminPricingPackages
+                  actor={user}
+                  plans={plans}
+                  onRefresh={async () => {
+                    await loadAll();
+                    await onTemplatesChanged();
+                  }}
+                />
               )}
               {section === 'admin-coupons' && (
                 <AdminCouponsView coupons={coupons} onRefresh={loadAll} />
