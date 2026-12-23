@@ -8,11 +8,12 @@ import {
   handleHealth,
   handleValidateSubscriptionAction,
   setRuntimeEnv,
-} from '../../server/apiCore';
+} from '../server/apiCore';
 
-interface PagesContext {
-  request: Request;
-  env: Record<string, unknown>;
+interface WorkerEnv extends Record<string, unknown> {
+  ASSETS: {
+    fetch: (input: Request | URL | string) => Promise<Response>;
+  };
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -52,10 +53,28 @@ function normalizeApiRoute(pathname: string): string {
   return clean.startsWith('/') ? clean : `/${clean}`;
 }
 
-export async function onRequest(context: PagesContext): Promise<Response> {
-  setRuntimeEnv(context.env);
-  const { request } = context;
-  const url = new URL(request.url);
+function sanitizeMeta(str: string): string {
+  return str.replace(/[<>"'&]/g, (ch) => {
+    switch (ch) {
+      case '<': return '&lt;';
+      case '>': return '&gt;';
+      case '"': return '&quot;';
+      case "'": return '&#39;';
+      case '&': return '&amp;';
+      default: return ch;
+    }
+  });
+}
+
+function humanizeSlug(slug: string): string {
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' & ');
+}
+
+async function handleApiRequest(request: Request, url: URL): Promise<Response> {
   const route = normalizeApiRoute(url.pathname);
   const method = request.method.toUpperCase();
 
@@ -105,3 +124,58 @@ export async function onRequest(context: PagesContext): Promise<Response> {
     return jsonResponse(500, { error: 'Terjadi kesalahan internal pada layanan API.' });
   }
 }
+
+async function handlePublicInvitationMeta(request: Request, env: WorkerEnv, url: URL): Promise<Response> {
+  const assetUrl = new URL('/index.html', request.url);
+  const res = await env.ASSETS.fetch(assetUrl);
+  if (!res.ok) {
+    return res;
+  }
+
+  const match = url.pathname.match(/^\/i\/([a-z0-9-]+)\/?$/i);
+  if (!match) {
+    return env.ASSETS.fetch(request);
+  }
+
+  let html = await res.text();
+  const coupleDisplay = sanitizeMeta(humanizeSlug(match[1]));
+  const guestRaw = url.searchParams.get('to')?.trim();
+  const guestParam = guestRaw ? sanitizeMeta(guestRaw.slice(0, 80)) : '';
+
+  const ogTitle = `Undangan Pernikahan ${coupleDisplay} | e-Moment`;
+  const ogDesc = guestParam
+    ? `Kepada Yth. ${guestParam}, Anda diundang untuk menghadiri hari bahagia pernikahan ${coupleDisplay}.`
+    : `Anda diundang untuk menghadiri hari bahagia pernikahan ${coupleDisplay}. Buka untuk melihat detail acara, lokasi, dan RSVP.`;
+
+  html = html
+    .replace(/<title>.*?<\/title>/, `<title>${ogTitle}</title>`)
+    .replace(/<meta name="description" content=".*?" \/>/, `<meta name="description" content="${ogDesc}" />`)
+    .replace(/<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${ogTitle}" />`)
+    .replace(/<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${ogDesc}" />`);
+
+  return new Response(html, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    },
+  });
+}
+
+export default {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    setRuntimeEnv(env);
+    const url = new URL(request.url);
+
+    if (url.pathname.startsWith('/api/')) {
+      return handleApiRequest(request, url);
+    }
+
+    if (request.method === 'GET' && /^\/i\/[a-z0-9-]+\/?$/i.test(url.pathname)) {
+      return handlePublicInvitationMeta(request, env, url);
+    }
+
+    return env.ASSETS.fetch(request);
+  },
+};

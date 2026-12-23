@@ -1,53 +1,39 @@
-# Panduan Deploy e-Moment ke Cloudflare Pages (Gratis & Tanpa Watermark)
+# Panduan Deploy e-Moment ke Cloudflare Workers (Gratis & Tanpa Watermark)
 
-Aplikasi **e-Moment** sudah dilengkapi adapter **Cloudflare Pages Functions** (`functions/api/[[path]].ts` & `functions/i/[slug].ts`), sehingga:
-- **100% gratis & tanpa watermark / badge** pada paket Free
-- **Unlimited bandwidth** untuk seluruh aset statis & gambar undangan
-- **Custom domain gratis** (`e-moment.web.id`) langsung satu atap dengan Cloudflare
-- Mendukung **rotasi 5 akun Cloudflare Workers AI** + **dynamic OpenGraph** saat link `/i/nama-pasangan` dibagikan ke WhatsApp
-
----
-
-## 1. Push Kode Terbaru ke GitHub
-Pastikan semua file terbaru (termasuk folder `functions/`, `wrangler.toml`, dan `public/_headers`) sudah di-push ke repositori GitHub Anda.
+Aplikasi **e-Moment** sudah dikonfigurasi untuk **Cloudflare Workers + Static Assets** (`wrangler.toml` & `worker/index.ts`), langsung kompatibel dengan tombol **Workers & Pages → Create application → Connect to Git** (`npx wrangler deploy`):
+- **Gratis & tanpa watermark / badge**
+- **Bandwidth aset statis unlimited** (gambar, CSS, JS, halaman tidak memakan kuota Worker)
+- **Custom domain gratis** (`e-moment.web.id`)
+- Mendukung **rotasi 5 akun Cloudflare Workers AI** + **dynamic OpenGraph** saat link `/i/nama-pasangan` dibagikan
 
 ---
 
-## 2. Buat Proyek di Cloudflare Pages
-1. Masuk ke [dash.cloudflare.com](https://dash.cloudflare.com).
-2. Buka menu **Workers & Pages → Create → Pages → Connect to Git**.
-3. Pilih repositori GitHub proyek **e-Moment**.
-4. Isi pengaturan build:
-   - **Framework preset:** `Vite` (atau `None`)
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-5. Klik **Save and Deploy** untuk build pertama.
+## 1. Sync Kode Terbaru ke GitHub
+Klik tombol **GitHub** di AI Studio agar `wrangler.toml`, `worker/index.ts`, dan `bun.lock` terbaru terkirim ke `ggugun1203/e-moment`.
 
 ---
 
-## 3. Tambahkan Environment Variables (Secrets)
-Di proyek Cloudflare Pages Anda, buka **Settings → Environment variables**, lalu tambahkan untuk **Production**:
-- `CLOUDFLARE_ACCOUNT_ID` = *(Account ID Akun #1)*
-- `CLOUDFLARE_API_TOKEN` = *(API Token Workers AI Akun #1 — pilih tipe **Encrypt/Secret**)*
-- *(Opsional slot #2–#5 untuk rotasi kuota otomatis)*:
-  - `CLOUDFLARE_ACCOUNT_ID_2` & `CLOUDFLARE_API_TOKEN_2`
-  - `CLOUDFLARE_ACCOUNT_ID_3` & `CLOUDFLARE_API_TOKEN_3`
-  - `CLOUDFLARE_ACCOUNT_ID_4` & `CLOUDFLARE_API_TOKEN_4`
-  - `CLOUDFLARE_ACCOUNT_ID_5` & `CLOUDFLARE_API_TOKEN_5`
-- `CLOUDFLARE_AI_MODEL` = `@cf/meta/llama-3.1-8b-instruct` *(opsional)*
-- `CLOUDFLARE_IMAGE_MODEL` = `@cf/black-forest-labs/flux-1-schnell` *(opsional)*
-- *(Opsional jika memakai Firebase pribadi)*: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_DATABASE_ID`
-
-Setelah menyimpan variabel, buka tab **Deployments → titik tiga (⋮) → Retry deployment** agar semua secret terbaca.
+## 2. Pengaturan Build di Cloudflare (Cukup Pakai Proyek `e-moment` yang Sudah Ada)
+Di proyek **e-moment → Settings → Build**:
+- **Build command:** `npm install --no-audit --no-fund && npm run build`
+- **Deploy command:** `npx wrangler deploy`
+- **Root directory:** `/`
+- Di bagian **Build variables** (atau Environment variables), tambahkan:
+  - `SKIP_DEPENDENCY_INSTALL` = `true` *(mencegah error install `bun.lock`)*
 
 ---
 
-## 4. Hubungkan Domain Custom (`e-moment.web.id`)
-1. Di proyek Cloudflare Pages, buka tab **Custom domains → Set up a custom domain**.
-2. Masukkan `e-moment.web.id` (dan `www.e-moment.web.id`).
-3. Ikuti petunjuk DNS (otomatis jika DNS domain sudah di Cloudflare).
+## 3. Tambahkan Secrets / Environment Variables (Runtime)
+Di **Settings → Variables and Secrets**, tambahkan sebagai **Secret**:
+- `CLOUDFLARE_ACCOUNT_ID` & `CLOUDFLARE_API_TOKEN` *(Slot #1)*
+- *(Opsional slot #2–#5)*: `CLOUDFLARE_ACCOUNT_ID_2` / `CLOUDFLARE_API_TOKEN_2` s.d. `_5`
+- *(Opsional)* `CLOUDFLARE_AI_MODEL` = `@cf/meta/llama-3.1-8b-instruct`
+- *(Opsional)* `CLOUDFLARE_IMAGE_MODEL` = `@cf/black-forest-labs/flux-1-schnell`
+
+Lalu klik **Retry build**.
 
 ---
 
-## 5. Pastikan Authorized Domains di Firebase Console
-Buka [Firebase Console](https://console.firebase.google.com) → **Authentication → Settings → Authorized domains**, lalu pastikan domain Cloudflare Pages (`*.pages.dev`) serta `e-moment.web.id` sudah terdaftar agar login Google berjalan lancar.
+## 4. Domain & Firebase Authorized Domains
+1. Di proyek **e-moment → Settings → Domains & Routes → Add → Custom domain**, masukkan `e-moment.web.id`.
+2. Di **Firebase Console → Authentication → Settings → Authorized domains**, pastikan domain `*.workers.dev` dan `e-moment.web.id` sudah terdaftar.
