@@ -142,9 +142,9 @@ export const AdminPromoVideoStudio: React.FC<{
   const [ctaText, setCtaText] = useState('Buat gratis sekarang di');
   const [aspect, setAspect] = useState<StageAspect>('9:16');
   const [backdrop, setBackdrop] = useState<BackdropPresetId>('obsidian');
-  const [coverSec, setCoverSec] = useState(2.5);
-  const [scrollSec, setScrollSec] = useState(9);
-  const [holdSec, setHoldSec] = useState(1.5);
+  const [coverSec, setCoverSec] = useState(3);
+  const [scrollSec, setScrollSec] = useState(15);
+  const [holdSec, setHoldSec] = useState(2);
   const [showOverlayLabels, setShowOverlayLabels] = useState(true);
   const [showCtaBar, setShowCtaBar] = useState(true);
   const [loopPlayback, setLoopPlayback] = useState(false);
@@ -276,7 +276,10 @@ export const AdminPromoVideoStudio: React.FC<{
 
     if (phase === 'scroll') {
       const container = scrollContainerRef.current;
-      if (container) container.scrollTop = 0;
+      const resumeProgress = scrollProgress > 0 && scrollProgress < 1 ? scrollProgress : 0;
+      if (container && resumeProgress === 0) {
+        container.scrollTop = 0;
+      }
 
       // Small delay so newly opened invitation content mounts & measures full scrollHeight
       timerRef.current = window.setTimeout(() => {
@@ -286,13 +289,25 @@ export const AdminPromoVideoStudio: React.FC<{
           return;
         }
         const totalMs = Math.max(2500, scrollSec * 1000);
-        const startTime = performance.now();
+        const startTime = performance.now() - resumeProgress * totalMs;
+
+        // Cinematic smooth-in, steady cruise, smooth-out easing (better for 30s–60s reading pace)
+        const smoothCruiseEase = (t: number) => {
+          const ramp = 0.14;
+          if (t < ramp) {
+            return (t * t) / (2 * ramp * (1 - ramp));
+          }
+          if (t <= 1 - ramp) {
+            return (t - ramp / 2) / (1 - ramp);
+          }
+          const u = 1 - t;
+          return 1 - (u * u) / (2 * ramp * (1 - ramp));
+        };
 
         const step = (now: number) => {
           const elapsed = now - startTime;
           const rawT = Math.min(1, elapsed / totalMs);
-          // Smooth gentle ease in-out glide
-          const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+          const eased = smoothCruiseEase(rawT);
           const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
           el.scrollTop = eased * maxScroll;
           setScrollProgress(rawT);
@@ -304,7 +319,7 @@ export const AdminPromoVideoStudio: React.FC<{
           }
         };
         rafRef.current = window.requestAnimationFrame(step);
-      }, 380);
+      }, resumeProgress > 0 ? 60 : 380);
       return clearTimers;
     }
 
@@ -344,20 +359,33 @@ export const AdminPromoVideoStudio: React.FC<{
     stopRecording,
   ]);
 
-  const handleStartShowcase = (openFullscreen = false) => {
+  const handleStartShowcase = (openFullscreen = false, restart = true) => {
     if (selectedTemplates.length === 0) {
       setNotice({ type: 'error', text: 'Pilih minimal 1 template terlebih dahulu.' });
       return;
     }
     setNotice(null);
-    setActiveIdx(0);
-    setScrollProgress(0);
-    setRunToken((n) => n + 1);
-    setPhase('cover');
+    if (restart || phase === 'idle' || phase === 'done') {
+      setActiveIdx(0);
+      setScrollProgress(0);
+      setRunToken((n) => n + 1);
+      setPhase('cover');
+    }
     setIsPlaying(true);
     if (openFullscreen) {
       setIsFullscreenStage(true);
     }
+  };
+
+  const applyTargetTotalDuration = (targetTotalSec: number) => {
+    const count = Math.max(1, selectedTemplates.length);
+    const perTemplate = targetTotalSec / count;
+    const nextCover = Math.min(8, Math.max(1.5, Math.round(perTemplate * 0.16 * 2) / 2));
+    const nextHold = Math.min(5, Math.max(1, Math.round(perTemplate * 0.1 * 2) / 2));
+    const nextScroll = Math.min(60, Math.max(4, Math.round((perTemplate - nextCover - nextHold) * 2) / 2));
+    setCoverSec(nextCover);
+    setHoldSec(nextHold);
+    setScrollSec(nextScroll);
   };
 
   const handleStopShowcase = () => {
@@ -450,9 +478,9 @@ export const AdminPromoVideoStudio: React.FC<{
       };
 
       recorderRef.current = recorder;
-      recorder.start(250);
+      recorder.start(500);
       setIsRecording(true);
-      handleStartShowcase(true);
+      handleStartShowcase(true, true);
     } catch {
       stopRecording();
       setIsFullscreenStage(false);
@@ -506,7 +534,12 @@ export const AdminPromoVideoStudio: React.FC<{
   };
 
   const isOpenedView = phase === 'scroll' || phase === 'hold';
-  const totalDurationSec = Math.round(selectedTemplates.length * (coverSec + scrollSec + holdSec));
+  const perTemplateSec = coverSec + scrollSec + holdSec;
+  const totalDurationSec = Math.round(selectedTemplates.length * perTemplateSec);
+  const formattedTotalDuration =
+    totalDurationSec >= 60
+      ? `${Math.floor(totalDurationSec / 60)} menit${totalDurationSec % 60 > 0 ? ` ${totalDurationSec % 60} detik` : ''}`
+      : `${totalDurationSec} detik`;
 
   const renderShowcaseStage = (fullscreen: boolean) => (
     <div
@@ -790,7 +823,7 @@ export const AdminPromoVideoStudio: React.FC<{
             {selectedTemplates.length > 0 && (
               <div className="pt-2 border-t border-[#EFE7DA] space-y-1.5">
                 <p className="text-[11px] font-medium text-[#756B61]">
-                  Urutan Tayang (Total ~{totalDurationSec} detik):
+                  Urutan Tayang (Total ~{formattedTotalDuration}):
                 </p>
                 <div className="space-y-1 max-h-36 overflow-y-auto">
                   {selectedTemplates.map((tpl, idx) => (
@@ -907,9 +940,18 @@ export const AdminPromoVideoStudio: React.FC<{
 
           {/* Timing, Format & Backdrop */}
           <div className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-4 text-xs">
-            <h2 className="font-serif text-base font-semibold text-[#24201C]">
-              3. Format Video &amp; Durasi
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-serif text-base font-semibold text-[#24201C]">
+                3. Format Video &amp; Durasi
+              </h2>
+              <span
+                className={`text-[11px] font-semibold tabular-nums ${
+                  totalDurationSec > 60 ? 'text-amber-700' : 'text-[#8E652B]'
+                }`}
+              >
+                Total: {formattedTotalDuration}
+              </span>
+            </div>
 
             <div className="grid grid-cols-3 gap-2">
               {(['9:16', '4:5', '16:9'] as StageAspect[]).map((fmt) => (
@@ -945,6 +987,42 @@ export const AdminPromoVideoStudio: React.FC<{
               ))}
             </div>
 
+            {/* Quick Total Duration Presets (up to 1 minute max) */}
+            <div className="rounded-xl border border-[#EFE7DA] bg-[#FAF7F2] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[#595047]">
+                  Preset Durasi Total ({selectedTemplates.length || 1} tema)
+                </span>
+                <span className="text-[11px] text-[#756B61] tabular-nums">
+                  {perTemplateSec}d per tema
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[
+                  { label: '20 Detik', sec: 20 },
+                  { label: '30 Detik', sec: 30 },
+                  { label: '45 Detik', sec: 45 },
+                  { label: '1 Menit (Max)', sec: 60 },
+                ].map((preset) => {
+                  const isActivePreset = Math.abs(totalDurationSec - preset.sec) <= 1;
+                  return (
+                    <button
+                      key={preset.sec}
+                      type="button"
+                      onClick={() => applyTargetTotalDuration(preset.sec)}
+                      className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                        isActivePreset
+                          ? 'bg-[#1E1B18] border-[#1E1B18] text-[#DFBA74]'
+                          : 'bg-white border-[#E4D9C7] text-[#595047] hover:border-[#B8894A]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="block text-[#595047] font-medium mb-1">
@@ -953,7 +1031,7 @@ export const AdminPromoVideoStudio: React.FC<{
                 <input
                   type="range"
                   min={1}
-                  max={6}
+                  max={10}
                   step={0.5}
                   value={coverSec}
                   onChange={(e) => setCoverSec(Number(e.target.value))}
@@ -967,8 +1045,8 @@ export const AdminPromoVideoStudio: React.FC<{
                 <input
                   type="range"
                   min={4}
-                  max={20}
-                  step={1}
+                  max={60}
+                  step={0.5}
                   value={scrollSec}
                   onChange={(e) => setScrollSec(Number(e.target.value))}
                   className="w-full accent-[#B8894A]"
@@ -981,7 +1059,7 @@ export const AdminPromoVideoStudio: React.FC<{
                 <input
                   type="range"
                   min={0.5}
-                  max={4}
+                  max={8}
                   step={0.5}
                   value={holdSec}
                   onChange={(e) => setHoldSec(Number(e.target.value))}
@@ -989,6 +1067,19 @@ export const AdminPromoVideoStudio: React.FC<{
                 />
               </div>
             </div>
+
+            {totalDurationSec > 60 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                <span>Total durasi saat ini {formattedTotalDuration} (di atas batas 1 menit).</span>
+                <button
+                  type="button"
+                  onClick={() => applyTargetTotalDuration(60)}
+                  className="font-semibold underline hover:text-amber-950"
+                >
+                  Sesuaikan ke 1 Menit
+                </button>
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-4 pt-1 text-[#4C443C]">
               <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -1029,10 +1120,11 @@ export const AdminPromoVideoStudio: React.FC<{
               {!isPlaying ? (
                 <button
                   type="button"
-                  onClick={() => handleStartShowcase(false)}
+                  onClick={() => handleStartShowcase(false, phase === 'idle' || phase === 'done')}
                   className="px-4 py-2 rounded-xl bg-[#1E1B18] hover:bg-[#322C27] text-white text-xs font-semibold inline-flex items-center gap-1.5"
                 >
-                  <Play className="w-3.5 h-3.5 text-[#DFBA74]" /> Putar Preview
+                  <Play className="w-3.5 h-3.5 text-[#DFBA74]" />
+                  <span>{phase !== 'idle' && phase !== 'done' ? 'Lanjutkan' : 'Putar Preview'}</span>
                 </button>
               ) : (
                 <button
@@ -1055,7 +1147,7 @@ export const AdminPromoVideoStudio: React.FC<{
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => handleStartShowcase(true)}
+                onClick={() => handleStartShowcase(true, true)}
                 className="px-3.5 py-2 rounded-xl border border-[#E4D9C7] bg-white hover:border-[#B8894A] text-xs font-semibold text-[#24201C] inline-flex items-center gap-1.5"
               >
                 <Maximize2 className="w-3.5 h-3.5 text-[#A67C3D]" /> Panggung Penuh
