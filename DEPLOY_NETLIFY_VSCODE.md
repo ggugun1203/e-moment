@@ -47,13 +47,8 @@ git push origin main
 1. Masuk ke [app.netlify.com](https://app.netlify.com) → **Add new site** → **Import an existing project** → pilih repositori GitHub proyek ini.
 2. Pengaturan build otomatis terbaca dari `netlify.toml` (`npm run build`, folder `dist`, functions `netlify/functions`).
 3. Buka **Site configuration → Environment variables**, lalu tambahkan:
-   - `CLOUDFLARE_ACCOUNT_ID` = *(Account ID Cloudflare Akun #1)*
-   - `CLOUDFLARE_API_TOKEN` = *(API Token Workers AI Akun #1 — tetap aman di sisi server)*
-   - *(Opsional — untuk rotasi kuota & failover otomatis hingga 5 akun Cloudflare)*:
-     - `CLOUDFLARE_ACCOUNT_ID_2` & `CLOUDFLARE_API_TOKEN_2`
-     - `CLOUDFLARE_ACCOUNT_ID_3` & `CLOUDFLARE_API_TOKEN_3`
-     - `CLOUDFLARE_ACCOUNT_ID_4` & `CLOUDFLARE_API_TOKEN_4`
-     - `CLOUDFLARE_ACCOUNT_ID_5` & `CLOUDFLARE_API_TOKEN_5`
+   - `CLOUDFLARE_ACCOUNT_ID` = *(Account ID Cloudflare Anda)*
+   - `CLOUDFLARE_API_TOKEN` = *(API Token Workers AI Anda — tetap aman di sisi server)*
    - `CLOUDFLARE_AI_MODEL` = `@cf/meta/llama-3.1-8b-instruct` *(opsional)*
    - `CLOUDFLARE_IMAGE_MODEL` = `@cf/black-forest-labs/flux-1-schnell` *(opsional, untuk latar gambar baru Fresh AI)*
    - *(Opsional jika pakai Firebase pribadi)*: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_DATABASE_ID`

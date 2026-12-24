@@ -721,14 +721,8 @@ export const AdminAiProviderManagement: React.FC<{
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
 
   const getPairedAccountEnv = (secretEnvRef?: string) => {
-    switch (secretEnvRef) {
-      case 'CLOUDFLARE_API_TOKEN': return 'CLOUDFLARE_ACCOUNT_ID';
-      case 'CLOUDFLARE_API_TOKEN_2': return 'CLOUDFLARE_ACCOUNT_ID_2';
-      case 'CLOUDFLARE_API_TOKEN_3': return 'CLOUDFLARE_ACCOUNT_ID_3';
-      case 'CLOUDFLARE_API_TOKEN_4': return 'CLOUDFLARE_ACCOUNT_ID_4';
-      case 'CLOUDFLARE_API_TOKEN_5': return 'CLOUDFLARE_ACCOUNT_ID_5';
-      default: return undefined;
-    }
+    if (secretEnvRef === 'CLOUDFLARE_API_TOKEN') return 'CLOUDFLARE_ACCOUNT_ID';
+    return undefined;
   };
 
   const checkHealth = async (p: AiProviderDoc) => {
@@ -769,7 +763,7 @@ export const AdminAiProviderManagement: React.FC<{
         actorEmail: actor.email,
         level: 'info',
         action: 'RESTORE_DEFAULT_AI_PROVIDERS',
-        details: 'Memulihkan daftar penyedia AI bawaan (5 slot Cloudflare Workers AI + Google Gemini cadangan).',
+        details: 'Memulihkan daftar penyedia AI bawaan (Cloudflare Workers AI utama + Google Gemini cadangan).',
       });
       await onRefresh();
       setConfirmRestoreOpen(false);
@@ -825,7 +819,7 @@ export const AdminAiProviderManagement: React.FC<{
             onClick={() => setConfirmRestoreOpen(true)}
             className="px-4 py-2 rounded-xl border border-[#DFC9A4] bg-[#FFFDF9] hover:border-[#B8894A] text-[#4D443B] text-xs font-semibold inline-flex items-center gap-1.5"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#B8894A]" /> Pulihkan 5 Slot Cloudflare
+            <RefreshCw className="w-3.5 h-3.5 text-[#B8894A]" /> Pulihkan Bawaan
           </button>
           <button
             type="button"
@@ -851,20 +845,20 @@ export const AdminAiProviderManagement: React.FC<{
         </div>
       </div>
 
-      {/* Multi-Account Cloudflare Guidance Banner */}
+      {/* Cloudflare Guidance Banner */}
       <div className="bg-[#FAF3E6] border border-[#E5D2B2] rounded-2xl p-4 text-xs text-[#4D4031] space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-semibold text-[#24201C]">
-            Rotasi Otomatis Hingga 5 Akun Cloudflare Workers AI (Failover Aktif)
+            Koneksi Cloudflare Workers AI (1 Akun Utama)
           </p>
           {activePoolCount !== null && (
             <span className="font-mono font-semibold text-[#8E652D]">
-              {activePoolCount} / 5 akun siap di server
+              {activePoolCount > 0 ? 'Aktif di server' : 'Belum terpasang di server'}
             </span>
           )}
         </div>
         <p className="leading-relaxed">
-          Demi keamanan, <strong>token API tidak pernah disimpan di database atau browser</strong>. Tambahkan pasangan variabel berikut di <strong>Environment Variables Cloudflare Pages</strong> (atau <strong>Netlify</strong> / <strong>.env</strong> lokal / <strong>Secrets</strong>): Slot #1 memakai <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_ACCOUNT_ID</code> &amp; <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_API_TOKEN</code>, Slot #2–#5 menambahkan akhiran <code className="font-mono bg-white/70 px-1 rounded">_2</code> hingga <code className="font-mono bg-white/70 px-1 rounded">_5</code>. Server otomatis merotasi kuota dan berpindah akun jika salah satu akun mencapai batas.
+          Demi keamanan, <strong>token API tidak pernah disimpan di database atau browser</strong>. Tambahkan pasangan variabel <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_ACCOUNT_ID</code> dan <code className="font-mono bg-white/70 px-1 rounded">CLOUDFLARE_API_TOKEN</code> di <strong>Variables and Secrets</strong> Cloudflare Worker (atau <strong>Secrets</strong> di AI Studio).
         </p>
       </div>
 
@@ -1016,8 +1010,8 @@ export const AdminAiProviderManagement: React.FC<{
 
       <ConfirmDialog
         open={confirmRestoreOpen}
-        title="Pulihkan 5 Slot Cloudflare + Gemini?"
-        description="Daftar bawaan berisi 5 slot akun Cloudflare Workers AI (CLOUDFLARE_API_TOKEN s.d. _5) dengan rotasi otomatis serta Google Gemini sebagai cadangan akan disimpan ke Firestore."
+        title="Pulihkan Penyedia AI Bawaan?"
+        description="Daftar bawaan berisi Cloudflare Workers AI (CLOUDFLARE_API_TOKEN) dan Google Gemini sebagai cadangan akan dipulihkan ke Firestore."
         confirmLabel="Ya, Pulihkan"
         cancelLabel="Batal"
         busy={restoring}

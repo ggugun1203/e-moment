@@ -604,10 +604,6 @@ const DEFAULT_CLOUDFLARE_IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 
 const CLOUDFLARE_ACCOUNT_SLOTS = [
   { index: 1, accountIdEnv: 'CLOUDFLARE_ACCOUNT_ID', tokenEnv: 'CLOUDFLARE_API_TOKEN' },
-  { index: 2, accountIdEnv: 'CLOUDFLARE_ACCOUNT_ID_2', tokenEnv: 'CLOUDFLARE_API_TOKEN_2' },
-  { index: 3, accountIdEnv: 'CLOUDFLARE_ACCOUNT_ID_3', tokenEnv: 'CLOUDFLARE_API_TOKEN_3' },
-  { index: 4, accountIdEnv: 'CLOUDFLARE_ACCOUNT_ID_4', tokenEnv: 'CLOUDFLARE_API_TOKEN_4' },
-  { index: 5, accountIdEnv: 'CLOUDFLARE_ACCOUNT_ID_5', tokenEnv: 'CLOUDFLARE_API_TOKEN_5' },
 ] as const;
 
 interface CloudflareAccountCredentials {
@@ -1400,14 +1396,6 @@ export const SUBSCRIPTION_LIMITS: Record<
 export const ALLOWED_PROVIDER_ENV_REFS = new Set([
   'CLOUDFLARE_API_TOKEN',
   'CLOUDFLARE_ACCOUNT_ID',
-  'CLOUDFLARE_API_TOKEN_2',
-  'CLOUDFLARE_ACCOUNT_ID_2',
-  'CLOUDFLARE_API_TOKEN_3',
-  'CLOUDFLARE_ACCOUNT_ID_3',
-  'CLOUDFLARE_API_TOKEN_4',
-  'CLOUDFLARE_ACCOUNT_ID_4',
-  'CLOUDFLARE_API_TOKEN_5',
-  'CLOUDFLARE_ACCOUNT_ID_5',
   'GEMINI_API_KEY',
   'OPENAI_API_KEY',
   'ANTHROPIC_API_KEY',
@@ -1479,7 +1467,7 @@ export async function handleGenerateDesign(body: AiDesignRequest | null | undefi
     return {
       status: 503,
       body: {
-        error: 'API Cloudflare Workers AI belum dikonfigurasi di server. Atur CLOUDFLARE_ACCOUNT_ID dan CLOUDFLARE_API_TOKEN (maks. 5 slot akun) di Environment Variables Cloudflare Pages / Netlify / AI Studio Secrets, atau aktifkan Mode Pratinjau Demo.',
+        error: 'API Cloudflare Workers AI belum dikonfigurasi di server. Atur CLOUDFLARE_ACCOUNT_ID dan CLOUDFLARE_API_TOKEN di Variables and Secrets Cloudflare Worker atau AI Studio Secrets, atau aktifkan Mode Pratinjau Demo.',
         code: 'AI_PROVIDER_NOT_CONFIGURED',
       },
     };

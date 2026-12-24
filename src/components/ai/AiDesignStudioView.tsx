@@ -421,8 +421,9 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
               {providerStatus?.primaryProvider.configured
                 ? `${providerStatus.primaryProvider.name}${
                     typeof providerStatus.configuredAccountCount === 'number' &&
-                    providerStatus.configuredAccountCount > 0
-                      ? ` · ${providerStatus.configuredAccountCount}/${providerStatus.maxAccountSlots || 5} akun`
+                    providerStatus.configuredAccountCount > 0 &&
+                    (providerStatus.maxAccountSlots || 1) > 1
+                      ? ` · ${providerStatus.configuredAccountCount}/${providerStatus.maxAccountSlots} akun`
                       : ''
                   }`
                 : 'Belum Ada Kunci API Aktif'}

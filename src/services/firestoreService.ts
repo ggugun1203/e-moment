@@ -831,12 +831,22 @@ export async function adminDeleteCoupon(couponId: string): Promise<void> {
 
 // ==================== AI PROVIDERS & USAGE LOGS ====================
 
+const DEPRECATED_CLOUDFLARE_SLOT_IDS = new Set([
+  'provider-cloudflare-slot-2',
+  'provider-cloudflare-slot-3',
+  'provider-cloudflare-slot-4',
+  'provider-cloudflare-slot-5',
+]);
+
 export async function adminFetchAiProviders(): Promise<AiProviderDoc[]> {
   try {
     const q = query(collection(db, 'aiProviders'), limit(30));
     const snap = await getDocs(q);
     if (snap.empty) return DEFAULT_AI_PROVIDERS;
-    return snap.docs.map((d) => d.data() as AiProviderDoc);
+    const filtered = snap.docs
+      .map((d) => d.data() as AiProviderDoc)
+      .filter((p) => !DEPRECATED_CLOUDFLARE_SLOT_IDS.has(p.id));
+    return filtered.length > 0 ? filtered : DEFAULT_AI_PROVIDERS;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'aiProviders');
   }
@@ -855,14 +865,17 @@ export async function adminSaveAiProvider(provider: AiProviderDoc): Promise<void
 
 export async function adminRestoreDefaultAiProviders(): Promise<void> {
   try {
-    await Promise.all(
-      DEFAULT_AI_PROVIDERS.map((provider) =>
+    await Promise.all([
+      ...DEFAULT_AI_PROVIDERS.map((provider) =>
         setDoc(doc(db, 'aiProviders', provider.id), {
           ...provider,
           updatedAt: serverTimestamp(),
         })
-      )
-    );
+      ),
+      ...Array.from(DEPRECATED_CLOUDFLARE_SLOT_IDS).map((deprecatedId) =>
+        deleteDoc(doc(db, 'aiProviders', deprecatedId)).catch(() => undefined)
+      ),
+    ]);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'aiProviders');
   }
