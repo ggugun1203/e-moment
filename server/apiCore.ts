@@ -620,6 +620,7 @@ interface CloudflareAccountCredentials {
 
 let cfRotationCursor = 0;
 let runtimeEnv: Record<string, string | undefined> = {};
+let runtimeEnvObj: Record<string, unknown> | undefined;
 
 /**
  * Sync environment bindings from serverless runtimes such as Cloudflare Pages Functions
@@ -627,6 +628,7 @@ let runtimeEnv: Record<string, string | undefined> = {};
  */
 export function setRuntimeEnv(env?: Record<string, unknown>): void {
   if (!env || typeof env !== 'object') return;
+  runtimeEnvObj = env;
   const next: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(env)) {
     if (typeof value === 'string') {
@@ -639,6 +641,12 @@ export function setRuntimeEnv(env?: Record<string, unknown>): void {
 export function getEnv(key: string): string | undefined {
   if (Object.prototype.hasOwnProperty.call(runtimeEnv, key)) {
     return runtimeEnv[key];
+  }
+  if (runtimeEnvObj) {
+    const direct = Reflect.get(runtimeEnvObj, key);
+    if (typeof direct === 'string') {
+      return direct;
+    }
   }
   if (typeof process !== 'undefined' && process.env) {
     return process.env[key];
