@@ -319,25 +319,36 @@ export const AdminMusicLibrary: React.FC<AdminMusicLibraryProps> = ({ actor }) =
               </span>
             </div>
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <p className="font-semibold">Cloudflare R2 Belum Dikonfigurasi di Server</p>
               <p className="text-[11px]">
-                Tambahkan 5 variabel rahasia berikut di menu <strong>Settings → Secrets</strong> (tanpa awalan <code>VITE_</code>) agar unggahan MP3 masuk otomatis ke bucket R2 Anda:
+                Untuk domain live, buka{' '}
+                <strong>Cloudflare Dashboard → Workers &amp; Pages → Worker e-moment → Settings → Variables and Secrets</strong>,
+                lalu tambahkan 5 variabel berikut (tanpa awalan <code>VITE_</code>) agar unggahan MP3 otomatis masuk ke bucket R2:
               </p>
               <div className="flex flex-wrap gap-1.5 pt-0.5">
                 {['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME', 'R2_PUBLIC_URL'].map(
-                  (envName) => (
-                    <code
-                      key={envName}
-                      className="px-2 py-0.5 rounded-md bg-white border border-amber-300 text-[10px] font-semibold text-amber-900"
-                    >
-                      {envName}
-                    </code>
-                  )
+                  (envName) => {
+                    const missing = (r2Status.missingVars || []).includes(envName);
+                    const urlBad = envName === 'R2_PUBLIC_URL' && r2Status.invalidPublicUrl;
+                    return (
+                      <span
+                        key={envName}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold ${
+                          missing
+                            ? 'bg-white border-amber-300 text-amber-900'
+                            : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                        }`}
+                      >
+                        <code>{envName}</code>
+                        <span>{urlBad ? '(Kurang https://)' : missing ? '(Kosong)' : '✓'}</span>
+                      </span>
+                    );
+                  }
                 )}
               </div>
               <p className="text-[11px] opacity-90">
-                Disarankan memakai Custom Domain (misal <code>https://media.e-moment.web.id</code>) untuk <code>R2_PUBLIC_URL</code> agar tidak terblokir ISP atau kendala SSL <code>r2.dev</code>.
+                Pastikan <code>R2_PUBLIC_URL</code> diawali <code>https://</code> (contoh <code>https://pub-xxxx.r2.dev</code> atau Custom Domain seperti <code>https://media.e-moment.web.id</code>) tanpa garis miring di akhir.
               </p>
             </div>
           )}
@@ -434,7 +445,7 @@ export const AdminMusicLibrary: React.FC<AdminMusicLibraryProps> = ({ actor }) =
             </span>
             <input
               type="file"
-              accept="audio/mpeg,audio/mp3,audio/mp4,audio/ogg,audio/wav,audio/aac,audio/webm,audio/*"
+              accept=".mp3,.m4a,.ogg,.wav,.aac,.webm,audio/*"
               className="hidden"
               disabled={!r2Status?.configured || uploading}
               onChange={(e) => {

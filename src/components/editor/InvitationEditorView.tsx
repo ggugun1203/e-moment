@@ -15,7 +15,6 @@ import {
   Heart,
   Image as ImageIcon,
   Layers,
-  Link2,
   Loader2,
   Lock,
   MapPin,
@@ -27,6 +26,7 @@ import {
   Play,
   Plus,
   Redo2,
+  RefreshCw,
   RotateCcw,
   Save,
   Smartphone,
@@ -64,9 +64,6 @@ import { fetchR2Status, R2StatusResponse, uploadAudioToR2 } from '../../services
 import { GENERATED_ASSETS, ORNAMENT_BACKDROP_PRESETS } from '../../lib/assets';
 import { compressImageFile, formatFileSize, ImageCompressionOptions } from '../../lib/imageCompressor';
 import {
-  getAudioUrlHint,
-  isValidAudioUrl,
-  normalizeAudioUrl,
   WEDDING_MUSIC_LIBRARY,
   WeddingAudioController,
 } from '../../lib/musicLibrary';
@@ -172,6 +169,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   const [musicNotice, setMusicNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [previewPlayingKey, setPreviewPlayingKey] = useState<string | null>(null);
   const [r2Status, setR2Status] = useState<R2StatusResponse | null>(null);
+  const [checkingR2Status, setCheckingR2Status] = useState(false);
   const [r2Tracks, setR2Tracks] = useState<MusicTrackDoc[]>([]);
   const [loadingR2Tracks, setLoadingR2Tracks] = useState(false);
   const [uploadingAudioR2, setUploadingAudioR2] = useState(false);
@@ -179,6 +177,12 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   const [uploadAudioArtist, setUploadAudioArtist] = useState('');
   const [uploadAudioCategory, setUploadAudioCategory] = useState<MusicTrackCategory>('Romantic');
   const [uploadAsPublicLib, setUploadAsPublicLib] = useState(false);
+  const [musicPanelTab, setMusicPanelTab] = useState<'library' | 'upload'>(() =>
+    invitation?.music?.sourceType === 'upload' ||
+    (invitation?.music?.sourceType === 'url' && !invitation?.music?.trackId)
+      ? 'upload'
+      : 'library'
+  );
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
@@ -229,12 +233,18 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   }, []);
 
   const refreshR2MusicLibrary = async () => {
+    setCheckingR2Status(true);
     setLoadingR2Tracks(true);
     try {
       const uid = auth.currentUser?.uid || invitation?.ownerId;
-      const tracks = await fetchMusicLibraryTracks(uid);
+      const [status, tracks] = await Promise.all([
+        fetchR2Status(),
+        fetchMusicLibraryTracks(uid),
+      ]);
+      setR2Status(status);
       setR2Tracks(tracks);
     } finally {
+      setCheckingR2Status(false);
       setLoadingR2Tracks(false);
     }
   };
@@ -668,15 +678,44 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
     if (file.size > maxAudioBytes) {
       setMusicNotice({
         type: 'error',
-        text: `Ukuran file ${formatFileSize(file.size)} melebihi batas unggah langsung 500 KB. Aktifkan Cloudflare R2 di server untuk unggah hingga 10 MB atau gunakan tab "Link URL".`,
+        text: `Ukuran file ${formatFileSize(file.size)} melebihi batas unggah langsung 500 KB. Aktifkan Cloudflare R2 (hingga 10 MB) atau pilih lagu dari Perpustakaan.`,
+      });
+      return;
+    }
+
+    const ext = file.name.toLowerCase().split('.').pop() || '';
+    const mimeByExt: Record<string, string> = {
+      mp3: 'audio/mpeg',
+      m4a: 'audio/mp4',
+      ogg: 'audio/ogg',
+      wav: 'audio/wav',
+      aac: 'audio/aac',
+      webm: 'audio/webm',
+    };
+    const isAudioType = file.type.startsWith('audio/') || Boolean(mimeByExt[ext]);
+    if (!isAudioType) {
+      setMusicNotice({
+        type: 'error',
+        text: 'Format file audio tidak dikenali. Gunakan file MP3, M4A, OGG, WAV, atau AAC.',
       });
       return;
     }
 
     const reader = new FileReader();
     reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl || !dataUrl.startsWith('data:audio/')) {
+      let dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) {
+        setMusicNotice({ type: 'error', text: 'File audio gagal dibaca oleh browser.' });
+        return;
+      }
+      // Normalize Android Chrome empty / application/octet-stream Data URL MIME for valid audio extensions
+      if (!dataUrl.startsWith('data:audio/') && mimeByExt[ext]) {
+        const commaIdx = dataUrl.indexOf(',');
+        if (commaIdx > -1) {
+          dataUrl = `data:${mimeByExt[ext]};base64,${dataUrl.slice(commaIdx + 1)}`;
+        }
+      }
+      if (!dataUrl.startsWith('data:audio/')) {
         setMusicNotice({
           type: 'error',
           text: 'Format file audio tidak dikenali. Gunakan file MP3, M4A, OGG, atau WAV.',
@@ -698,7 +737,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
       }));
       setMusicNotice({
         type: 'success',
-        text: `Audio "${cleanName || file.name}" (${formatFileSize(file.size)}) berhasil diunggah dan siap diputar!`,
+        text: `Audio "${cleanName || file.name}" (${formatFileSize(file.size)}) berhasil diunggah dan siap diputar! Jangan lupa tekan Simpan.`,
       });
     };
     reader.onerror = () => {
@@ -2805,37 +2844,24 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                 {/* Music Source Mode Switcher */}
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-medium text-[#756B61]">Sumber Musik Latar</label>
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-2 gap-2">
                     {(
                       [
                         { id: 'library', label: 'Perpustakaan', icon: Music },
                         { id: 'upload', label: 'Unggah MP3', icon: Upload },
-                        { id: 'url', label: 'Link URL', icon: Link2 },
                       ] as const
                     ).map((modeOpt) => {
                       const Icon = modeOpt.icon;
-                      const activeSource = draft.music?.sourceType || 'library';
-                      const active = activeSource === modeOpt.id;
+                      const active = musicPanelTab === modeOpt.id;
                       return (
                         <button
                           key={modeOpt.id}
                           type="button"
                           onClick={() => {
                             setMusicNotice(null);
-                            commitChange((p) => ({
-                              ...p,
-                              music: {
-                                enabled: p.music?.enabled ?? true,
-                                trackId: p.music?.trackId || WEDDING_MUSIC_LIBRARY[0].id,
-                                trackTitle: p.music?.trackTitle || WEDDING_MUSIC_LIBRARY[0].title,
-                                artist: p.music?.artist || WEDDING_MUSIC_LIBRARY[0].artist,
-                                autoplayOnOpen: p.music?.autoplayOnOpen ?? true,
-                                audioUrl: p.music?.audioUrl,
-                                sourceType: modeOpt.id,
-                              },
-                            }));
+                            setMusicPanelTab(modeOpt.id);
                           }}
-                          className={`py-2 px-1.5 rounded-xl border text-[11px] font-medium flex flex-col items-center gap-1 transition-colors ${
+                          className={`py-2 px-2 rounded-xl border text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors ${
                             active
                               ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
                               : 'bg-white border-[#E4D9C7] text-[#595047] hover:border-[#B8894A]'
@@ -2862,7 +2888,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                 )}
 
                 {/* LIBRARY MODE */}
-                {(draft.music?.sourceType || 'library') === 'library' && (
+                {musicPanelTab === 'library' && (
                   <div className="space-y-3">
                     {/* Cloudflare R2 Music Library */}
                     {(loadingR2Tracks || r2Tracks.length > 0) && (
@@ -3037,8 +3063,16 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                 )}
 
                 {/* UPLOAD AUDIO MODE */}
-                {draft.music?.sourceType === 'upload' && (() => {
+                {musicPanelTab === 'upload' && (() => {
                   const isR2Ready = Boolean(r2Status?.configured);
+                  const missingSet = new Set(r2Status?.missingVars || []);
+                  const requiredVars = [
+                    'R2_ACCOUNT_ID',
+                    'R2_ACCESS_KEY_ID',
+                    'R2_SECRET_ACCESS_KEY',
+                    'R2_BUCKET_NAME',
+                    'R2_PUBLIC_URL',
+                  ];
                   const isSuperAdminEmail =
                     (auth.currentUser?.email || '').trim().toLowerCase() ===
                     BOOTSTRAPPED_SUPER_ADMIN_EMAIL;
@@ -3048,11 +3082,22 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                         <p className="text-[11px] font-semibold text-[#24201C]">
                           Unggah File Musik (MP3 / M4A / OGG / WAV)
                         </p>
-                        {isR2Ready && (
-                          <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Cloudflare R2 Aktif
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {isR2Ready && (
+                            <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              Cloudflare R2 Aktif
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void refreshR2MusicLibrary()}
+                            disabled={checkingR2Status}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#DFD4C2] bg-white text-[9px] font-medium text-[#4D443B] hover:border-[#B8894A] disabled:opacity-50"
+                          >
+                            <RefreshCw className={`w-2.5 h-2.5 ${checkingR2Status ? 'animate-spin' : ''}`} />
+                            Cek Status
+                          </button>
+                        </div>
                       </div>
 
                       {isR2Ready ? (
@@ -3124,7 +3169,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                             </span>
                             <input
                               type="file"
-                              accept="audio/mpeg,audio/mp3,audio/mp4,audio/ogg,audio/wav,audio/aac,audio/webm,audio/*"
+                              accept=".mp3,.m4a,.ogg,.wav,.aac,.webm,audio/*"
                               className="hidden"
                               disabled={uploadingAudioR2}
                               onChange={(e) => {
@@ -3136,24 +3181,57 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                         </>
                       ) : (
                         <>
-                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[10px] text-amber-900 leading-relaxed space-y-1">
+                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[10px] text-amber-900 leading-relaxed space-y-1.5">
                             <p className="font-semibold">
-                              Upload otomatis ke Cloudflare R2 belum aktif di server.
+                              Upload ke Cloudflare R2 (maks. 10 MB) belum aktif di server.
                             </p>
                             <p>
-                              Isi variabel rahasia berikut di <strong>Settings → Secrets</strong> (tanpa awalan <code>VITE_</code>):{' '}
-                              <code>R2_ACCOUNT_ID</code>, <code>R2_ACCESS_KEY_ID</code>, <code>R2_SECRET_ACCESS_KEY</code>, <code>R2_BUCKET_NAME</code>, <code>R2_PUBLIC_URL</code>.
+                              Untuk domain live, isi ke-5 variabel berikut di{' '}
+                              <strong>Cloudflare Dashboard → Workers &amp; Pages → Worker e-moment → Settings → Variables and Secrets</strong>{' '}
+                              (tanpa awalan <code>VITE_</code>), lalu klik Deploy &amp; tekan tombol <strong>Cek Status</strong> di atas:
                             </p>
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {requiredVars.map((envName) => {
+                                const isMissing = r2Status ? missingSet.has(envName) : true;
+                                const urlBad = envName === 'R2_PUBLIC_URL' && r2Status?.invalidPublicUrl;
+                                return (
+                                  <span
+                                    key={envName}
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9px] font-medium ${
+                                      !r2Status || isMissing
+                                        ? 'bg-white border-amber-300 text-amber-900'
+                                        : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                    }`}
+                                  >
+                                    <code>{envName}</code>
+                                    <span>
+                                      {!r2Status
+                                        ? ''
+                                        : urlBad
+                                          ? '(Kurang https://)'
+                                          : isMissing
+                                            ? '(Kosong)'
+                                            : '✓'}
+                                    </span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                            {r2Status?.invalidPublicUrl && (
+                              <p className="text-[10px] font-medium text-rose-700">
+                                Catatan: <code>R2_PUBLIC_URL</code> harus diawali <code>https://</code> (contoh: <code>https://pub-xxxx.r2.dev</code>).
+                              </p>
+                            )}
                           </div>
                           <p className="text-[10px] text-[#756B61] leading-relaxed">
-                            Sementara menunggu R2 terhubung, Anda tetap bisa mengunggah potongan musik <strong>≤ 500 KB</strong> atau memakai tab <strong>Link URL</strong>.
+                            Sebagai alternatif instan, Anda tetap bisa mengunggah file musik langsung hingga <strong>500 KB</strong> di bawah ini, atau pilih lagu dari tab <strong>Perpustakaan</strong>.
                           </p>
                           <label className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#B8894A] bg-white text-[#24201C] font-medium text-xs flex items-center justify-center gap-2 cursor-pointer hover:bg-[#FBF6EC]">
                             <Upload className="w-3.5 h-3.5 text-[#B8894A]" />
-                            <span>Pilih Audio Cadangan (Maks. 500 KB)</span>
+                            <span>Pilih File Audio (Maks. 500 KB)</span>
                             <input
                               type="file"
-                              accept="audio/mpeg,audio/mp3,audio/mp4,audio/ogg,audio/wav,audio/*"
+                              accept=".mp3,.m4a,.ogg,.wav,.aac,.webm,audio/*"
                               className="hidden"
                               onChange={(e) => {
                                 handleLocalAudioUpload(e.target.files?.[0]);
@@ -3172,8 +3250,8 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                             </p>
                             <p className="text-[10px] text-emerald-700">
                               {draft.music.audioUrl.startsWith('data:audio/')
-                                ? 'Audio inline aktif'
-                                : 'Audio R2 / URL aktif'}
+                                ? 'Audio unggahan aktif'
+                                : 'Audio Cloudflare R2 aktif'}
                             </p>
                           </div>
                           <button
@@ -3199,99 +3277,6 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                             )}
                           </button>
                         </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* DIRECT URL AUDIO MODE */}
-                {draft.music?.sourceType === 'url' && (() => {
-                  const rawUrl = draft.music?.audioUrl?.startsWith('data:') ? '' : draft.music?.audioUrl || '';
-                  const urlHint = getAudioUrlHint(rawUrl);
-                  const urlValid = Boolean(rawUrl.trim()) && isValidAudioUrl(rawUrl) && !urlHint;
-                  return (
-                    <div className="p-3 rounded-xl border border-[#EAE1D3] bg-[#FAF7F2]/70 space-y-2.5">
-                      <label className="text-[11px] font-semibold text-[#24201C]">
-                        Tautan Langsung File Audio (MP3 / OGG / M4A)
-                      </label>
-                      <input
-                        type="url"
-                        value={rawUrl}
-                        onChange={(e) => {
-                          setMusicNotice(null);
-                          const nextUrl = e.target.value;
-                          commitChange((p) => ({
-                            ...p,
-                            music: {
-                              enabled: true,
-                              autoplayOnOpen: p.music?.autoplayOnOpen ?? true,
-                              trackId: undefined,
-                              trackTitle:
-                                p.music?.sourceType === 'url' && p.music?.trackTitle
-                                  ? p.music.trackTitle
-                                  : 'Musik Pilihan Mempelai',
-                              artist:
-                                p.music?.sourceType === 'url' && p.music?.artist
-                                  ? p.music.artist
-                                  : 'Audio Kustom',
-                              sourceType: 'url',
-                              audioUrl: nextUrl,
-                            },
-                          }));
-                        }}
-                        onBlur={(e) => {
-                          const normalized = normalizeAudioUrl(e.target.value);
-                          if (normalized !== e.target.value) {
-                            commitChange((p) => ({
-                              ...p,
-                              music: {
-                                ...(p.music || {
-                                  enabled: true,
-                                  autoplayOnOpen: true,
-                                  trackTitle: 'Musik Pilihan Mempelai',
-                                  artist: 'Audio Kustom',
-                                }),
-                                sourceType: 'url',
-                                trackId: undefined,
-                                audioUrl: normalized,
-                              },
-                            }));
-                          }
-                        }}
-                        placeholder="https://pub-xxxx.r2.dev/lagu-pernikahan.mp3"
-                        className={inputCls}
-                      />
-                      {urlHint && (
-                        <p className="text-[10px] leading-relaxed text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
-                          {urlHint}
-                        </p>
-                      )}
-                      {urlValid && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              toggleEditorAudioPreview('custom-url', {
-                                sourceType: 'url',
-                                audioUrl: rawUrl,
-                              })
-                            }
-                            className="w-full py-2 rounded-xl bg-[#1E1B18] text-white text-[11px] font-medium inline-flex items-center justify-center gap-1.5"
-                          >
-                            {previewPlayingKey === 'custom-url' ? (
-                              <>
-                                <Pause className="w-3.5 h-3.5" /> Jeda Pratinjau Audio
-                              </>
-                            ) : (
-                              <>
-                                <Volume2 className="w-3.5 h-3.5" /> Tes Putar URL Audio
-                              </>
-                            )}
-                          </button>
-                          <p className="text-[10px] text-[#756B61]">
-                            Jangan lupa tekan <strong>Simpan</strong> di atas agar tautan undangan publik ikut memakai lagu ini.
-                          </p>
-                        </>
                       )}
                     </div>
                   );

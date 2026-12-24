@@ -7,6 +7,7 @@ export interface R2StatusResponse {
   maxAudioBytes: number;
   allowedExtensions: string[];
   missingVars: string[];
+  invalidPublicUrl?: boolean;
 }
 
 export interface R2UploadAudioResponse {
@@ -19,7 +20,10 @@ export interface R2UploadAudioResponse {
 
 export async function fetchR2Status(): Promise<R2StatusResponse> {
   try {
-    const res = await fetch('/api/media/r2/status', { method: 'GET' });
+    const res = await fetch('/api/media/r2/status', {
+      method: 'GET',
+      cache: 'no-store',
+    });
     if (!res.ok) {
       return {
         configured: false,

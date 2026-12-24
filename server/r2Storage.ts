@@ -106,6 +106,8 @@ export function getR2MissingEnvVars(): string[] {
 
 export function getR2Status() {
   const missingVars = getR2MissingEnvVars();
+  const rawPublicUrl = (getEnv('R2_PUBLIC_URL') || '').trim();
+  const invalidPublicUrl = Boolean(rawPublicUrl && !/^https?:\/\//i.test(rawPublicUrl));
   const cfg = getR2Config();
   return {
     status: 200,
@@ -116,6 +118,7 @@ export function getR2Status() {
       maxAudioBytes: MAX_AUDIO_BYTES,
       allowedExtensions: Array.from(ALLOWED_EXTENSIONS),
       missingVars,
+      invalidPublicUrl,
     },
   };
 }
@@ -394,8 +397,12 @@ function hasValidAudioSignature(bytes: Uint8Array): boolean {
 
   // MP3 ID3 tag
   if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) return true;
-  // MP3 / AAC ADTS frame sync
-  if (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) return true;
+  // MP3 / AAC ADTS frame sync (check first 256 bytes in case of leading zero padding)
+  const syncScanLimit = Math.min(bytes.length - 1, 256);
+  for (let i = 0; i < syncScanLimit; i++) {
+    if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) return true;
+    if (bytes[i] !== 0x00) break;
+  }
   // WAV (RIFF....WAVE)
   if (readAscii(bytes, 0, 4) === 'RIFF' && readAscii(bytes, 8, 12) === 'WAVE') return true;
   // OGG

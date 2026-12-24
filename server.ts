@@ -125,6 +125,7 @@ async function startServer() {
   // Cloudflare R2 Audio Upload & Library Storage Endpoints
   app.get('/api/media/r2/status', (_req, res) => {
     const result = getR2Status();
+    res.setHeader('Cache-Control', 'no-store');
     res.status(result.status).json(result.body);
   });
 
