@@ -569,9 +569,10 @@ function buildPromptInstructions(req: AiDesignRequest) {
     'Semua teks conceptTitle, conceptSummary, styleNote, description, wording, dan coverDesign WAJIB dalam Bahasa Indonesia yang segar, puitis, dan berbeda di setiap permintaan.',
     'Jangan pernah mengarang nama mempelai, tanggal, atau lokasi.',
     'Gunakan kode warna hex 6 digit yang valid dengan kontras teks-latar yang sangat jelas (teks gelap untuk latar terang, teks terang untuk latar gelap).',
-    'Patuhi preferensi utama di dalam deskripsi pengguna secara ketat — JANGAN kembali ke tema emas-gading terang bila pengguna meminta latar gelap/hitam/noir, layar foto carousel, sakura, biru, ungu lavender, sage, islami, jawa, adat, rustic, atau modern.',
-    'Jika pengguna menyebut layar foto carousel / slide foto / crousel / karosel, pilih template carousel: tpl-carousel-cinema-noir (untuk latar gelap, emas sampanye, sinematik romantis), tpl-carousel-3d-coverflow (untuk 3D modern gelap), tpl-carousel-editorial-vogue (untuk majalah Vogue), tpl-carousel-polaroid-story (untuk polaroid rustic), atau tpl-carousel-atelier-arch (untuk kubah terang botani).',
-    'Anda juga WAJIB merancang objek customTheme secara kreatif dan unik dari nol (bukan menyalin tata letak template lama): tentukan heroComposition, usesPhotoCarousel (true bila diminta layar foto carousel/slideshow), carouselStyle, heroFrameShape, cardSurfaceStyle, profileStyle, countdownStyle, eventStyle, storyStyle, galleryStyle, ambientEffect, navStyle, serta sectionKickers dalam Bahasa Indonesia yang puitis sesuai konsep prompt.',
+    'Patuhi preferensi utama di dalam deskripsi pengguna secara ketat — JANGAN kembali ke tema gelap/hitam/noir atau emas-gading bila pengguna meminta taman bunga/garden flower/sakura/biru/ungu lavender/sage/pastel/minimalis.',
+    'ATURAN CAROUSEL KETAT: Set usesPhotoCarousel=true HANYA jika pengguna secara eksplisit menyebut kata carousel, crousel, karosel, slide, slideshow, atau layar foto. Bila pengguna TIDAK menyebut kata-kata tersebut (misal hanya meminta taman bunga, romantis, mewah, elegan, adat, islami, atau minimalis), WAJIB set usesPhotoCarousel=false dan JANGAN pilih template tpl-carousel-* maupun heroComposition carousel-*.',
+    'ATURAN TEMA GARDEN / FLORAL / BUNGA: Bila pengguna meminta garden, taman bunga, flower, floral, sakura, mawar, peony, botani, bermekaran, atau alam romantis TANPA meminta latar gelap/hitam/malam, WAJIB gunakan latar terang hangat/pastel (seperti #FAF6F0, #FBF4F5, atau #F1F6F0), teks gelap kontras tinggi (#2B3329 atau #3A272D), background.type="floral-wash", ornament="botanical-petals" atau "blush-petals", dan ambientEffect="falling-petals".',
+    'Anda juga WAJIB merancang objek customTheme secara kreatif dan unik dari nol: tentukan heroComposition, usesPhotoCarousel, carouselStyle, heroFrameShape, cardSurfaceStyle, profileStyle, countdownStyle, eventStyle, storyStyle, galleryStyle, ambientEffect, navStyle, serta sectionKickers dalam Bahasa Indonesia yang puitis sesuai konsep prompt.',
     'Jika pengguna menyebut latar gelap / hitam / malam / beludru hitam, WAJIB gunakan background.type="dark-velvet", background hex sangat gelap (#0B0A09 atau #141210), surface gelap (#161412), text terang (#F7F2E8), serta ambientEffect="gold-dust" atau "soft-glow".',
     `Pilih recommendedTemplateId persis dari: ${VALID_TEMPLATE_IDS.join(', ')}.`,
     `Pilih displayFont persis dari: ${VALID_DISPLAY_FONTS.join(', ')}.`,
@@ -903,6 +904,10 @@ function detectPromptIntent(req: AiDesignRequest) {
     ) ||
       /beludru\s*hitam/i.test(req.backgroundPreference || '')) &&
     !/latar\s*(?:putih|gading|terang|cerah)/i.test(promptText);
+  const wantsGardenFloral =
+    /garden|taman|flower|floral|bunga|bermekar|mekar|blossom|sakura|peon[iy]|hidrangea|hydrangea|botan[ik]|lavender|mawar|rose|spring|musim\s*semi|kelopak|meadow/i.test(
+      combined
+    );
   const wantsChampagneGold = /emas\s*sampanye|sampanye|champagne|filigri|\bemas\b|\bgold\b/i.test(
     combined
   );
@@ -913,6 +918,7 @@ function detectPromptIntent(req: AiDesignRequest) {
   return {
     wantsCarousel,
     wantsDark,
+    wantsGardenFloral,
     wantsChampagneGold,
     wantsLuxuryTypo,
     promptText,
@@ -1125,7 +1131,7 @@ function enforcePromptIntent(design: AiDesignResponse, req: AiDesignRequest): Ai
     },
   };
 
-  // 1. Honor explicit carousel / layar foto request
+  // 1. STRICT carousel enforcement: ON only if requested, OFF otherwise!
   if (intent.wantsCarousel) {
     next.customTheme.usesPhotoCarousel = true;
     if (!next.customTheme.heroComposition.startsWith('carousel-')) {
@@ -1134,9 +1140,69 @@ function enforcePromptIntent(design: AiDesignResponse, req: AiDesignRequest): Ai
     if (!next.recommendedTemplateId.startsWith('tpl-carousel-')) {
       next.recommendedTemplateId = resolveCarouselTemplateForIntent(intent);
     }
+  } else {
+    next.customTheme.usesPhotoCarousel = false;
+    if (next.customTheme.heroComposition.startsWith('carousel-')) {
+      next.customTheme.heroComposition = intent.wantsGardenFloral
+        ? 'arch-sanctuary'
+        : intent.wantsDark
+          ? 'royal-crested-stage'
+          : 'floating-glass-portrait';
+    }
+    if (next.recommendedTemplateId.startsWith('tpl-carousel-')) {
+      next.recommendedTemplateId = intent.wantsGardenFloral
+        ? 'tpl-sakura-mist-garden'
+        : intent.wantsDark
+          ? 'tpl-luxury-obsidian'
+          : 'tpl-classic-ivory';
+    }
   }
 
-  // 2. Honor explicit dark background request (latar gelap / hitam / noir / obsidian)
+  // 2. Honor bright romantic garden floral intent when dark is NOT requested
+  if (intent.wantsGardenFloral && !intent.wantsDark) {
+    next.background.type = 'floral-wash';
+    next.customTheme.ambientEffect = 'falling-petals';
+    if (hexLuminance(next.palette.background) < 0.72) {
+      next.palette.background = '#F8F4EE';
+      next.palette.surface = '#FFFCF8';
+    }
+    if (hexLuminance(next.palette.surface) < 0.75) {
+      next.palette.surface = '#FFFCF8';
+    }
+    if (hexLuminance(next.palette.text) > 0.45) {
+      next.palette.text = '#2E382C';
+    }
+    if (!req.mainColor) {
+      const primLum = hexLuminance(next.palette.primary);
+      const isNeonPink = /^#(ff|fe|f[0-9a-f])([0-7][0-9a-f])([9a-f][0-9a-f])$/i.test(
+        next.palette.primary.trim()
+      );
+      if (primLum > 0.75 || isNeonPink) {
+        next.palette.primary = '#9C5C6C';
+        next.palette.accent = '#E2BCC6';
+      }
+    }
+    if (
+      next.decorative.ornament !== 'botanical-petals' &&
+      next.decorative.ornament !== 'blush-petals' &&
+      next.decorative.ornament !== 'garden-butterfly' &&
+      next.decorative.ornament !== 'olive-botanical'
+    ) {
+      next.decorative.ornament = 'botanical-petals';
+    }
+    if (
+      next.customTheme.cardSurfaceStyle === 'gilded-obsidian' ||
+      next.customTheme.cardSurfaceStyle === 'smoked-glass'
+    ) {
+      next.customTheme.cardSurfaceStyle = 'soft-translucent';
+    }
+    if (/malam|noir|gelap|hitam/i.test(next.conceptTitle)) {
+      next.conceptTitle = 'Taman Bunga Romantis Bermekaran';
+      next.conceptSummary = 'Nuansa taman bunga cerah nan lembut dengan kelopak bermekaran, daun zaitun segar, dan tipografi romantis.';
+    }
+  }
+
+  // 3. Honor explicit dark background request (latar gelap / hitam / noir / obsidian)
   if (intent.wantsDark) {
     next.background.type = 'dark-velvet';
     if (hexLuminance(next.palette.background) > 0.35) {
@@ -1162,7 +1228,7 @@ function enforcePromptIntent(design: AiDesignResponse, req: AiDesignRequest): Ai
     }
   }
 
-  // 3. Honor champagne gold ornament & palette request
+  // 4. Honor champagne gold ornament & palette request
   if (intent.wantsChampagneGold) {
     if (
       next.decorative.ornament === 'white-roses' ||
@@ -1184,7 +1250,7 @@ function enforcePromptIntent(design: AiDesignResponse, req: AiDesignRequest): Ai
     }
   }
 
-  // 4. Honor luxury serif typography when prompt requests tipografi mewah & user didn't pick Modern Sans
+  // 5. Honor luxury serif typography when prompt requests tipografi mewah & user didn't pick Modern Sans
   if (
     intent.wantsLuxuryTypo &&
     !req.typographyPreference &&
@@ -1382,10 +1448,14 @@ export function createCloudflareProvider(): AiProviderAdapter {
 
 function buildFreshBackgroundPrompt(req: AiImageRequest): string {
   const tone = req.overlayTone === 'dark' ? 'dark' : 'light';
+  const lower = `${req.prompt} ${req.stylePreference || ''} ${req.decorativePreference || ''}`.toLowerCase();
+  const isGarden = /garden|taman|flower|floral|bunga|bermekar|mekar|sakura|peon|rose|mawar|botan|lavender|spring/i.test(lower);
   const lighting =
     tone === 'dark'
       ? 'rich dark moody velvet atmosphere, deep elegant shadows, subtle soft golden light rays, high-end luxury evening wedding backdrop'
-      : 'soft airy luminous morning light, delicate pastel watercolor wash, gentle misty atmosphere, clean open negative space in center for readable dark typography';
+      : isGarden
+        ? 'lush sunlit botanical garden watercolor artwork, delicate blooming roses, peonies, soft wildflowers and eucalyptus framing the outer corners and edges, luminous warm ivory cream open center for readable dark typography, dreamy romantic morning light'
+        : 'soft airy luminous morning light, delicate pastel watercolor wash, gentle misty atmosphere, clean open negative space in center for readable dark typography';
   const cleanPrompt = req.prompt.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 420);
   const colors = [
     isValidHexColor(req.mainColor) ? `primary accent color ${req.mainColor}` : '',
@@ -1395,14 +1465,14 @@ function buildFreshBackgroundPrompt(req: AiImageRequest): string {
     .join(' and ');
 
   return [
-    'Ultra refined vertical luxury digital wedding invitation background artwork, full-bleed seamless texture,',
+    'Ultra refined vertical luxury digital wedding invitation background artwork, full-bleed seamless editorial fine-art illustration,',
     cleanPrompt,
     req.stylePreference ? `aesthetic style: ${req.stylePreference.slice(0, 80)},` : '',
     req.backgroundPreference ? `background mood: ${req.backgroundPreference.slice(0, 80)},` : '',
     req.decorativePreference ? `subtle delicate edge botanical or ornamental details inspired by ${req.decorativePreference.slice(0, 80)},` : '',
     colors ? `harmonious color palette featuring ${colors},` : '',
     lighting + ',',
-    'painterly editorial fine art illustration, soft depth of field, centered breathing room, symmetrical graceful composition,',
+    'painterly gouache and watercolor texture, soft depth of field, centered breathing room, symmetrical graceful composition,',
     'STRICTLY NO text, NO letters, NO words, NO typography, NO names, NO dates, NO logos, NO watermarks, NO borders, NO frames, NO people, NO faces.',
   ]
     .filter(Boolean)
@@ -1516,8 +1586,8 @@ async function generateFreshImageWithCloudflare(req: AiImageRequest): Promise<Ai
         base64 = rawBase64;
       }
 
-      if (base64.length > 750_000) {
-        throw new Error('Ukuran gambar hasil AI terlalu besar untuk disimpan langsung ke database. Coba buat ulang dengan prompt lebih sederhana.');
+      if (base64.length > 1_800_000) {
+        throw new Error('Ukuran gambar hasil AI terlalu besar. Coba buat ulang dengan prompt lebih sederhana.');
       }
 
       return {
@@ -1688,6 +1758,24 @@ const DEMO_BLUEPRINTS: DemoThemeBlueprint[] = [
     defaultAnim: 'slide-right',
     tagline: 'The Wedding Editorial',
     monogramStyle: 'Tipografi masthead tegas dengan bingkai garis editorial',
+  },
+  {
+    id: 'garden-floral',
+    keywords: ['garden', 'taman', 'flower', 'floral', 'bunga', 'bermekaran', 'mekar', 'blossom', 'spring', 'musim semi'],
+    title: 'Taman Bunga Romantis Bermekaran',
+    summary: 'Nuansa taman bunga cerah penuh kelopak mawar, peoni, dan dedaunan botani yang beranimasi bermekaran lembut dengan tipografi romantis.',
+    recommendedTemplateId: 'tpl-sakura-mist-garden',
+    palette: { primary: '#9C5C6C', secondary: '#5E7858', background: '#FAF6F0', surface: '#FFFCF8', text: '#2F382B', accent: '#E5BCC5' },
+    backgroundType: 'floral-wash',
+    backgroundDesc: 'Sapuan cat air taman bunga cerah berbingkai kelopak mawar dan daun eukaliptus.',
+    ornament: 'botanical-petals',
+    ornamentDesc: 'Ornamen bunga botani berlapis dengan animasi kelopak bermekaran halus.',
+    heroStyle: 'framed-arch',
+    defaultFont: 'Cormorant Garamond',
+    defaultBody: 'Lora',
+    defaultAnim: 'floral-drift',
+    tagline: 'Kisah Cinta di Taman Bunga',
+    monogramStyle: 'Monogram kaligrafi lembut berbingkai lengkung taman bunga',
   },
   {
     id: 'sakura',
@@ -2323,3 +2411,875 @@ export function handleAdminTestProvider(payload: Record<string, unknown> | null 
     },
   };
 }
+
+// ==================== FULL FROM-SCRATCH HTML/CSS AI THEME CODE GENERATOR ====================
+
+export interface AiThemeCodeRequest {
+  prompt: string;
+  conceptTitle?: string;
+  palette?: {
+    primary?: string;
+    secondary?: string;
+    background?: string;
+    surface?: string;
+    text?: string;
+    accent?: string;
+  };
+  typography?: {
+    displayFont?: string;
+    bodyFont?: string;
+  };
+  hasAiArtwork?: boolean;
+  demoMode?: boolean;
+  variationSeed?: number;
+}
+
+export interface AiThemeCodeResponse {
+  mode: 'live_api' | 'demo_mode';
+  provider: string;
+  model: string;
+  html: string;
+  conceptTitle: string;
+  estimatedCostUsd: number;
+}
+
+function sanitizeGeneratedThemeHtml(raw: string): string {
+  let cleaned = raw
+    .trim()
+    .replace(/^```(?:html|xml)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  // Extract HTML document if surrounded by prose
+  const docStart = cleaned.search(/<!doctype\s+html|<html[\s>]/i);
+  if (docStart > 0) {
+    cleaned = cleaned.slice(docStart);
+  }
+  const htmlEnd = cleaned.toLowerCase().lastIndexOf('</html>');
+  if (htmlEnd !== -1) {
+    cleaned = cleaned.slice(0, htmlEnd + 7);
+  }
+
+  // Remove dangerous or external-script tags while keeping Google Fonts and inline CSS/JS
+  cleaned = cleaned
+    .replace(/<base\b[^>]*>/gi, '')
+    .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/gi, '')
+    .replace(/<script\b[^>]*\bsrc\s*=\s*["'][^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe\b[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<object\b[\s\S]*?<\/object>/gi, '')
+    .replace(/<embed\b[^>]*>/gi, '');
+
+  // Keep only Google Fonts stylesheets if external <link rel="stylesheet">
+  cleaned = cleaned.replace(/<link\b[^>]*>/gi, (tag) => {
+    if (/rel\s*=\s*["']?stylesheet/i.test(tag)) {
+      return /fonts\.googleapis\.com/i.test(tag) ? tag : '';
+    }
+    if (/fonts\.gstatic\.com|fonts\.googleapis\.com/i.test(tag)) {
+      return tag;
+    }
+    return '';
+  });
+
+  // Neutralize sandbox-blocked browser APIs inside inline scripts to prevent SecurityError noise
+  cleaned = cleaned.replace(
+    /<script\b([^>]*)>([\s\S]*?)<\/script>/gi,
+    (_m, attrs: string, body: string) => {
+      const safeBody = body
+        .replace(/\b(window\.)?(localStorage|sessionStorage)\b/g, '({})')
+        .replace(/\bdocument\.cookie\b/g, '""')
+        .replace(/\bwindow\.alert\s*\(/g, 'void(')
+        .replace(/\bwindow\.confirm\s*\(/g, 'Boolean(');
+      return `<script${attrs}>${safeBody}</script>`;
+    }
+  );
+
+  // Close unclosed <style> / <script> tags if model stopped early
+  const styleOpens = (cleaned.match(/<style\b/gi) || []).length;
+  const styleCloses = (cleaned.match(/<\/style>/gi) || []).length;
+  if (styleOpens > styleCloses) {
+    cleaned += '\n</style>';
+  }
+  const scriptOpens = (cleaned.match(/<script\b/gi) || []).length;
+  const scriptCloses = (cleaned.match(/<\/script>/gi) || []).length;
+  if (scriptOpens > scriptCloses) {
+    cleaned += '\n</script>';
+  }
+
+  // Trim runaway length so it stays well within Firestore's 1MB document limit
+  if (cleaned.length > 90_000) {
+    cleaned = cleaned.slice(0, 90_000);
+  }
+  return cleaned;
+}
+
+function isValidGeneratedThemeHtml(html: string): { valid: boolean; reason?: string } {
+  if (!html || html.length < 600) {
+    return { valid: false, reason: 'kode HTML terlalu pendek atau tidak lengkap.' };
+  }
+  const styleOpens = (html.match(/<style\b/gi) || []).length;
+  const styleCloses = (html.match(/<\/style>/gi) || []).length;
+  if (styleOpens !== styleCloses) {
+    return { valid: false, reason: 'tag <style> tidak tertutup sempurna.' };
+  }
+  const scriptOpens = (html.match(/<script\b/gi) || []).length;
+  const scriptCloses = (html.match(/<\/script>/gi) || []).length;
+  if (scriptOpens !== scriptCloses) {
+    return { valid: false, reason: 'tag <script> tidak tertutup sempurna.' };
+  }
+  const hasCover = /id\s*=\s*["']cover["']/i.test(html);
+  const hasInvitation = /id\s*=\s*["']invitation["']/i.test(html);
+  if (!hasCover || !hasInvitation) {
+    return { valid: false, reason: 'elemen #cover atau #invitation tidak ditemukan.' };
+  }
+  const visibleOnly = html
+    .replace(/<style\b[\s\S]*?<\/style>/gi, '')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (visibleOnly.length < 220) {
+    return { valid: false, reason: 'konten teks HTML terlalu sedikit.' };
+  }
+  return { valid: true };
+}
+
+function buildCodeGenerationPrompts(req: AiThemeCodeRequest) {
+  const intent = detectPromptIntent({ prompt: req.prompt });
+  const bgHint = req.palette?.background || (intent.wantsDark ? '#0E0C0A' : '#FAF6F0');
+  const surfaceHint = req.palette?.surface || (intent.wantsDark ? '#181410' : '#FFFCF8');
+  const primaryHint = req.palette?.primary || (intent.wantsDark ? '#D4AF6A' : intent.wantsGardenFloral ? '#8E5A68' : '#A67C3D');
+  const secondaryHint = req.palette?.secondary || (intent.wantsDark ? '#2B241C' : '#5E7858');
+  const textHint = req.palette?.text || (intent.wantsDark ? '#F7F2E8' : '#2C3329');
+  const displayFont = req.typography?.displayFont || (intent.wantsGardenFloral ? 'Cormorant Garamond' : 'Playfair Display');
+  const bodyFont = req.typography?.bodyFont || 'Plus Jakarta Sans';
+
+  const systemInstruction = [
+    'Anda adalah Principal Creative Frontend Engineer & Art Director untuk undangan pernikahan digital mewah.',
+    'Tugas Anda: TULIS KODE HTML5 + CSS3 + vanilla JavaScript LENGKAP dari nol (bukan JSON, bukan penjelasan, bukan markdown fence) untuk satu halaman undangan pernikahan digital mobile-first yang BENAR-BENAR UNIK, artistik, puitis, dan sepenuhnya sesuai prompt pengguna.',
+    'ATURAN KETAT:',
+    '1. Output WAJIB dimulai dengan <!DOCTYPE html> dan diakhiri </html>. JANGAN tulis teks apapun di luar HTML. Tutup semua tag <style>, <script>, <body>, dan </html>.',
+    '2. WAJIB merancang tata letak, bentuk kartu, ornamen inline <svg> artistik berlapis (bukan segitiga/kotak sederhana!), tipografi Google Fonts, dan animasi CSS @keyframes dari nol sesuai permintaan pengguna.',
+    intent.wantsCarousel
+      ? '3. Pengguna meminta carousel foto — bangun galeri slider/carousel foto interaktif dengan tombol navigasi dan transisi halus.'
+      : '3. DILARANG membuat carousel foto, thumbnail strip foto di sampul, indikator slide 01/04, atau slider otomatis karena pengguna TIDAK memintanya.',
+    intent.wantsGardenFloral && !intent.wantsDark
+      ? '4. Pengguna meminta tema TAMAN BUNGA / GARDEN FLOWER / BERMEKARAN: WAJIB pakai latar terang hangat/pastel yang lembut dan romantis (JANGAN gelap/hitam dan JANGAN pink neon!), buat ornamen bunga botani inline SVG yang berlapis kelopak + daun + tangkai melengkung yang BERMEKARAN halus dengan @keyframes scale/rotate + kelopak jatuh melayang lembut.'
+      : intent.wantsDark
+        ? '4. Pengguna meminta suasana GELAP / MEWAH: gunakan latar gelap kaya beraksen cahaya lembut, garis tipis elegan, dan animasi shimmer/fade halus.'
+        : '4. Sesuaikan nuansa warna, cahaya, dan animasi @keyframes secara presisi dengan prompt pengguna.',
+    '5. WAJIB sertakan dua elemen TOP-LEVEL BERDAMPINGAN (DILARANG bersarang / nested di dalam satu sama lain!):',
+    '   - `<section id="cover">` (min-height: 100vh, opacity: 1 terlihat langsung tanpa menunggu JS) berisi foto sampul/monogram, nama `{{GROOM_NAME}} & {{BRIDE_NAME}}`, tanggal, nama tamu `{{GUEST_NAME}}`, dan tombol `<button type="button" data-emoment-action="open">Buka Undangan</button>`.',
+    '   - `<main id="invitation">` (saudara tepat di bawah `</section>` penutup `#cover`, BUKAN di dalam `#cover`!) memuat: Kutipan Pembuka, Profil Kedua Mempelai, Hitung Mundur (`data-countdown-target="{{WEDDING_DATE_ISO}}"` dengan span `[data-cd="days"]`, `[data-cd="hours"]`, `[data-cd="minutes"]`, `[data-cd="seconds"]`), Rangkaian Acara (Akad & Resepsi + link Maps), Kisah Cinta (`{{LOVE_STORY_HTML}}`), Galeri (`{{GALLERY_HTML}}`), Form RSVP (`<form data-emoment-form="rsvp">` dengan input name="guestName", select name="status" value attending/not_attending, input name="attendeesCount", textarea name="message", submit button), Hadiah (`{{GIFT_HTML}}`), Form Ucapan (`<form data-emoment-form="wish">` dengan input name="authorName", input name="relation", textarea name="message", submit button), Daftar Ucapan (`{{WISHES_HTML}}`), dan Penutup.',
+    '6. Gunakan token placeholder persis berikut (JANGAN mengarang nama/tanggal): {{GROOM_NAME}}, {{BRIDE_NAME}}, {{GROOM_FULL_NAME}}, {{BRIDE_FULL_NAME}}, {{GROOM_PARENTS}}, {{BRIDE_PARENTS}}, {{GROOM_PHOTO}}, {{BRIDE_PHOTO}}, {{COVER_PHOTO}}, {{AI_BG_IMAGE}}, {{CEREMONY_DATE}}, {{CEREMONY_TIME}}, {{CEREMONY_VENUE}}, {{CEREMONY_ADDRESS}}, {{RECEPTION_DATE}}, {{RECEPTION_TIME}}, {{RECEPTION_VENUE}}, {{RECEPTION_ADDRESS}}, {{OPENING_QUOTE}}, {{OPENING_QUOTE_SOURCE}}, {{HEADLINE}}, {{CLOSING_MESSAGE}}, {{GUEST_NAME}}, {{MAPS_URL}}, {{WEDDING_DATE_ISO}}, {{LOVE_STORY_HTML}}, {{GALLERY_HTML}}, {{GIFT_HTML}}, {{WISHES_HTML}}.',
+    '7. Gunakan `url("{{AI_BG_IMAGE}}")` sebagai latar utama `#cover` dengan gradient overlay transparan lembut dan pastikan semua teks/tombol di `#cover` berada pada `position: relative; z-index: 3;` agar TIDAK tertutup overlay!',
+    '8. DILARANG memakai `opacity: 0` sebagai kondisi awal elemen penting `#cover`, DILARANG memakai `localStorage`, `sessionStorage`, `document.cookie`, `alert()`, `confirm()`.',
+    '9. Semua label teks di UI harus dalam Bahasa Indonesia alami. Responsif dari lebar 340px sampai desktop (kontainer isi max-width: 520px di tengah).',
+  ].join('\n');
+
+  const userPrompt = [
+    `Buatkan KODE HTML+CSS+JS lengkap dari nol untuk undangan pernikahan digital dengan konsep:`,
+    `"${req.prompt}"`,
+    req.conceptTitle ? `Judul konsep: ${req.conceptTitle}` : '',
+    `Referensi palet: background=${bgHint}, surface=${surfaceHint}, primary=${primaryHint}, secondary=${secondaryHint}, text=${textHint}.`,
+    `Referensi font Google Fonts: display="${displayFont}", body="${bodyFont}".`,
+    req.hasAiArtwork
+      ? 'Artwork latar baru dari AI sudah tersedia pada token {{AI_BG_IMAGE}} — tampilkan secara menonjol dan harmonis!'
+      : 'Gunakan {{AI_BG_IMAGE}} (akan otomatis berisi artwork baru atau foto utama) dengan perpaduan SVG ornamen kaya buatanmu sendiri.',
+    `Kode variasi kreatif: #${req.variationSeed || Date.now() % 10000}.`,
+    'Mulai langsung dengan <!DOCTYPE html>.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
+function resolveCloudflareCodeModels(): string[] {
+  const envModel = getEnv('CLOUDFLARE_CODE_MODEL')?.trim();
+  const candidates = [
+    envModel && /^@cf\/[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(envModel) ? envModel : null,
+    '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    '@cf/qwen/qwen2.5-coder-32b-instruct',
+    '@cf/meta/llama-3.1-8b-instruct',
+  ].filter((m): m is string => Boolean(m));
+  return Array.from(new Set(candidates));
+}
+
+function buildDemoThemeCode(req: AiThemeCodeRequest): AiThemeCodeResponse {
+  const intent = detectPromptIntent({ prompt: req.prompt });
+  const isDark = intent.wantsDark;
+  const isGarden = intent.wantsGardenFloral && !isDark;
+
+  const bg = req.palette?.background || (isDark ? '#0D0B09' : isGarden ? '#FBF7F2' : '#FAF7F2');
+  const surface = req.palette?.surface || (isDark ? '#181410' : '#FFFFFF');
+  const primary = req.palette?.primary || (isDark ? '#D4AF6A' : isGarden ? '#9B5B6B' : '#A67C3D');
+  const secondary = req.palette?.secondary || (isDark ? '#3A2F22' : '#5F7B58');
+  const text = req.palette?.text || (isDark ? '#F6F0E4' : '#2D352B');
+  const muted = isDark ? 'rgba(246,240,228,0.75)' : 'rgba(45,53,43,0.72)';
+  const displayFont = req.typography?.displayFont || (isGarden ? 'Cormorant Garamond' : 'Playfair Display');
+  const bodyFont = req.typography?.bodyFont || 'Plus Jakarta Sans';
+  const conceptTitle =
+    req.conceptTitle ||
+    (isGarden
+      ? 'Taman Bunga Romantis Bermekaran'
+      : isDark
+        ? 'Malam Emas Romantis'
+        : 'Harmoni Cinta Abadi');
+
+  const gfDisplay = encodeURIComponent(displayFont).replace(/%20/g, '+');
+  const gfBody = encodeURIComponent(bodyFont).replace(/%20/g, '+');
+
+  const floralSvg = isGarden
+    ? `
+    <svg class="flower flower-tl" viewBox="0 0 220 220" aria-hidden="true">
+      <g class="bloom-cluster" transform="translate(46,46)">
+        <g class="petal-ring">
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.34" transform="rotate(0)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.32" transform="rotate(60)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.34" transform="rotate(120)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.3" transform="rotate(180)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.34" transform="rotate(240)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.3" transform="rotate(300)"/>
+        </g>
+        <circle cx="0" cy="0" r="9" fill="#E8C99A"/>
+      </g>
+      <path class="leaf-sway" d="M18,12 C62,48 112,24 150,52" stroke="${secondary}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <ellipse class="leaf-sway" cx="98" cy="36" rx="16" ry="7" fill="${secondary}" fill-opacity="0.45" transform="rotate(24 98 36)"/>
+      <ellipse class="leaf-sway" cx="128" cy="54" rx="13" ry="6" fill="${secondary}" fill-opacity="0.38" transform="rotate(-18 128 54)"/>
+      <g class="bloom-cluster delay-2" transform="translate(112,18) scale(0.65)">
+        <circle cx="0" cy="-16" r="11" fill="#F2CDD4" fill-opacity="0.72"/>
+        <circle cx="15" cy="-5" r="11" fill="#F2CDD4" fill-opacity="0.72"/>
+        <circle cx="9" cy="13" r="11" fill="#F2CDD4" fill-opacity="0.72"/>
+        <circle cx="-9" cy="13" r="11" fill="#F2CDD4" fill-opacity="0.72"/>
+        <circle cx="-15" cy="-5" r="11" fill="#F2CDD4" fill-opacity="0.72"/>
+        <circle cx="0" cy="0" r="6" fill="#E5BA7E"/>
+      </g>
+      <path class="leaf-sway delay-2" d="M12,20 C36,78 24,132 54,174" stroke="${secondary}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse class="leaf-sway delay-2" cx="28" cy="108" rx="14" ry="6" fill="${secondary}" fill-opacity="0.4" transform="rotate(-65 28 108)"/>
+    </svg>
+    <svg class="flower flower-br" viewBox="0 0 220 220" aria-hidden="true">
+      <g class="bloom-cluster delay-1" transform="translate(174,174)">
+        <g class="petal-ring">
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.32" transform="rotate(0)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.32" transform="rotate(60)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.34" transform="rotate(120)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.3" transform="rotate(180)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.32" transform="rotate(240)"/>
+          <ellipse cx="0" cy="-26" rx="14" ry="24" fill="${primary}" fill-opacity="0.3" transform="rotate(300)"/>
+        </g>
+        <circle cx="0" cy="0" r="9" fill="#E8C99A"/>
+      </g>
+      <path class="leaf-sway" d="M202,206 C158,170 108,194 70,166" stroke="${secondary}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <ellipse class="leaf-sway" cx="122" cy="182" rx="16" ry="7" fill="${secondary}" fill-opacity="0.44" transform="rotate(22 122 182)"/>
+    </svg>
+    <div class="petals" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>`
+    : `<div class="gold-frame" aria-hidden="true"></div>`;
+
+  const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{{GROOM_NAME}} &amp; {{BRIDE_NAME}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=${gfDisplay}:ital,wght@0,400;0,600;1,400&family=${gfBody}:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: ${bg};
+    --surface: ${surface};
+    --primary: ${primary};
+    --secondary: ${secondary};
+    --text: ${text};
+    --muted: ${muted};
+    --font-display: "${displayFont}", Georgia, serif;
+    --font-body: "${bodyFont}", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  .shell {
+    max-width: 520px;
+    margin: 0 auto;
+    min-height: 100vh;
+    position: relative;
+    background: var(--bg);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+  #cover {
+    min-height: 100vh;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 48px 28px;
+    background-image:
+      linear-gradient(180deg, ${isDark ? 'rgba(13,11,9,0.55)' : 'rgba(251,247,242,0.52)'} 0%, ${isDark ? 'rgba(13,11,9,0.72)' : 'rgba(251,247,242,0.68)'} 55%, ${isDark ? 'rgba(13,11,9,0.92)' : 'rgba(251,247,242,0.9)'} 100%),
+      url("{{AI_BG_IMAGE}}");
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+  }
+  .flower {
+    position: absolute;
+    width: 195px;
+    height: 195px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .flower-tl { top: -8px; left: -8px; }
+  .flower-br { bottom: -8px; right: -8px; }
+  .bloom-cluster {
+    transform-origin: center;
+    animation: bloomPulse 5.2s ease-in-out infinite;
+  }
+  .petal-ring {
+    transform-origin: center;
+    animation: slowSpin 26s linear infinite;
+  }
+  .leaf-sway {
+    transform-origin: left center;
+    animation: leafSway 6s ease-in-out infinite alternate;
+  }
+  .delay-1 { animation-delay: 1.2s; }
+  .delay-2 { animation-delay: 2.4s; }
+  .gold-frame {
+    position: absolute;
+    inset: 18px;
+    border: 1px solid ${primary}66;
+    border-radius: 22px;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 6px transparent, inset 0 0 0 7px ${primary}33;
+  }
+  .petals span {
+    position: fixed;
+    top: -20px;
+    width: 12px;
+    height: 16px;
+    border-radius: 80% 10% 80% 10%;
+    background: linear-gradient(135deg, #F6CFD6, ${primary}99);
+    opacity: 0.65;
+    pointer-events: none;
+    z-index: 10;
+    animation: petalFall linear infinite;
+  }
+  .petals span:nth-child(1){ left:8%; animation-duration:9s; animation-delay:0s; }
+  .petals span:nth-child(2){ left:22%; animation-duration:12s; animation-delay:1.8s; width:10px; height:14px; }
+  .petals span:nth-child(3){ left:38%; animation-duration:10.5s; animation-delay:3.2s; }
+  .petals span:nth-child(4){ left:56%; animation-duration:13s; animation-delay:0.9s; width:14px; height:18px; }
+  .petals span:nth-child(5){ left:72%; animation-duration:11s; animation-delay:2.5s; }
+  .petals span:nth-child(6){ left:86%; animation-duration:9.8s; animation-delay:4s; width:9px; height:13px; }
+  .petals span:nth-child(7){ left:48%; animation-duration:14s; animation-delay:5s; }
+  .petals span:nth-child(8){ left:15%; animation-duration:11.6s; animation-delay:6s; }
+  @keyframes bloomPulse {
+    0%,100% { transform: scale(0.92); opacity: 0.88; }
+    50% { transform: scale(1.08); opacity: 1; }
+  }
+  @keyframes slowSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes leafSway {
+    from { transform: rotate(-3deg); }
+    to { transform: rotate(4deg); }
+  }
+  @keyframes petalFall {
+    0% { transform: translateY(-20px) translateX(0) rotate(0deg); opacity: 0; }
+    12% { opacity: 0.72; }
+    88% { opacity: 0.65; }
+    100% { transform: translateY(105vh) translateX(36px) rotate(320deg); opacity: 0; }
+  }
+  @keyframes riseIn {
+    from { opacity: 0; transform: translateY(20px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .arch-portrait {
+    position: relative;
+    z-index: 4;
+    width: 196px;
+    height: 248px;
+    border-radius: 120px 120px 20px 20px;
+    padding: 6px;
+    border: 1.5px solid var(--primary);
+    background: ${isDark ? 'rgba(20,16,12,0.5)' : 'rgba(255,252,248,0.8)'};
+    margin-bottom: 22px;
+    box-shadow: 0 20px 44px rgba(0,0,0,0.12);
+    animation: riseIn 1s ease both;
+  }
+  .arch-portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    border-radius: 112px 112px 14px 14px;
+    display: block;
+  }
+  .kicker {
+    position: relative;
+    z-index: 4;
+    font-size: 11px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--primary);
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .couple-title {
+    position: relative;
+    z-index: 4;
+    font-family: var(--font-display);
+    font-size: 46px;
+    font-weight: 600;
+    line-height: 1.05;
+    color: var(--text);
+    animation: riseIn 1.1s ease 0.15s both;
+  }
+  .couple-title em {
+    color: var(--primary);
+    font-style: italic;
+    font-weight: 400;
+    padding: 0 4px;
+  }
+  .meta-line {
+    position: relative;
+    z-index: 4;
+    font-size: 13px;
+    color: var(--muted);
+    margin: 10px 0 22px;
+  }
+  .guest-box {
+    position: relative;
+    z-index: 4;
+    width: 100%;
+    max-width: 280px;
+    padding: 12px 18px;
+    border-radius: 16px;
+    background: ${isDark ? 'rgba(24,20,16,0.72)' : 'rgba(255,253,249,0.86)'};
+    border: 1px solid ${primary}44;
+    backdrop-filter: blur(8px);
+    margin-bottom: 18px;
+  }
+  .guest-box small { font-size: 11px; color: var(--muted); display: block; }
+  .guest-box strong { font-size: 15px; color: var(--text); }
+  .open-btn {
+    position: relative;
+    z-index: 4;
+    padding: 13px 34px;
+    border-radius: 999px;
+    border: none;
+    background: var(--primary);
+    color: ${isDark ? '#14110E' : '#FFFFFF'};
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    box-shadow: 0 12px 26px ${primary}44;
+    transition: transform 0.25s ease;
+  }
+  .open-btn:hover { transform: translateY(-2px) scale(1.02); }
+  .section {
+    padding: 56px 26px;
+    text-align: center;
+    position: relative;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid ${primary}33;
+    border-radius: ${isGarden ? '28px 28px 18px 18px' : '18px'};
+    padding: 26px 22px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.04);
+  }
+  h2 {
+    font-family: var(--font-display);
+    font-size: 34px;
+    font-weight: 600;
+    margin-bottom: 14px;
+    color: var(--text);
+  }
+  .quote {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 18px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+  .quote-src { margin-top: 12px; font-size: 12px; color: var(--primary); font-weight: 600; }
+  .couple-grid { display: grid; gap: 18px; margin-top: 18px; }
+  .person img {
+    width: 128px;
+    height: 162px;
+    object-fit: cover;
+    object-position: top;
+    border-radius: ${isGarden ? '999px 999px 18px 18px' : '999px'};
+    border: 2px solid var(--primary);
+    padding: 4px;
+    background: var(--bg);
+    margin: 0 auto 12px;
+    display: block;
+  }
+  .person h3 { font-family: var(--font-display); font-size: 26px; color: var(--primary); }
+  .person p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .cd-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+  .cd-box {
+    padding: 14px 6px;
+    border-radius: 16px;
+    border: 1px solid ${primary}44;
+    background: var(--surface);
+  }
+  .cd-box span {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .cd-box small { font-size: 11px; color: var(--muted); }
+  .event-item { margin-top: 14px; }
+  .event-item h3 { font-family: var(--font-display); font-size: 25px; color: var(--primary); margin-bottom: 6px; }
+  .event-item p { font-size: 13px; color: var(--muted); }
+  .map-link {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 11px 24px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: ${isDark ? '#14110E' : '#FFFFFF'};
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  form.em-form { display: grid; gap: 10px; text-align: left; }
+  form.em-form input, form.em-form select, form.em-form textarea {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid ${primary}44;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+  }
+  form.em-form button {
+    padding: 12px 20px;
+    border-radius: 999px;
+    border: none;
+    background: var(--primary);
+    color: ${isDark ? '#14110E' : '#FFFFFF'};
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .audio-fab {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 40;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid ${primary}66;
+    background: ${surface};
+    color: var(--primary);
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.14);
+    font-size: 16px;
+  }
+  .story-list { text-align: left; display: grid; gap: 12px; margin-top: 14px; }
+  .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+  .gallery-grid img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 16px; display: block; border: 1px solid ${primary}33; }
+  .gift-list { display: grid; gap: 12px; margin-top: 14px; }
+  .wishes-list { display: grid; gap: 10px; margin-top: 16px; text-align: left; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <section id="cover">
+    ${floralSvg}
+    <p class="kicker">${conceptTitle}</p>
+    <div class="arch-portrait">
+      <img src="{{COVER_PHOTO}}" alt="{{GROOM_NAME}} &amp; {{BRIDE_NAME}}" />
+    </div>
+    <h1 class="couple-title">{{GROOM_NAME}} <em>&amp;</em> {{BRIDE_NAME}}</h1>
+    <p class="meta-line">{{CEREMONY_DATE}} · {{CEREMONY_VENUE}}</p>
+    <div class="guest-box">
+      <small>Kepada Yth.</small>
+      <strong>{{GUEST_NAME}}</strong>
+    </div>
+    <button type="button" class="open-btn" data-emoment-action="open">Buka Undangan</button>
+  </section>
+
+  <main id="invitation">
+    <section class="section">
+      <div class="card">
+        <p class="kicker">Untaian Doa &amp; Harapan</p>
+        <p class="quote">“{{OPENING_QUOTE}}”</p>
+        <p class="quote-src">{{OPENING_QUOTE_SOURCE}}</p>
+        <p style="font-size:13px;color:var(--muted);margin-top:14px;">{{HEADLINE}}</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <p class="kicker">Dua Hati Bersatu</p>
+      <h2>Mempelai Berbahagia</h2>
+      <div class="couple-grid">
+        <div class="card person">
+          <img src="{{GROOM_PHOTO}}" alt="{{GROOM_FULL_NAME}}" />
+          <h3>{{GROOM_FULL_NAME}}</h3>
+          <p>{{GROOM_PARENTS}}</p>
+        </div>
+        <div class="card person">
+          <img src="{{BRIDE_PHOTO}}" alt="{{BRIDE_FULL_NAME}}" />
+          <h3>{{BRIDE_FULL_NAME}}</h3>
+          <p>{{BRIDE_PARENTS}}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" data-countdown-target="{{WEDDING_DATE_ISO}}">
+      <p class="kicker">Menuju Hari Bahagia</p>
+      <h2>Hitung Mundur</h2>
+      <div class="cd-grid">
+        <div class="cd-box"><span data-cd="days">00</span><small>Hari</small></div>
+        <div class="cd-box"><span data-cd="hours">00</span><small>Jam</small></div>
+        <div class="cd-box"><span data-cd="minutes">00</span><small>Menit</small></div>
+        <div class="cd-box"><span data-cd="seconds">00</span><small>Detik</small></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <p class="kicker">Waktu &amp; Tempat</p>
+      <h2>Rangkaian Acara</h2>
+      <div class="card event-item">
+        <h3>Akad Nikah</h3>
+        <p>{{CEREMONY_DATE}} · {{CEREMONY_TIME}}</p>
+        <p style="font-weight:600;color:var(--text);margin-top:8px;">{{CEREMONY_VENUE}}</p>
+        <p>{{CEREMONY_ADDRESS}}</p>
+      </div>
+      <div class="card event-item">
+        <h3>Resepsi Pernikahan</h3>
+        <p>{{RECEPTION_DATE}} · {{RECEPTION_TIME}}</p>
+        <p style="font-weight:600;color:var(--text);margin-top:8px;">{{RECEPTION_VENUE}}</p>
+        <p>{{RECEPTION_ADDRESS}}</p>
+      </div>
+      <a class="map-link" href="{{MAPS_URL}}" target="_blank" rel="noopener noreferrer">Buka Google Maps</a>
+    </section>
+
+    <section class="section">
+      <p class="kicker">Perjalanan Cinta</p>
+      <h2>Kisah Kami</h2>
+      <div class="story-list">{{LOVE_STORY_HTML}}</div>
+    </section>
+
+    <section class="section">
+      <p class="kicker">Kenangan Indah</p>
+      <h2>Galeri Momen</h2>
+      <div class="gallery-grid">{{GALLERY_HTML}}</div>
+    </section>
+
+    <section class="section">
+      <p class="kicker">Konfirmasi Kehadiran</p>
+      <h2>RSVP &amp; Ucapan</h2>
+      <div class="card">
+        <form class="em-form" data-emoment-form="rsvp">
+          <input name="guestName" type="text" placeholder="Nama lengkap" required value="{{GUEST_NAME}}" />
+          <select name="status">
+            <option value="attending">Hadir</option>
+            <option value="not_attending">Berhalangan</option>
+          </select>
+          <input name="attendeesCount" type="number" min="1" max="10" value="2" />
+          <textarea name="message" rows="2" placeholder="Catatan kehadiran (opsional)"></textarea>
+          <button type="submit">Kirim Konfirmasi</button>
+        </form>
+      </div>
+      <div class="card" style="margin-top:16px;">
+        <form class="em-form" data-emoment-form="wish">
+          <input name="authorName" type="text" placeholder="Nama Anda" required value="{{GUEST_NAME}}" />
+          <input name="relation" type="text" placeholder="Hubungan / Relasi" />
+          <textarea name="message" rows="2" placeholder="Tuliskan doa restu..." required></textarea>
+          <button type="submit">Kirim Ucapan Doa</button>
+        </form>
+      </div>
+      <div class="wishes-list">{{WISHES_HTML}}</div>
+    </section>
+
+    <section class="section">
+      <p class="kicker">Tanda Kasih</p>
+      <h2>Hadiah Pernikahan</h2>
+      <div class="gift-list">{{GIFT_HTML}}</div>
+    </section>
+
+    <section class="section" style="padding-bottom:84px;">
+      <p style="font-size:13px;color:var(--muted);max-width:340px;margin:0 auto;">{{CLOSING_MESSAGE}}</p>
+      <h2 style="margin-top:14px;color:var(--primary);">{{GROOM_NAME}} &amp; {{BRIDE_NAME}}</h2>
+    </section>
+  </main>
+
+  <button type="button" class="audio-fab" data-emoment-action="toggle-audio" aria-label="Putar atau jeda musik">♪</button>
+</div>
+</body>
+</html>`;
+
+  return {
+    mode: 'demo_mode',
+    provider: 'Pratinjau Kode Demo Lokal',
+    model: 'local-bespoke-html-v1',
+    html: sanitizeGeneratedThemeHtml(html),
+    conceptTitle,
+    estimatedCostUsd: 0,
+  };
+}
+
+export async function handleGenerateThemeCode(body: AiThemeCodeRequest | null | undefined): Promise<ApiResult> {
+  if (!body || typeof body.prompt !== 'string' || body.prompt.trim().length < 4 || body.prompt.length > 1000) {
+    return {
+      status: 400,
+      body: { error: 'Masukkan deskripsi tema antara 4 hingga 1000 karakter.' },
+    };
+  }
+
+  if (body.demoMode === true) {
+    return {
+      status: 200,
+      body: buildDemoThemeCode(body) as unknown as Record<string, unknown>,
+    };
+  }
+
+  const { systemInstruction, userPrompt } = buildCodeGenerationPrompts(body);
+  const cfPool = getOrderedCloudflarePool();
+
+  if (cfPool.length > 0) {
+    const models = resolveCloudflareCodeModels();
+    let lastError = 'Cloudflare Workers AI gagal menghasilkan kode tema.';
+
+    for (const account of cfPool) {
+      for (const model of models) {
+        const endpoint = `https://api.cloudflare.com/client/v4/accounts/${account.accountId}/ai/run/${model}`;
+        try {
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${account.apiToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              messages: [
+                { role: 'system', content: systemInstruction },
+                { role: 'user', content: userPrompt },
+              ],
+              max_tokens: 4096,
+              temperature: 0.78,
+            }),
+          });
+
+          const data = (await response.json().catch(() => null)) as {
+            success?: boolean;
+            errors?: Array<{ message?: string }>;
+            result?: { response?: unknown };
+          } | null;
+
+          if (!response.ok || !data?.success || typeof data.result?.response !== 'string') {
+            const cfErr = data?.errors?.[0]?.message || `HTTP ${response.status}`;
+            lastError = `Model ${model}: ${cfErr}`;
+            continue;
+          }
+
+          const sanitized = sanitizeGeneratedThemeHtml(data.result.response);
+          const check = isValidGeneratedThemeHtml(sanitized);
+          if (!check.valid) {
+            lastError = `Model ${model}: ${check.reason || 'kode HTML tidak lengkap.'}`;
+            continue;
+          }
+
+          return {
+            status: 200,
+            body: {
+              mode: 'live_api',
+              provider: cfPool.length > 1 ? `Cloudflare Workers AI (Akun #${account.index})` : 'Cloudflare Workers AI',
+              model,
+              html: sanitized,
+              conceptTitle: body.conceptTitle || 'Tema Kustom AI',
+              estimatedCostUsd: 0,
+            } satisfies AiThemeCodeResponse as unknown as Record<string, unknown>,
+          };
+        } catch (err) {
+          lastError = `Model ${model}: ${err instanceof Error ? err.message : 'kesalahan jaringan'}`;
+        }
+      }
+    }
+
+    return {
+      status: 502,
+      body: {
+        error: `Gagal menghasilkan kode tema AI: ${lastError}`,
+        code: 'AI_CODE_UPSTREAM_ERROR',
+      },
+    };
+  }
+
+  // Gemini fallback when Cloudflare keys are absent and GEMINI_API_KEY is configured
+  const geminiKey = getEnv('GEMINI_API_KEY');
+  if (geminiKey && geminiKey !== 'MY_GEMINI_API_KEY') {
+    try {
+      const ai = new GoogleGenAI({
+        apiKey: geminiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: userPrompt,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: 'low' },
+        store: false,
+      });
+      const raw = interaction.output_text?.trim() || '';
+      const sanitized = sanitizeGeneratedThemeHtml(raw);
+      const check = isValidGeneratedThemeHtml(sanitized);
+      if (!check.valid) {
+        return {
+          status: 502,
+          body: { error: `Kode HTML dari Gemini tidak valid: ${check.reason}`, code: 'AI_CODE_INCOMPLETE' },
+        };
+      }
+      return {
+        status: 200,
+        body: {
+          mode: 'live_api',
+          provider: 'Google Gemini',
+          model: 'gemini-helium',
+          html: sanitized,
+          conceptTitle: body.conceptTitle || 'Tema Kustom AI',
+          estimatedCostUsd: 0.002,
+        } satisfies AiThemeCodeResponse as unknown as Record<string, unknown>,
+      };
+    } catch (err) {
+      return {
+        status: 502,
+        body: {
+          error: `Gagal menghasilkan kode tema via Gemini: ${err instanceof Error ? err.message : 'error'}`,
+          code: 'AI_CODE_UPSTREAM_ERROR',
+        },
+      };
+    }
+  }
+
+  return {
+    status: 503,
+    body: {
+      error: 'API AI belum dikonfigurasi di server. Atur CLOUDFLARE_ACCOUNT_ID dan CLOUDFLARE_API_TOKEN atau aktifkan Mode Pratinjau Demo.',
+      code: 'AI_PROVIDER_NOT_CONFIGURED',
+    },
+  };
+}
+

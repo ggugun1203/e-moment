@@ -136,17 +136,16 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
   const cardRadius = customTheme.cardRadius || '18px';
 
   const slides = useMemo(() => {
-    const rawList = [
-      ov.backgroundImage,
-      c.coverPhoto,
-      ...(c.galleryPhotos || []),
-      GENERATED_ASSETS.carouselCinemaNoir,
-      GENERATED_ASSETS.weddingCoupleHero,
-      GENERATED_ASSETS.weddingCeremonyVenue,
-      GENERATED_ASSETS.weddingRingDetail,
-    ].filter((u): u is string => Boolean(u && u.trim()));
-    return Array.from(new Set(rawList)).slice(0, 6);
-  }, [ov.backgroundImage, c.coverPhoto, c.galleryPhotos]);
+    const rawList = ov.freshAiMode
+      ? [ov.backgroundImage, c.coverPhoto, ...(c.galleryPhotos || [])]
+      : [
+          ov.backgroundImage,
+          c.coverPhoto,
+          ...(c.galleryPhotos || []),
+          GENERATED_ASSETS.weddingCoupleHero,
+        ];
+    return Array.from(new Set(rawList.filter((u): u is string => Boolean(u && u.trim())))).slice(0, 6);
+  }, [ov.freshAiMode, ov.backgroundImage, c.coverPhoto, c.galleryPhotos]);
 
   const [slideIdx, setSlideIdx] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
@@ -255,6 +254,124 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
     }
   };
 
+  const isFloralTheme =
+    ornament === 'botanical-petals' ||
+    ornament === 'blush-petals' ||
+    ornament === 'garden-butterfly' ||
+    ornament === 'olive-botanical' ||
+    customTheme.ambientEffect === 'falling-petals';
+
+  const renderBloomingCorner = (corner: 'tl' | 'br') => (
+    <svg
+      key={`bloom-${corner}`}
+      viewBox="0 0 220 220"
+      aria-hidden="true"
+      className={`pointer-events-none select-none absolute z-20 w-36 sm:w-44 h-auto ${
+        corner === 'tl' ? '-top-2 -left-2' : '-bottom-2 -right-2 rotate-180'
+      }`}
+    >
+      <style>{`
+        @keyframes emBloomPulse {
+          0%, 100% { transform: scale(0.92); opacity: 0.88; }
+          50% { transform: scale(1.07); opacity: 1; }
+        }
+        @keyframes emPetalSpin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes emLeafSway {
+          from { transform: rotate(-3deg); }
+          to { transform: rotate(4deg); }
+        }
+      `}</style>
+      <path
+        d="M14,18 C62,54 114,22 158,58"
+        stroke={secondary}
+        strokeWidth="2.4"
+        fill="none"
+        strokeLinecap="round"
+        style={{ transformOrigin: '24px 24px', animation: 'emLeafSway 6.2s ease-in-out infinite alternate' }}
+      />
+      <ellipse
+        cx="96"
+        cy="38"
+        rx="16"
+        ry="7"
+        fill={secondary}
+        fillOpacity="0.46"
+        transform="rotate(24 96 38)"
+      />
+      <ellipse
+        cx="132"
+        cy="56"
+        rx="14"
+        ry="6"
+        fill={secondary}
+        fillOpacity="0.38"
+        transform="rotate(-18 132 56)"
+      />
+      <path
+        d="M16,26 C38,84 22,134 52,174"
+        stroke={secondary}
+        strokeWidth="2"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <ellipse
+        cx="32"
+        cy="112"
+        rx="14"
+        ry="6"
+        fill={secondary}
+        fillOpacity="0.42"
+        transform="rotate(-64 32 112)"
+      />
+      <g
+        transform="translate(50,50)"
+        style={{
+          transformOrigin: '50px 50px',
+          animation: `emBloomPulse ${corner === 'tl' ? '5.4s' : '6.2s'} ease-in-out infinite`,
+        }}
+      >
+        <g style={{ transformOrigin: '0px 0px', animation: 'emPetalSpin 30s linear infinite' }}>
+          {[0, 60, 120, 180, 240, 300].map((deg) => (
+            <ellipse
+              key={deg}
+              cx="0"
+              cy="-24"
+              rx="13"
+              ry="22"
+              fill={primary}
+              fillOpacity={deg % 120 === 0 ? 0.34 : 0.24}
+              transform={`rotate(${deg})`}
+            />
+          ))}
+        </g>
+        <circle cx="0" cy="0" r="8.5" fill="#E8C99A" />
+      </g>
+      <g
+        transform="translate(112,24) scale(0.62)"
+        style={{
+          transformOrigin: '112px 24px',
+          animation: 'emBloomPulse 4.8s ease-in-out 1.1s infinite',
+        }}
+      >
+        {[0, 72, 144, 216, 288].map((deg) => (
+          <circle
+            key={deg}
+            cx="0"
+            cy="-16"
+            r="10.5"
+            fill={isDark ? '#E8C99A' : '#F3CBD3'}
+            fillOpacity={isDark ? 0.38 : 0.72}
+            transform={`rotate(${deg})`}
+          />
+        ))}
+        <circle cx="0" cy="0" r="6" fill="#E3B97E" />
+      </g>
+    </svg>
+  );
+
   const renderHeroFrameDecor = () => {
     const isFiligree =
       customTheme.heroFrameShape === 'full-bleed-filigree' ||
@@ -274,10 +391,19 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             }}
           />
         )}
-        <CornerOrnament motif={ornament} color={primary} position="top-left" />
-        <CornerOrnament motif={ornament} color={primary} position="top-right" />
-        <CornerOrnament motif={ornament} color={primary} position="bottom-left" />
-        <CornerOrnament motif={ornament} color={primary} position="bottom-right" />
+        {isFloralTheme && !isDark ? (
+          <>
+            {renderBloomingCorner('tl')}
+            {renderBloomingCorner('br')}
+          </>
+        ) : (
+          <>
+            <CornerOrnament motif={ornament} color={primary} position="top-left" />
+            <CornerOrnament motif={ornament} color={primary} position="top-right" />
+            <CornerOrnament motif={ornament} color={primary} position="bottom-left" />
+            <CornerOrnament motif={ornament} color={primary} position="bottom-right" />
+          </>
+        )}
       </>
     );
   };
@@ -424,14 +550,16 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                 src={ov.backgroundImage || c.coverPhoto}
                 alt={`${c.groomName} & ${c.brideName}`}
                 eager
-                className="absolute inset-0 w-full h-full object-cover object-top opacity-80"
+                className={`absolute inset-0 w-full h-full object-cover object-center ${
+                  ov.backgroundImage ? 'opacity-92' : 'opacity-80'
+                }`}
               />
               <div
                 className="absolute inset-0 pointer-events-none"
                 style={{
                   background: isDark
-                    ? 'linear-gradient(180deg, rgba(11,10,9,0.58) 0%, rgba(11,10,9,0.42) 50%, rgba(11,10,9,0.92) 100%)'
-                    : 'linear-gradient(180deg, rgba(250,247,242,0.68) 0%, rgba(250,247,242,0.52) 50%, rgba(250,247,242,0.94) 100%)',
+                    ? 'linear-gradient(180deg, rgba(11,10,9,0.52) 0%, rgba(11,10,9,0.34) 50%, rgba(11,10,9,0.88) 100%)'
+                    : 'linear-gradient(180deg, rgba(255,252,247,0.44) 0%, rgba(255,252,247,0.34) 50%, rgba(255,252,247,0.86) 100%)',
                 }}
               />
             </>
@@ -504,7 +632,11 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                 style={{ borderRadius: '150px 150px 14px 14px' }}
               >
                 <SafeImage
-                  src={slides[slideIdx] || c.coverPhoto}
+                  src={
+                    customTheme.usesPhotoCarousel
+                      ? slides[slideIdx] || c.coverPhoto
+                      : c.coverPhoto || ov.backgroundImage || ''
+                  }
                   alt={`${c.groomName} & ${c.brideName}`}
                   eager
                   className="w-full h-full object-cover object-top transition-all duration-700"
@@ -517,7 +649,11 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
               style={{ borderColor: primary }}
             >
               <SafeImage
-                src={slides[slideIdx] || c.coverPhoto}
+                src={
+                  customTheme.usesPhotoCarousel
+                    ? slides[slideIdx] || c.coverPhoto
+                    : c.coverPhoto || ov.backgroundImage || ''
+                }
                 alt={`${c.groomName} & ${c.brideName}`}
                 eager
                 className="w-full h-full object-cover object-top"
@@ -537,7 +673,11 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             >
               <div className="aspect-[4/5] overflow-hidden" style={{ borderRadius: '12px' }}>
                 <SafeImage
-                  src={slides[slideIdx] || c.coverPhoto}
+                  src={
+                    customTheme.usesPhotoCarousel
+                      ? slides[slideIdx] || c.coverPhoto
+                      : c.coverPhoto || ov.backgroundImage || ''
+                  }
                   alt={`${c.groomName} & ${c.brideName}`}
                   eager
                   className="w-full h-full object-cover object-top transition-all duration-700"

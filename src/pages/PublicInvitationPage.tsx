@@ -147,11 +147,15 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
     );
   }
 
+  const hasAiCodeTheme = Boolean(
+    invitation.styleOverrides?.aiGeneratedHtml &&
+      invitation.styleOverrides.aiGeneratedHtml.trim().length > 200
+  );
   const customAiTheme = invitation.styleOverrides?.aiCustomTheme;
-  const isFreshAi = Boolean(invitation.styleOverrides?.freshAiMode || customAiTheme);
+  const isFreshAi = Boolean(invitation.styleOverrides?.freshAiMode || customAiTheme || hasAiCodeTheme);
   const isMistyHighlandSplit = !isFreshAi && isMistyBotanicalVariant(template.layout.heroVariant);
   const mistyPack = getMistyVisualPack(template.layout.heroVariant);
-  const isCarouselSplit = !customAiTheme && isCarouselPhotoVariant(template.layout.heroVariant);
+  const isCarouselSplit = !isFreshAi && isCarouselPhotoVariant(template.layout.heroVariant);
   const carouselPack = getCarouselThemePack(template.layout.heroVariant);
   const aiDesktopSlides = customAiTheme
     ? Array.from(
@@ -226,7 +230,9 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
         </div>
       )}
 
-      {customAiTheme ? (
+      {hasAiCodeTheme ? (
+        rendererEl
+      ) : customAiTheme ? (
         <div className="lg:flex lg:min-h-screen">
           <aside
             className="hidden lg:flex lg:w-[56%] xl:w-[58%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12"

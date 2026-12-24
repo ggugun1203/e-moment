@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { AiDesignResult, SubscriptionTier } from '../types';
+import { AiDesignResult, AiThemeCodeResult, SubscriptionTier } from '../types';
 
 export interface AiStatusResponse {
   primaryProvider: {
@@ -86,6 +86,39 @@ export async function requestAiFreshImage(payload: {
     throw err;
   }
   return data as AiFreshImageResult;
+}
+
+export async function requestAiThemeCode(payload: {
+  prompt: string;
+  conceptTitle?: string;
+  palette?: {
+    primary?: string;
+    secondary?: string;
+    background?: string;
+    surface?: string;
+    text?: string;
+    accent?: string;
+  };
+  typography?: {
+    displayFont?: string;
+    bodyFont?: string;
+  };
+  hasAiArtwork?: boolean;
+  demoMode?: boolean;
+  variationSeed?: number;
+}): Promise<AiThemeCodeResult> {
+  const res = await fetch('/api/ai/generate-theme-code', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || 'Pembuatan kode tema AI gagal.') as Error & { code?: string };
+    err.code = data.code;
+    throw err;
+  }
+  return data as AiThemeCodeResult;
 }
 
 export async function validateSubscriptionAction(params: {

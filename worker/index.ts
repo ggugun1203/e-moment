@@ -1,10 +1,12 @@
 import {
   AiDesignRequest,
   AiImageRequest,
+  AiThemeCodeRequest,
   handleAdminTestProvider,
   handleAiStatus,
   handleGenerateDesign,
   handleGenerateFreshImage,
+  handleGenerateThemeCode,
   handleHealth,
   handleValidateSubscriptionAction,
   setRuntimeEnv,
@@ -87,6 +89,12 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
     if (method === 'POST' && route === '/ai/generate-image') {
       const body = await parseJsonBody(request);
       const res = await handleGenerateFreshImage(body as AiImageRequest | null);
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/ai/generate-theme-code') {
+      const body = await parseJsonBody(request);
+      const res = await handleGenerateThemeCode(body as AiThemeCodeRequest | null);
       return jsonResponse(res.status, res.body);
     }
 

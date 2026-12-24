@@ -78,6 +78,7 @@ import {
   isCarouselPhotoVariant,
 } from './CarouselPhotoTemplates';
 import { AiGeneratedThemeRenderer } from './AiGeneratedThemeRenderer';
+import { AiCodeThemeFrame } from './AiCodeThemeFrame';
 import { WeddingAudioController } from '../../lib/musicLibrary';
 
 interface InvitationRendererProps {
@@ -867,6 +868,34 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     ? overrides.backgroundImage || ''
     : overrides.backgroundImage || template.background.imageUrl;
   const coupleMonogram = `${(c.groomName || 'R')[0]} & ${(c.brideName || 'S')[0]}`;
+
+  const [codeFrameFailed, setCodeFrameFailed] = useState(false);
+  useEffect(() => {
+    setCodeFrameFailed(false);
+  }, [overrides.aiGeneratedHtml]);
+
+  if (
+    !codeFrameFailed &&
+    overrides.aiGeneratedHtml &&
+    overrides.aiGeneratedHtml.trim().length > 200
+  ) {
+    return (
+      <AiCodeThemeFrame
+        invitation={invitation}
+        htmlTemplate={overrides.aiGeneratedHtml}
+        guestName={guestName}
+        mode={mode}
+        wishes={localWishes}
+        isOpened={isOpened}
+        onOpenInvitation={handleOpenInvitation}
+        audioPlaying={audio.playing}
+        onToggleAudio={audio.toggle}
+        onRenderFallback={() => setCodeFrameFailed(true)}
+        onSubmitRsvp={onSubmitRsvp}
+        onSubmitWish={onSubmitWish}
+      />
+    );
+  }
 
   const customAiTheme = overrides.aiCustomTheme;
   if (customAiTheme) {

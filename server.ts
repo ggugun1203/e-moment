@@ -6,10 +6,12 @@ import { fileURLToPath } from 'url';
 import {
   AiDesignRequest,
   AiImageRequest,
+  AiThemeCodeRequest,
   handleAdminTestProvider,
   handleAiStatus,
   handleGenerateDesign,
   handleGenerateFreshImage,
+  handleGenerateThemeCode,
   handleHealth,
   handleValidateSubscriptionAction,
 } from './server/apiCore';
@@ -70,6 +72,12 @@ async function startServer() {
   // Fresh AI Background Image Endpoint (Cloudflare Flux with multi-account failover)
   app.post('/api/ai/generate-image', async (req, res) => {
     const result = await handleGenerateFreshImage(req.body as AiImageRequest);
+    res.status(result.status).json(result.body);
+  });
+
+  // Full From-Scratch AI HTML/CSS Theme Code Generator Endpoint
+  app.post('/api/ai/generate-theme-code', async (req, res) => {
+    const result = await handleGenerateThemeCode(req.body as AiThemeCodeRequest);
     res.status(result.status).json(result.body);
   });
 

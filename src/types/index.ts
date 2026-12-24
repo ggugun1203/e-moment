@@ -334,6 +334,13 @@ export interface AiCustomThemeSpec {
 export interface InvitationStyleOverrides {
   freshAiMode?: boolean;
   aiCustomTheme?: AiCustomThemeSpec;
+  aiGeneratedHtml?: string;
+  aiGeneratedCodeMeta?: {
+    provider: string;
+    model: string;
+    conceptTitle: string;
+    generatedAt: string;
+  };
   primaryColor?: string;
   secondaryColor?: string;
   backgroundColor?: string;
@@ -692,6 +699,15 @@ export interface AiDesignResult {
     ctaLabel: string;
   };
   customTheme?: AiCustomThemeSpec;
+}
+
+export interface AiThemeCodeResult {
+  mode: 'live_api' | 'demo_mode';
+  provider: string;
+  model: string;
+  html: string;
+  conceptTitle: string;
+  estimatedCostUsd: number;
 }
 
 export type CustomerNavSection =

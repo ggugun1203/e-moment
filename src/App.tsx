@@ -608,7 +608,12 @@ function AppInner() {
     }
     if (!activeInvitation) return;
     const prevOverrides = activeInvitation.styleOverrides || {};
-    const { aiCustomTheme: _clearedCustom, ...restOverrides } = prevOverrides;
+    const {
+      aiCustomTheme: _clearedCustom,
+      aiGeneratedHtml: _clearedHtml,
+      aiGeneratedCodeMeta: _clearedCodeMeta,
+      ...restOverrides
+    } = prevOverrides;
     const updated: InvitationDoc = {
       ...activeInvitation,
       templateId: tpl.id,
