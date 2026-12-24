@@ -19,6 +19,7 @@ import { fetchLiveBlogPosts } from '../services/firestoreService';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { WeddingCalculatorTool } from '../components/blog/WeddingCalculatorTool';
 import { CALCULATOR_FAQS } from '../lib/weddingCalculator';
+import { LegalSlug } from '../data/legalDocs';
 
 function formatIndoDate(iso: string): string {
   const d = new Date(iso);
@@ -311,7 +312,8 @@ export const PublicBlogPage: React.FC<{
   onNavigateHome: () => void;
   onNavigateBlog: (slug?: string) => void;
   onGetStarted: () => void;
-}> = ({ slug, onNavigateHome, onNavigateBlog, onGetStarted }) => {
+  onNavigateLegal?: (slug: LegalSlug) => void;
+}> = ({ slug, onNavigateHome, onNavigateBlog, onGetStarted, onNavigateLegal }) => {
   const [posts, setPosts] = useState<BlogPostDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -855,7 +857,7 @@ export const PublicBlogPage: React.FC<{
       <footer className="border-t border-[#E7DFD2] bg-[#F4EFE7] py-8 mt-14 print:hidden">
         <div className="max-w-6xl mx-auto px-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6B6056]">
           <p>© {new Date().getFullYear()} e-Moment — Platform Undangan Pernikahan Digital.</p>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-5">
             <button
               type="button"
               onClick={() => onNavigateBlog('kalkulator-wedding')}
@@ -863,6 +865,30 @@ export const PublicBlogPage: React.FC<{
             >
               Kalkulator Wedding
             </button>
+            <a
+              href="/ketentuan-layanan"
+              onClick={(e) => {
+                if (onNavigateLegal) {
+                  e.preventDefault();
+                  onNavigateLegal('ketentuan-layanan');
+                }
+              }}
+              className="hover:text-[#1E1B18]"
+            >
+              Ketentuan Layanan
+            </a>
+            <a
+              href="/kebijakan-privasi"
+              onClick={(e) => {
+                if (onNavigateLegal) {
+                  e.preventDefault();
+                  onNavigateLegal('kebijakan-privasi');
+                }
+              }}
+              className="hover:text-[#1E1B18]"
+            >
+              Kebijakan Privasi
+            </a>
             <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:text-[#1E1B18]">
               Sitemap XML
             </a>

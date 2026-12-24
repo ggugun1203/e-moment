@@ -4,15 +4,18 @@ import { GENERATED_ASSETS } from '../../lib/assets';
 import { signInWithGoogle } from '../../lib/firebase';
 import { SafeImage } from '../invitation/TemplateOrnaments';
 import { BrandLogo } from '../ui/BrandLogo';
+import { LegalSlug } from '../../data/legalDocs';
 
 interface AuthScreenProps {
   onOpenSamplePublic: () => void;
   onBackToLanding?: () => void;
+  onOpenLegal?: (slug: LegalSlug) => void;
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   onOpenSamplePublic,
   onBackToLanding,
+  onOpenLegal,
 }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +88,36 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <span>Lihat Contoh Undangan Publik</span>
               <ExternalLink className="w-3.5 h-3.5 text-[#A67C3D]" />
             </button>
+
+            <p className="text-[11px] leading-relaxed text-[#8C8073] text-center pt-1">
+              Dengan masuk, Anda menyetujui{' '}
+              <a
+                href="/ketentuan-layanan"
+                onClick={(e) => {
+                  if (onOpenLegal) {
+                    e.preventDefault();
+                    onOpenLegal('ketentuan-layanan');
+                  }
+                }}
+                className="underline hover:text-[#1E1B18]"
+              >
+                Ketentuan Layanan
+              </a>{' '}
+              dan{' '}
+              <a
+                href="/kebijakan-privasi"
+                onClick={(e) => {
+                  if (onOpenLegal) {
+                    e.preventDefault();
+                    onOpenLegal('kebijakan-privasi');
+                  }
+                }}
+                className="underline hover:text-[#1E1B18]"
+              >
+                Kebijakan Privasi
+              </a>
+              .
+            </p>
           </div>
         </div>
       </div>

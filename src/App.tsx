@@ -63,7 +63,9 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { LandingPage } from './pages/LandingPage';
 import { PublicBlogPage } from './pages/BlogPages';
+import { PublicLegalPage } from './pages/LegalPages';
 import { PublicInvitationPage } from './pages/PublicInvitationPage';
+import { isValidLegalSlug, LegalSlug } from './data/legalDocs';
 import { DashboardOverview } from './components/dashboard/DashboardOverview';
 import { TemplateGalleryView } from './components/templates/TemplateGalleryView';
 import { InvitationEditorView } from './components/editor/InvitationEditorView';
@@ -136,11 +138,36 @@ function parseBlogRoute(): { slug?: string } | null {
   return { slug: match[1].toLowerCase() };
 }
 
+function parseLegalRoute(): LegalSlug | null {
+  if (typeof window === 'undefined') return null;
+  const cleaned = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+  if (!cleaned) return null;
+  const aliasMap: Record<string, LegalSlug> = {
+    terms: 'ketentuan-layanan',
+    'terms-of-service': 'ketentuan-layanan',
+    syarat: 'ketentuan-layanan',
+    'syarat-dan-ketentuan': 'ketentuan-layanan',
+    privacy: 'kebijakan-privasi',
+    'privacy-policy': 'kebijakan-privasi',
+    refund: 'kebijakan-pengembalian',
+    'refund-policy': 'kebijakan-pengembalian',
+    cookies: 'kebijakan-cookie',
+    cookie: 'kebijakan-cookie',
+    affiliate: 'ketentuan-afiliasi',
+    about: 'tentang-kami',
+    contact: 'tentang-kami',
+    kontak: 'tentang-kami',
+  };
+  if (aliasMap[cleaned]) return aliasMap[cleaned];
+  return isValidLegalSlug(cleaned) ? cleaned : null;
+}
+
 function AppInner() {
   const [publicRoute, setPublicRoute] = useState<{ slug: string; guestName?: string } | null>(
     parsePublicRoute
   );
   const [blogRoute, setBlogRoute] = useState<{ slug?: string } | null>(parseBlogRoute);
+  const [legalRoute, setLegalRoute] = useState<LegalSlug | null>(parseLegalRoute);
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [showAuthScreen, setShowAuthScreen] = useState(false);
@@ -213,6 +240,7 @@ function AppInner() {
     const onPop = () => {
       setPublicRoute(parsePublicRoute());
       setBlogRoute(parseBlogRoute());
+      setLegalRoute(parseLegalRoute());
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -251,6 +279,7 @@ function AppInner() {
     const queryStr = guestName ? `?to=${encodeURIComponent(guestName)}` : '';
     window.history.pushState({}, '', `/i/${slug}${queryStr}`);
     setBlogRoute(null);
+    setLegalRoute(null);
     setPublicRoute({ slug, guestName });
   };
 
@@ -258,12 +287,14 @@ function AppInner() {
     window.history.pushState({}, '', '/');
     setPublicRoute(null);
     setBlogRoute(null);
+    setLegalRoute(null);
   };
 
   const navigateToBlog = (slug?: string) => {
     const nextPath = slug ? `/blog/${slug.toLowerCase()}` : '/blog';
     window.history.pushState({}, '', nextPath);
     setPublicRoute(null);
+    setLegalRoute(null);
     setBlogRoute(slug ? { slug: slug.toLowerCase() } : {});
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -271,6 +302,20 @@ function AppInner() {
   const exitBlogRoute = () => {
     window.history.pushState({}, '', '/');
     setBlogRoute(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateToLegal = (slug: LegalSlug) => {
+    window.history.pushState({}, '', `/${slug}`);
+    setPublicRoute(null);
+    setBlogRoute(null);
+    setLegalRoute(slug);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const exitLegalRoute = () => {
+    window.history.pushState({}, '', '/');
+    setLegalRoute(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -450,8 +495,26 @@ function AppInner() {
         slug={blogRoute.slug}
         onNavigateHome={exitBlogRoute}
         onNavigateBlog={navigateToBlog}
+        onNavigateLegal={navigateToLegal}
         onGetStarted={() => {
           exitBlogRoute();
+          setShowAuthScreen(true);
+        }}
+      />
+    );
+  }
+
+  // 1c. Public Legal, Policy & Company Pages (/ketentuan-layanan, /kebijakan-privasi, etc.)
+  if (legalRoute) {
+    return (
+      <PublicLegalPage
+        slug={legalRoute}
+        platformSettings={platformSettings}
+        onNavigateLegal={navigateToLegal}
+        onNavigateHome={exitLegalRoute}
+        onNavigateBlog={() => navigateToBlog()}
+        onGetStarted={() => {
+          exitLegalRoute();
           setShowAuthScreen(true);
         }}
       />
@@ -470,6 +533,7 @@ function AppInner() {
         <AuthScreen
           onOpenSamplePublic={() => navigateToPublicSlug('rizky-sinta', 'Ahmad Fauzi')}
           onBackToLanding={() => setShowAuthScreen(false)}
+          onOpenLegal={navigateToLegal}
         />
       );
     }
@@ -481,6 +545,7 @@ function AppInner() {
         onOpenAuth={() => setShowAuthScreen(true)}
         onOpenDemo={() => navigateToPublicSlug('rizky-sinta', 'Ahmad Fauzi')}
         onOpenBlog={() => navigateToBlog()}
+        onOpenLegal={navigateToLegal}
       />
     );
   }

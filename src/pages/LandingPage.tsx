@@ -16,6 +16,7 @@ import { TEMPLATE_CATEGORY_LABELS } from '../data/templateRegistry';
 import { DEFAULT_INVITATION_SECTIONS, createDefaultInvitationContent } from '../data/defaultData';
 import { formatIdr } from '../services/apiClient';
 import { BrandLogo } from '../components/ui/BrandLogo';
+import { LEGAL_DOCUMENTS, LegalSlug } from '../data/legalDocs';
 import { GENERATED_ASSETS } from '../lib/assets';
 import { TemplateSplashThumbnail } from '../components/templates/TemplateSplashThumbnail';
 import { InvitationRenderer } from '../components/invitation/InvitationRenderer';
@@ -27,6 +28,7 @@ interface LandingPageProps {
   onOpenAuth: () => void;
   onOpenDemo: () => void;
   onOpenBlog?: () => void;
+  onOpenLegal?: (slug: LegalSlug) => void;
 }
 
 const FEATURED_HERO_IDS = [
@@ -69,6 +71,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenAuth,
   onOpenDemo,
   onOpenBlog,
+  onOpenLegal,
 }) => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeHeroId, setActiveHeroId] = useState<string>(FEATURED_HERO_IDS[0]);
@@ -849,45 +852,85 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </button>
         </div>
 
-        <footer className="max-w-7xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#A89E92]">
-          <BrandLogo size="sm" variant="light" />
-          <div className="flex flex-wrap items-center gap-5">
-            <a href="#tema" className="hover:text-white transition-colors">
-              Koleksi Tema
-            </a>
-            <a href="#fitur" className="hover:text-white transition-colors">
-              Keunggulan
-            </a>
-            <a href="#harga" className="hover:text-white transition-colors">
-              Harga
-            </a>
-            <a href="#afiliasi" className="hover:text-white transition-colors">
-              Afiliasi
-            </a>
-            {onOpenBlog && (
-              <a
-                href="/blog"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onOpenBlog();
-                }}
-                className="hover:text-white transition-colors"
-              >
-                Blog
-              </a>
-            )}
-            {supportWa && (
-              <a
-                href={`https://wa.me/${supportWa}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-white transition-colors"
-              >
-                Hubungi WhatsApp
-              </a>
-            )}
+        <footer className="max-w-7xl mx-auto px-5 sm:px-8 py-10 space-y-8 text-xs text-[#A89E92]">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+            <div className="md:col-span-5 space-y-3">
+              <BrandLogo size="sm" variant="light" />
+              <p className="text-xs text-[#9E9386] leading-relaxed max-w-sm">
+                Platform undangan pernikahan digital dengan koleksi tema editorial, manajemen tamu &amp; RSVP langsung, serta tautan personal WhatsApp.
+              </p>
+            </div>
+
+            <div className="md:col-span-3 space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#DFBA74]">
+                Platform
+              </p>
+              <div className="flex flex-col gap-2">
+                <a href="#tema" className="hover:text-white transition-colors">
+                  Koleksi Tema
+                </a>
+                <a href="#fitur" className="hover:text-white transition-colors">
+                  Keunggulan
+                </a>
+                <a href="#harga" className="hover:text-white transition-colors">
+                  Harga &amp; Paket
+                </a>
+                <a href="#afiliasi" className="hover:text-white transition-colors">
+                  Program Afiliasi (30%)
+                </a>
+                {onOpenBlog && (
+                  <a
+                    href="/blog"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenBlog();
+                    }}
+                    className="hover:text-white transition-colors"
+                  >
+                    Blog &amp; Kalkulator Wedding
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="md:col-span-4 space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#DFBA74]">
+                Ketentuan &amp; Kebijakan
+              </p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                {LEGAL_DOCUMENTS.map((doc) => (
+                  <a
+                    key={doc.slug}
+                    href={`/${doc.slug}`}
+                    onClick={(e) => {
+                      if (onOpenLegal) {
+                        e.preventDefault();
+                        onOpenLegal(doc.slug);
+                      }
+                    }}
+                    className="hover:text-white transition-colors"
+                  >
+                    {doc.navLabel}
+                  </a>
+                ))}
+                {supportWa && (
+                  <a
+                    href={`https://wa.me/${supportWa}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition-colors"
+                  >
+                    Hubungi WhatsApp
+                  </a>
+                )}
+              </div>
+            </div>
           </div>
-          <p>© {new Date().getFullYear()} {platformSettings.siteName || 'e-Moment'} · {siteDomain}</p>
+
+          <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[11px] text-[#8E8377]">
+            <p>© {new Date().getFullYear()} {platformSettings.siteName || 'e-Moment'} · {siteDomain}</p>
+            <p>Undangan Pernikahan Digital Indonesia</p>
+          </div>
         </footer>
       </section>
 
