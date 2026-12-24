@@ -1,0 +1,1514 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Calendar,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Copy,
+  Gift,
+  Heart,
+  Home,
+  Image as ImageIcon,
+  Instagram,
+  MailOpen,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Music,
+  Pause,
+  Play,
+  Send,
+  Sparkles,
+  Volume2,
+  X,
+} from 'lucide-react';
+import {
+  AiCustomThemeSpec,
+  AnimationPreset,
+  InvitationDoc,
+  SectionType,
+  TemplateConfig,
+  WishDoc,
+} from '../../types';
+import { GENERATED_ASSETS } from '../../lib/assets';
+import {
+  BotanicalHeaderCrown,
+  CornerOrnament,
+  FallingPetalsOverlay,
+  FloatingAmbientParticles,
+  MonogramWreathCrest,
+  SafeImage,
+  SectionDivider,
+} from './TemplateOrnaments';
+
+interface AiGeneratedThemeRendererProps {
+  invitation: InvitationDoc;
+  template: TemplateConfig;
+  customTheme: AiCustomThemeSpec;
+  guestName?: string;
+  mode?: 'preview' | 'public';
+  wishes: WishDoc[];
+  isOpened: boolean;
+  onOpenInvitation: () => void;
+  audioPlaying: boolean;
+  onToggleAudio: () => void;
+  onSubmitRsvp?: (payload: {
+    guestName: string;
+    phone: string;
+    status: 'attending' | 'not_attending' | 'pending';
+    attendeesCount: number;
+    session: string;
+    message: string;
+  }) => Promise<void>;
+  onSubmitWish?: (payload: {
+    authorName: string;
+    relation: string;
+    message: string;
+    attendanceBadge: 'attending' | 'not_attending' | 'pending';
+  }) => Promise<void>;
+}
+
+function hexLuminance(hex?: string): number {
+  if (!hex) return 0.9;
+  const m = hex.trim().match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  if (!m) return 0.9;
+  return (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255;
+}
+
+function formatDateId(raw?: string): string {
+  if (!raw) return 'Sabtu, 18 Oktober 2025';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(d);
+}
+
+function parseIg(raw?: string): { handle: string; url: string } | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+    .replace(/^@+/, '')
+    .replace(/[/?#].*$/, '')
+    .trim();
+  if (!cleaned || !/^[a-zA-Z0-9._]+$/.test(cleaned)) return null;
+  return { handle: `@${cleaned}`, url: `https://instagram.com/${cleaned}` };
+}
+
+export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> = ({
+  invitation,
+  template,
+  customTheme,
+  guestName,
+  mode = 'preview',
+  wishes,
+  isOpened,
+  onOpenInvitation,
+  audioPlaying,
+  onToggleAudio,
+  onSubmitRsvp,
+  onSubmitWish,
+}) => {
+  const ov = invitation.styleOverrides || {};
+  const c = invitation.content;
+
+  const primary = ov.primaryColor || template.theme.primary || '#D4AF6A';
+  const secondary = ov.secondaryColor || template.theme.secondary || '#2B241C';
+  const bg = ov.backgroundColor || template.theme.background || '#0B0A09';
+  const surface = ov.surfaceColor || template.theme.surface || '#161412';
+  const isDark = hexLuminance(bg) < 0.45;
+  const text = ov.textColor || (isDark ? '#F7F2E8' : '#231E1A');
+  const mutedText = isDark ? 'rgba(247, 242, 232, 0.78)' : 'rgba(35, 30, 26, 0.72)';
+  const border = `${primary}44`;
+  const accentText = hexLuminance(primary) > 0.55 ? '#15120E' : '#FFFFFF';
+  const displayFont = ov.displayFont || template.typography.displayFont || '"Cormorant Garamond", Georgia, serif';
+  const bodyFont = ov.bodyFont || template.typography.bodyFont || '"Plus Jakarta Sans", sans-serif';
+  const ornament = ov.ornamentMotif || template.decorations.motif || 'gold-filigree';
+  const animationPreset: AnimationPreset = ov.animationPreset || template.animation.preset || 'curtain-rise';
+
+  const kickers = customTheme.sectionKickers;
+  const cardRadius = customTheme.cardRadius || '18px';
+
+  const slides = useMemo(() => {
+    const rawList = [
+      ov.backgroundImage,
+      c.coverPhoto,
+      ...(c.galleryPhotos || []),
+      GENERATED_ASSETS.carouselCinemaNoir,
+      GENERATED_ASSETS.weddingCoupleHero,
+      GENERATED_ASSETS.weddingCeremonyVenue,
+      GENERATED_ASSETS.weddingRingDetail,
+    ].filter((u): u is string => Boolean(u && u.trim()));
+    return Array.from(new Set(rawList)).slice(0, 6);
+  }, [ov.backgroundImage, c.coverPhoto, c.galleryPhotos]);
+
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [navMenuOpen, setNavMenuOpen] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (carouselPaused || slides.length <= 1) return;
+    const id = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % slides.length);
+    }, 3800);
+    return () => window.clearInterval(id);
+  }, [carouselPaused, slides.length]);
+
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const targetMs = useMemo(() => {
+    const parsed = new Date(c.weddingDateIso || c.ceremonyDate).getTime();
+    return Number.isNaN(parsed) ? Date.now() + 30 * 86400000 : parsed;
+  }, [c.weddingDateIso, c.ceremonyDate]);
+
+  const diff = Math.max(0, targetMs - now);
+  const countdown = {
+    days: Math.floor(diff / 86400000),
+    hours: Math.floor((diff % 86400000) / 3600000),
+    minutes: Math.floor((diff % 3600000) / 60000),
+    seconds: Math.floor((diff % 60000) / 1000),
+  };
+
+  // RSVP & Wish state
+  const [rsvpName, setRsvpName] = useState(guestName || '');
+  const [rsvpPhone, setRsvpPhone] = useState('');
+  const [rsvpStatus, setRsvpStatus] = useState<'attending' | 'not_attending' | 'pending'>('attending');
+  const [rsvpCount, setRsvpCount] = useState(2);
+  const [rsvpMessage, setRsvpMessage] = useState('');
+  const [rsvpBusy, setRsvpBusy] = useState(false);
+  const [rsvpDone, setRsvpDone] = useState<string | null>(null);
+
+  const [wishName, setWishName] = useState(guestName || '');
+  const [wishRelation, setWishRelation] = useState('');
+  const [wishText, setWishText] = useState('');
+  const [wishBusy, setWishBusy] = useState(false);
+  const [localWishes, setLocalWishes] = useState<WishDoc[]>(wishes);
+
+  useEffect(() => {
+    setLocalWishes(wishes);
+  }, [wishes]);
+
+  const enabledSections = useMemo(
+    () => [...(invitation.sections || [])].filter((s) => s.enabled).sort((a, b) => a.order - b.order),
+    [invitation.sections]
+  );
+  const hasSection = (id: SectionType) => enabledSections.some((s) => s.id === id);
+  const splashEnabled = hasSection('splash');
+  const showMusic = Boolean(invitation.music?.enabled && hasSection('music'));
+  const coupleMonogram = `${(c.groomName || 'R')[0]} & ${(c.brideName || 'S')[0]}`;
+
+  const getCardStyle = (extra?: React.CSSProperties): React.CSSProperties => {
+    switch (customTheme.cardSurfaceStyle) {
+      case 'gilded-obsidian':
+        return {
+          backgroundColor: isDark ? 'rgba(22, 19, 15, 0.88)' : surface,
+          border: `1px solid ${primary}66`,
+          boxShadow: `inset 0 0 0 1px ${primary}22`,
+          borderRadius: cardRadius,
+          ...extra,
+        };
+      case 'smoked-glass':
+        return {
+          backgroundColor: isDark ? 'rgba(14, 13, 12, 0.62)' : 'rgba(255, 253, 249, 0.78)',
+          border: `1px solid ${border}`,
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          borderRadius: cardRadius,
+          ...extra,
+        };
+      case 'editorial-hairline':
+        return {
+          backgroundColor: 'transparent',
+          border: `1px solid ${border}`,
+          borderRadius: '4px',
+          ...extra,
+        };
+      case 'soft-translucent':
+        return {
+          backgroundColor: isDark ? 'rgba(28, 24, 20, 0.72)' : 'rgba(255, 253, 249, 0.86)',
+          border: `1px solid ${border}`,
+          backdropFilter: 'blur(8px)',
+          borderRadius: cardRadius,
+          ...extra,
+        };
+      case 'alabaster-card':
+      default:
+        return {
+          backgroundColor: surface,
+          border: `1px solid ${border}`,
+          borderRadius: cardRadius,
+          ...extra,
+        };
+    }
+  };
+
+  const renderHeroFrameDecor = () => {
+    const isFiligree =
+      customTheme.heroFrameShape === 'full-bleed-filigree' ||
+      customTheme.heroFrameShape === 'double-gold-rect' ||
+      ornament === 'gold-filigree';
+    return (
+      <>
+        {isFiligree && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-3 sm:inset-4 pointer-events-none z-20"
+            style={{
+              border: `1px solid ${primary}66`,
+              borderRadius:
+                customTheme.heroFrameShape === 'scalloped-arch' ? '180px 180px 20px 20px' : cardRadius,
+              boxShadow: `inset 0 0 0 5px transparent, inset 0 0 0 6px ${primary}26`,
+            }}
+          />
+        )}
+        <CornerOrnament motif={ornament} color={primary} position="top-left" />
+        <CornerOrnament motif={ornament} color={primary} position="top-right" />
+        <CornerOrnament motif={ornament} color={primary} position="bottom-left" />
+        <CornerOrnament motif={ornament} color={primary} position="bottom-right" />
+      </>
+    );
+  };
+
+  const renderAmbientParticles = () => {
+    if (customTheme.ambientEffect === 'falling-petals') {
+      return (
+        <FallingPetalsOverlay
+          color={primary}
+          secondaryColor={secondary}
+          mode={mode === 'public' ? 'fixed' : 'absolute'}
+          count={12}
+        />
+      );
+    }
+    if (customTheme.ambientEffect === 'gold-dust' || customTheme.ambientEffect === 'soft-glow') {
+      return (
+        <FloatingAmbientParticles
+          color={primary}
+          accentColor={primary}
+          preset={animationPreset}
+          motif={ornament}
+          hideButterflies
+        />
+      );
+    }
+    return null;
+  };
+
+  const scrollToSec = (id: SectionType) => {
+    const el = rootRef.current?.querySelector(`[data-ai-sec="${id}"]`) as HTMLElement | null;
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const copyAccount = (key: string, value: string) => {
+    navigator.clipboard?.writeText(value).catch(() => {});
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey(null), 1800);
+  };
+
+  const handleRsvp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rsvpName.trim()) return;
+    setRsvpBusy(true);
+    setRsvpDone(null);
+    try {
+      await onSubmitRsvp?.({
+        guestName: rsvpName.trim(),
+        phone: rsvpPhone.trim(),
+        status: rsvpStatus,
+        attendeesCount: rsvpStatus === 'not_attending' ? 0 : rsvpCount,
+        session: 'Akad & Resepsi',
+        message: rsvpMessage.trim(),
+      });
+      setRsvpDone('Terima kasih! Konfirmasi kehadiran Anda telah tersimpan.');
+      setRsvpMessage('');
+    } catch (err) {
+      setRsvpDone(err instanceof Error ? err.message : 'Gagal mengirim konfirmasi.');
+    } finally {
+      setRsvpBusy(false);
+    }
+  };
+
+  const handleWish = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wishName.trim() || !wishText.trim()) return;
+    setWishBusy(true);
+    try {
+      if (onSubmitWish) {
+        await onSubmitWish({
+          authorName: wishName.trim(),
+          relation: wishRelation.trim() || 'Tamu Undangan',
+          message: wishText.trim(),
+          attendanceBadge: rsvpStatus,
+        });
+      } else {
+        setLocalWishes((prev) => [
+          {
+            id: `local-${Date.now()}`,
+            invitationId: invitation.id,
+            ownerId: invitation.ownerId,
+            isPublic: true,
+            authorName: wishName.trim(),
+            relation: wishRelation.trim() || 'Tamu',
+            message: wishText.trim(),
+            attendanceBadge: rsvpStatus,
+          },
+          ...prev,
+        ]);
+      }
+      setWishText('');
+    } finally {
+      setWishBusy(false);
+    }
+  };
+
+  const splashViewportClass = mode === 'public' ? 'min-h-[100dvh]' : 'min-h-full';
+  const heroViewportClass = mode === 'public' ? 'min-h-[100dvh]' : 'min-h-[540px]';
+
+  // ==================== 1. SPLASH COVER (BESPOKE AI COMPOSITION) ====================
+  if (!isOpened && splashEnabled) {
+    const isArchFrame =
+      customTheme.heroComposition === 'carousel-arch-frame' ||
+      customTheme.heroComposition === 'arch-sanctuary';
+    const isPolaroid = customTheme.heroComposition === 'carousel-polaroid-stack';
+    const isEditorial =
+      customTheme.heroComposition === 'carousel-editorial-cover' ||
+      customTheme.heroComposition === 'split-editorial-cover';
+
+    return (
+      <div
+        className={`relative w-full ${splashViewportClass} overflow-hidden flex flex-col justify-between px-6 py-8`}
+        style={{ backgroundColor: bg, color: text, fontFamily: bodyFont }}
+      >
+        {/* Background Media Layer */}
+        {customTheme.usesPhotoCarousel ? (
+          <>
+            {slides.map((src, i) => (
+              <img
+                key={`ai-splash-slide-${i}`}
+                src={src}
+                alt={`${c.groomName} & ${c.brideName}`}
+                referrerPolicy="no-referrer"
+                className={`absolute inset-0 w-full h-full object-cover object-top transition-all duration-1000 ${
+                  i === slideIdx
+                    ? 'opacity-100 scale-105'
+                    : 'opacity-0 scale-100 pointer-events-none'
+                }`}
+              />
+            ))}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: isDark
+                  ? 'linear-gradient(180deg, rgba(11,10,9,0.62) 0%, rgba(11,10,9,0.22) 44%, rgba(11,10,9,0.92) 100%)'
+                  : 'linear-gradient(180deg, rgba(250,247,242,0.72) 0%, rgba(250,247,242,0.18) 44%, rgba(20,17,14,0.84) 100%)',
+              }}
+            />
+          </>
+        ) : (
+          (ov.backgroundImage || c.coverPhoto) && (
+            <>
+              <SafeImage
+                src={ov.backgroundImage || c.coverPhoto}
+                alt={`${c.groomName} & ${c.brideName}`}
+                eager
+                className="absolute inset-0 w-full h-full object-cover object-top opacity-80"
+              />
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: isDark
+                    ? 'linear-gradient(180deg, rgba(11,10,9,0.58) 0%, rgba(11,10,9,0.42) 50%, rgba(11,10,9,0.92) 100%)'
+                    : 'linear-gradient(180deg, rgba(250,247,242,0.68) 0%, rgba(250,247,242,0.52) 50%, rgba(250,247,242,0.94) 100%)',
+                }}
+              />
+            </>
+          )
+        )}
+
+        {renderAmbientParticles()}
+        {renderHeroFrameDecor()}
+
+        {/* Top Bar: Music + Interactive Carousel Progress / Kicker */}
+        <div className="relative z-30 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] tracking-[0.22em] uppercase truncate" style={{ color: primary }}>
+              {kickers.heroKicker}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {customTheme.usesPhotoCarousel && slides.length > 1 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSlideIdx((p) => (p - 1 + slides.length) % slides.length)}
+                  aria-label="Foto sebelumnya"
+                  className="w-7 h-7 rounded-full flex items-center justify-center border backdrop-blur-md"
+                  style={{ borderColor: `${primary}66`, backgroundColor: 'rgba(0,0,0,0.35)', color: '#FFFFFF' }}
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-[10px] font-mono tabular-nums px-1.5 text-white/85">
+                  {String(slideIdx + 1).padStart(2, '0')}/{String(slides.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSlideIdx((p) => (p + 1) % slides.length)}
+                  aria-label="Foto berikutnya"
+                  className="w-7 h-7 rounded-full flex items-center justify-center border backdrop-blur-md"
+                  style={{ borderColor: `${primary}66`, backgroundColor: 'rgba(0,0,0,0.35)', color: '#FFFFFF' }}
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+            {showMusic && (
+              <button
+                type="button"
+                onClick={onToggleAudio}
+                aria-label="Putar atau jeda musik"
+                className="w-8 h-8 rounded-full flex items-center justify-center border backdrop-blur-md"
+                style={{ borderColor: `${primary}66`, backgroundColor: 'rgba(0,0,0,0.4)', color: primary }}
+              >
+                {audioPlaying ? <Volume2 className="w-3.5 h-3.5" /> : <Music className="w-3.5 h-3.5" />}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Center Composition (Differs genuinely by heroComposition!) */}
+        <div className="relative z-30 my-auto py-4 flex flex-col items-center">
+          {isArchFrame ? (
+            <div
+              className="w-52 sm:w-60 aspect-[3/4] p-1.5 border shadow-2xl overflow-hidden"
+              style={{
+                borderColor: primary,
+                borderRadius: '160px 160px 18px 18px',
+                backgroundColor: isDark ? 'rgba(18,15,12,0.75)' : 'rgba(255,253,249,0.85)',
+              }}
+            >
+              <div
+                className="w-full h-full overflow-hidden relative"
+                style={{ borderRadius: '150px 150px 14px 14px' }}
+              >
+                <SafeImage
+                  src={slides[slideIdx] || c.coverPhoto}
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top transition-all duration-700"
+                />
+              </div>
+            </div>
+          ) : isPolaroid ? (
+            <div
+              className="relative w-52 aspect-[4/5] bg-[#FFFDF8] p-2 pb-7 shadow-2xl -rotate-2 border"
+              style={{ borderColor: primary }}
+            >
+              <SafeImage
+                src={slides[slideIdx] || c.coverPhoto}
+                alt={`${c.groomName} & ${c.brideName}`}
+                eager
+                className="w-full h-full object-cover object-top"
+              />
+              <p className="text-center text-xs mt-1.5 text-[#2C241E]" style={{ fontFamily: displayFont }}>
+                {c.groomName} &amp; {c.brideName}
+              </p>
+            </div>
+          ) : customTheme.heroComposition === 'floating-glass-portrait' ? (
+            <div
+              className="w-56 sm:w-64 p-2 border backdrop-blur-xl shadow-2xl"
+              style={{
+                borderColor: `${primary}88`,
+                backgroundColor: isDark ? 'rgba(18,16,14,0.45)' : 'rgba(255,253,249,0.55)',
+                borderRadius: cardRadius,
+              }}
+            >
+              <div className="aspect-[4/5] overflow-hidden" style={{ borderRadius: '12px' }}>
+                <SafeImage
+                  src={slides[slideIdx] || c.coverPhoto}
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top transition-all duration-700"
+                />
+              </div>
+            </div>
+          ) : customTheme.heroComposition === 'carousel-spotlight' && customTheme.usesPhotoCarousel ? (
+            <div
+              className="w-60 sm:w-64 aspect-[4/5] p-1 border shadow-2xl overflow-hidden"
+              style={{
+                borderColor: `${primary}99`,
+                backgroundColor: 'rgba(10,9,8,0.5)',
+                borderRadius: cardRadius,
+                boxShadow: `0 22px 45px rgba(0,0,0,0.48), 0 0 0 1px ${primary}33`,
+              }}
+            >
+              <div className="w-full h-full overflow-hidden relative" style={{ borderRadius: '12px' }}>
+                <SafeImage
+                  src={slides[slideIdx] || c.coverPhoto}
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top transition-all duration-700"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="py-2">
+              <MonogramWreathCrest initials={coupleMonogram} color={primary} displayFont={displayFont} compact />
+            </div>
+          )}
+
+          {/* Interactive Slide Thumbnails strip when Carousel enabled */}
+          {customTheme.usesPhotoCarousel && slides.length > 1 && (
+            <div className="flex items-center justify-center gap-1.5 mt-4">
+              {slides.map((src, i) => (
+                <button
+                  key={`splash-thumb-${i}`}
+                  type="button"
+                  onClick={() => setSlideIdx(i)}
+                  className="w-10 h-10 rounded-lg overflow-hidden border transition-all"
+                  style={{
+                    borderColor: i === slideIdx ? primary : 'rgba(255,255,255,0.28)',
+                    opacity: i === slideIdx ? 1 : 0.55,
+                    transform: i === slideIdx ? 'scale(1.08)' : 'scale(1)',
+                  }}
+                >
+                  <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Typography & Guest Card */}
+        <div
+          className={`relative z-30 max-w-sm w-full mx-auto space-y-3 ${
+            isEditorial ? 'text-left' : 'text-center'
+          }`}
+        >
+          <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: primary }}>
+            {c.coverTagline || 'The Wedding Of'}
+          </p>
+          <h1
+            className="text-4xl sm:text-5xl font-semibold leading-[1.04]"
+            style={{
+              fontFamily: displayFont,
+              color: customTheme.usesPhotoCarousel ? '#FAF6EE' : isDark ? '#FAF6EE' : primary,
+            }}
+          >
+            {c.groomName} <span className="italic font-normal" style={{ color: primary }}>&amp;</span>{' '}
+            {c.brideName}
+          </h1>
+          <p className="text-xs" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}>
+            {formatDateId(c.ceremonyDate)} · {c.ceremonyVenue}
+          </p>
+
+          <div
+            className="py-2.5 px-4 border backdrop-blur-md"
+            style={{
+              borderColor: `${primary}55`,
+              backgroundColor: customTheme.usesPhotoCarousel || isDark ? 'rgba(14,12,10,0.64)' : 'rgba(255,253,249,0.84)',
+              borderRadius: cardRadius,
+            }}
+          >
+            <p className="text-[10px]" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.7)' : mutedText }}>
+              Kepada Yth. Bapak/Ibu/Saudara/i
+            </p>
+            <p
+              className="text-sm font-semibold mt-0.5 truncate"
+              style={{ color: customTheme.usesPhotoCarousel ? '#FFFFFF' : text }}
+            >
+              {guestName || 'Tamu Undangan Tercinta'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenInvitation}
+            className="w-full py-3 px-6 text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-xl transition-transform hover:scale-[1.02] active:scale-[0.98]"
+            style={{
+              backgroundColor: primary,
+              color: accentText,
+              borderRadius: isEditorial ? '4px' : '999px',
+            }}
+          >
+            <MailOpen className="w-4 h-4" />
+            <span>Buka Undangan</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== 2. FULL BESPOKE INVITATION EXPERIENCE ====================
+  const people = [
+    {
+      role: 'Mempelai Pria',
+      short: c.groomName,
+      full: c.groomFullName || c.groomName,
+      parents: `Putra dari Bpk. ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`,
+      bio: c.groomBio,
+      ig: parseIg(c.groomInstagram),
+      photo: c.groomPhoto?.trim() || GENERATED_ASSETS.avatarGroom,
+    },
+    {
+      role: 'Mempelai Wanita',
+      short: c.brideName,
+      full: c.brideFullName || c.brideName,
+      parents: `Putri dari Bpk. ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`,
+      bio: c.brideBio,
+      ig: parseIg(c.brideInstagram),
+      photo: c.bridePhoto?.trim() || GENERATED_ASSETS.avatarBride,
+    },
+  ];
+
+  const storyItems =
+    c.loveStory && c.loveStory.length > 0
+      ? c.loveStory
+      : [
+          { id: 's1', year: '2021', title: 'Awal Pertemuan', description: 'Pertemuan hangat yang menumbuhkan cerita indah di antara kami.' },
+          { id: 's2', year: '2023', title: 'Komitmen Bersama', description: 'Saling melangkah beriringan menuju masa depan penuh harapan.' },
+          { id: 's3', year: '2025', title: 'Hari Bahagia', description: 'Dengan restu keluarga tercinta, kami mengikat janji suci.' },
+        ];
+
+  const navTargets = [
+    { id: 'splash' as SectionType, label: 'Sampul', icon: Home },
+    { id: 'profiles' as SectionType, label: 'Mempelai', icon: Heart },
+    { id: 'ceremony' as SectionType, label: 'Acara', icon: Calendar },
+    { id: 'love_story' as SectionType, label: 'Kisah', icon: BookOpen },
+    { id: 'gallery' as SectionType, label: 'Galeri', icon: ImageIcon },
+    { id: 'rsvp' as SectionType, label: 'RSVP', icon: MessageCircle },
+  ].filter((n) => n.id === 'splash' || hasSection(n.id));
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative w-full min-h-full overflow-x-clip"
+      style={{ backgroundColor: bg, color: text, fontFamily: bodyFont }}
+    >
+      {renderAmbientParticles()}
+
+      <div className="mx-auto w-full pb-24" style={{ maxWidth: mode === 'public' ? '640px' : '100%' }}>
+        {/* HERO STAGE (With Live Interactive Photo Carousel when requested) */}
+        <header
+          data-ai-sec="splash"
+          className={`relative w-full ${heroViewportClass} flex flex-col justify-between px-6 py-9 overflow-hidden`}
+        >
+          {customTheme.usesPhotoCarousel ? (
+            <>
+              {slides.map((src, i) => (
+                <img
+                  key={`hero-carousel-${i}`}
+                  src={src}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className={`absolute inset-0 w-full h-full object-cover object-top transition-all duration-1000 ${
+                    i === slideIdx ? 'opacity-100 scale-105' : 'opacity-0 scale-100 pointer-events-none'
+                  }`}
+                />
+              ))}
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: isDark
+                    ? 'linear-gradient(180deg, rgba(11,10,9,0.58) 0%, rgba(11,10,9,0.28) 46%, rgba(11,10,9,0.94) 100%)'
+                    : 'linear-gradient(180deg, rgba(250,247,242,0.55) 0%, rgba(18,15,12,0.22) 48%, rgba(18,15,12,0.90) 100%)',
+                }}
+              />
+            </>
+          ) : (
+            (ov.backgroundImage || c.coverPhoto) && (
+              <>
+                <SafeImage
+                  src={ov.backgroundImage || c.coverPhoto}
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  className="absolute inset-0 w-full h-full object-cover object-top opacity-75"
+                />
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background: isDark
+                      ? 'linear-gradient(180deg, rgba(11,10,9,0.55) 0%, rgba(11,10,9,0.88) 100%)'
+                      : 'linear-gradient(180deg, rgba(250,247,242,0.55) 0%, rgba(250,247,242,0.94) 100%)',
+                  }}
+                />
+              </>
+            )
+          )}
+
+          {renderHeroFrameDecor()}
+
+          <div className="relative z-20 flex items-center justify-between gap-2">
+            <span className="text-[10px] tracking-[0.22em] uppercase" style={{ color: primary }}>
+              {kickers.heroKicker}
+            </span>
+            {customTheme.usesPhotoCarousel && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCarouselPaused((p) => !p)}
+                  aria-label={carouselPaused ? 'Putar carousel' : 'Jeda carousel'}
+                  className="px-2.5 py-1 rounded-full text-[10px] border backdrop-blur-md inline-flex items-center gap-1"
+                  style={{ borderColor: `${primary}66`, backgroundColor: 'rgba(0,0,0,0.45)', color: '#FAF6EE' }}
+                >
+                  {carouselPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+                  <span className="font-mono tabular-nums">
+                    {String(slideIdx + 1).padStart(2, '0')}/{String(slides.length).padStart(2, '0')}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="relative z-20 mt-auto pt-8 text-center space-y-3">
+            <BotanicalHeaderCrown motif={ornament} color={primary} />
+            <p className="text-[11px] tracking-[0.22em] uppercase" style={{ color: primary }}>
+              {c.coverTagline || 'The Wedding Of'}
+            </p>
+            <h1
+              className="text-4xl sm:text-5xl font-semibold leading-tight"
+              style={{
+                fontFamily: displayFont,
+                color: customTheme.usesPhotoCarousel ? '#FAF6EE' : isDark ? '#FAF6EE' : primary,
+              }}
+            >
+              {c.groomName} <span className="italic font-normal" style={{ color: primary }}>&amp;</span>{' '}
+              {c.brideName}
+            </h1>
+            <p className="text-xs" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}>
+              {formatDateId(c.ceremonyDate)} · {c.ceremonyVenue}
+            </p>
+
+            {/* Interactive Photo Carousel Controller Strip */}
+            {customTheme.usesPhotoCarousel && slides.length > 1 && (
+              <div className="pt-2 flex items-center justify-center gap-2 overflow-x-auto no-scrollbar">
+                <button
+                  type="button"
+                  onClick={() => setSlideIdx((p) => (p - 1 + slides.length) % slides.length)}
+                  aria-label="Slide sebelumnya"
+                  className="w-8 h-8 rounded-full border shrink-0 flex items-center justify-center bg-black/45 text-white"
+                  style={{ borderColor: `${primary}66` }}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                {slides.map((src, i) => (
+                  <button
+                    key={`hero-thumb-${i}`}
+                    type="button"
+                    onClick={() => setSlideIdx(i)}
+                    className="w-12 h-9 shrink-0 rounded-md overflow-hidden border transition-all"
+                    style={{
+                      borderColor: i === slideIdx ? primary : 'rgba(255,255,255,0.25)',
+                      opacity: i === slideIdx ? 1 : 0.55,
+                    }}
+                  >
+                    <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setSlideIdx((p) => (p + 1) % slides.length)}
+                  aria-label="Slide berikutnya"
+                  className="w-8 h-8 rounded-full border shrink-0 flex items-center justify-center bg-black/45 text-white"
+                  style={{ borderColor: `${primary}66` }}
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* OPENING QUOTE */}
+        {hasSection('couple_intro') && (
+          <section data-ai-sec="couple_intro" className="px-6 py-10 text-center space-y-4">
+            <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+              {kickers.quoteKicker}
+            </p>
+            <div className="p-6 relative" style={getCardStyle()}>
+              <CornerOrnament motif={ornament} color={primary} position="top-left" subtle />
+              <CornerOrnament motif={ornament} color={primary} position="bottom-right" subtle />
+              <p className="text-sm italic leading-relaxed" style={{ fontFamily: displayFont }}>
+                &ldquo;{c.openingQuote}&rdquo;
+              </p>
+              {c.openingQuoteSource && (
+                <p className="text-xs font-medium mt-2.5" style={{ color: primary }}>
+                  — {c.openingQuoteSource}
+                </p>
+              )}
+              <SectionDivider style={template.decorations.dividerStyle} color={primary} />
+              <p className="text-xs leading-relaxed" style={{ color: mutedText }}>
+                {c.invitationHeadline}
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* COUPLE PROFILES (Respects AI-chosen profileStyle!) */}
+        {hasSection('profiles') && (
+          <section data-ai-sec="profiles" className="px-6 py-10 space-y-6">
+            <div className="text-center space-y-1">
+              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+                {kickers.coupleKicker}
+              </p>
+              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont, color: text }}>
+                {kickers.coupleTitle}
+              </h2>
+            </div>
+
+            {customTheme.profileStyle === 'editorial-split' ? (
+              <div className="space-y-5">
+                {people.map((p, idx) => (
+                  <div
+                    key={p.role}
+                    className={`flex items-stretch gap-4 p-4 ${idx === 1 ? 'flex-row-reverse text-right' : 'text-left'}`}
+                    style={getCardStyle()}
+                  >
+                    <div className="w-28 aspect-[3/4] shrink-0 overflow-hidden border" style={{ borderColor: primary, borderRadius: '8px' }}>
+                      <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top" />
+                    </div>
+                    <div className="flex-1 flex flex-col justify-center min-w-0">
+                      <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: primary }}>{p.role}</p>
+                      <h3 className="text-2xl font-semibold mt-1" style={{ fontFamily: displayFont }}>{p.full}</h3>
+                      <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>
+                      {p.bio && <p className="text-xs mt-1.5 leading-relaxed" style={{ color: mutedText }}>{p.bio}</p>}
+                      {p.ig && (
+                        <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-2 text-[11px]" style={{ color: primary }}>
+                          <Instagram className="w-3 h-3" /> {p.ig.handle}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : customTheme.profileStyle === 'overlap-showcase' ? (
+              <div className="space-y-6">
+                {people.map((p, idx) => (
+                  <div key={p.role} className="relative max-w-sm mx-auto">
+                    <div className="relative mx-2">
+                      <div
+                        className={`absolute inset-0 border pointer-events-none ${idx === 0 ? 'translate-x-2 translate-y-2' : '-translate-x-2 translate-y-2'}`}
+                        style={{ borderColor: primary, borderRadius: '14px' }}
+                      />
+                      <div className="relative aspect-[4/3] overflow-hidden border" style={{ borderColor: border, borderRadius: '14px' }}>
+                        <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top" />
+                      </div>
+                    </div>
+                    <div className="relative z-10 -mt-6 mx-4 p-4 text-center shadow-lg" style={getCardStyle()}>
+                      <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: primary }}>{p.role}</p>
+                      <h3 className="text-xl font-semibold mt-0.5" style={{ fontFamily: displayFont }}>{p.full}</h3>
+                      <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>
+                      {p.ig && (
+                        <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-2 text-[11px]" style={{ color: primary }}>
+                          <Instagram className="w-3 h-3" /> {p.ig.handle}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {people.map((p) => {
+                  const isArchProfile = customTheme.profileStyle === 'arch-sanctuary';
+                  const isFullPhoto = customTheme.profileStyle === 'full-photo-card';
+                  const isDiamond = customTheme.profileStyle === 'diamond-crest';
+                  if (isFullPhoto) {
+                    return (
+                      <div
+                        key={p.role}
+                        className="relative min-h-[380px] overflow-hidden border flex flex-col justify-end text-left"
+                        style={{ borderColor: primary, borderRadius: cardRadius }}
+                      >
+                        <SafeImage src={p.photo} alt={p.full} className="absolute inset-0 w-full h-full object-cover object-top" />
+                        <div
+                          className="absolute inset-0 pointer-events-none"
+                          style={{ background: 'linear-gradient(180deg, rgba(14,12,10,0) 42%, rgba(14,12,10,0.88) 100%)' }}
+                        />
+                        <div className="relative z-10 p-4 text-[#FAF6EE]">
+                          <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: primary }}>{p.role}</p>
+                          <h3 className="text-xl font-semibold mt-0.5 text-white" style={{ fontFamily: displayFont }}>{p.full}</h3>
+                          <p className="text-[11px] text-white/80 mt-0.5">{p.parents}</p>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div
+                      key={p.role}
+                      className="p-5 text-center"
+                      style={getCardStyle({
+                        borderRadius: isArchProfile ? '140px 140px 20px 20px' : cardRadius,
+                      })}
+                    >
+                      <div
+                        className="w-28 h-36 mx-auto mb-3.5 overflow-hidden border-2 p-1"
+                        style={{
+                          borderColor: primary,
+                          borderRadius: isArchProfile ? '999px 999px 14px 14px' : isDiamond ? '12px' : '999px',
+                          clipPath: isDiamond ? 'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)' : undefined,
+                        }}
+                      >
+                        <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top rounded-[inherit]" />
+                      </div>
+                      <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: primary }}>{p.role}</p>
+                      <h3 className="text-xl font-semibold mt-1" style={{ fontFamily: displayFont }}>{p.full}</h3>
+                      <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>
+                      {p.bio && <p className="text-xs mt-1.5 leading-relaxed" style={{ color: mutedText }}>{p.bio}</p>}
+                      {p.ig && (
+                        <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-2 text-[11px]" style={{ color: primary }}>
+                          <Instagram className="w-3 h-3" /> {p.ig.handle}
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* COUNTDOWN */}
+        {hasSection('countdown') && (
+          <section data-ai-sec="countdown" className="px-6 py-8">
+            <div className="p-6 text-center space-y-4 relative overflow-hidden" style={getCardStyle()}>
+              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+                Menuju Hari Bahagia
+              </p>
+              <div className="grid grid-cols-4 gap-2.5 max-w-md mx-auto">
+                {[
+                  { label: 'Hari', val: countdown.days },
+                  { label: 'Jam', val: countdown.hours },
+                  { label: 'Menit', val: countdown.minutes },
+                  { label: 'Detik', val: countdown.seconds },
+                ].map((u) => (
+                  <div
+                    key={u.label}
+                    className="py-3 px-2 border"
+                    style={{
+                      borderColor: `${primary}55`,
+                      backgroundColor: isDark ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.65)',
+                      borderRadius:
+                        customTheme.countdownStyle === 'arch-capsule' ? '999px 999px 12px 12px' : '12px',
+                    }}
+                  >
+                    <p className="text-2xl font-semibold tabular-nums" style={{ fontFamily: displayFont, color: primary }}>
+                      {String(u.val).padStart(2, '0')}
+                    </p>
+                    <p className="text-[10px] mt-0.5" style={{ color: mutedText }}>{u.label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* EVENTS: CEREMONY & RECEPTION */}
+        {(hasSection('ceremony') || hasSection('reception')) && (
+          <section data-ai-sec="ceremony" className="px-6 py-10 space-y-5">
+            <div className="text-center space-y-1">
+              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+                {kickers.eventsKicker}
+              </p>
+              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+                {kickers.eventsTitle}
+              </h2>
+            </div>
+
+            <div
+              className={
+                customTheme.eventStyle === 'gilded-plaque' ||
+                customTheme.eventStyle === 'highland-chapel-card'
+                  ? 'grid grid-cols-1 sm:grid-cols-2 gap-4'
+                  : 'grid grid-cols-1 gap-4'
+              }
+            >
+              {[
+                hasSection('ceremony')
+                  ? {
+                      key: 'ceremony',
+                      title: c.ceremonyTitle || 'Akad Nikah',
+                      date: formatDateId(c.ceremonyDate),
+                      time: c.ceremonyTime,
+                      venue: c.ceremonyVenue,
+                      address: c.ceremonyAddress,
+                    }
+                  : null,
+                hasSection('reception')
+                  ? {
+                      key: 'reception',
+                      title: c.receptionTitle || 'Resepsi Pernikahan',
+                      date: formatDateId(c.receptionDate || c.ceremonyDate),
+                      time: c.receptionTime,
+                      venue: c.receptionVenue,
+                      address: c.receptionAddress,
+                    }
+                  : null,
+              ]
+                .filter((x): x is NonNullable<typeof x> => Boolean(x))
+                .map((ev) => {
+                  const isLedger =
+                    customTheme.eventStyle === 'editorial-ledger' ||
+                    customTheme.eventStyle === 'postcard-stamp';
+                  return (
+                    <div
+                      key={ev.key}
+                      className={`p-6 space-y-2.5 relative ${
+                        isLedger ? 'text-left border-l-4' : 'text-center'
+                      }`}
+                      style={getCardStyle({
+                        borderRadius:
+                          customTheme.eventStyle === 'arched-sanctuary'
+                            ? '140px 140px 20px 20px'
+                            : isLedger
+                              ? '6px'
+                              : cardRadius,
+                        ...(isLedger ? { borderLeftColor: primary } : {}),
+                      })}
+                    >
+                      <h3 className="text-2xl font-semibold" style={{ fontFamily: displayFont, color: primary }}>
+                        {ev.title}
+                      </h3>
+                      <div className="space-y-1 text-xs" style={{ color: text }}>
+                        <p
+                          className={`flex items-center gap-1.5 font-medium ${
+                            isLedger ? 'justify-start' : 'justify-center'
+                          }`}
+                        >
+                          <Calendar className="w-3.5 h-3.5" style={{ color: primary }} /> {ev.date}
+                        </p>
+                        <p
+                          className={`flex items-center gap-1.5 ${
+                            isLedger ? 'justify-start' : 'justify-center'
+                          }`}
+                          style={{ color: mutedText }}
+                        >
+                          <Clock className="w-3.5 h-3.5" style={{ color: primary }} /> {ev.time}
+                        </p>
+                      </div>
+                      <div className="pt-2 border-t text-xs" style={{ borderColor: border }}>
+                        <p className="font-semibold" style={{ color: text }}>{ev.venue}</p>
+                        <p className="mt-0.5 leading-relaxed" style={{ color: mutedText }}>{ev.address}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {hasSection('location') && c.mapsUrl && (
+              <div className="text-center">
+                <a
+                  href={c.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold shadow-md"
+                  style={{ backgroundColor: primary, color: accentText }}
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>Buka Petunjuk Arah Google Maps</span>
+                </a>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* LOVE STORY */}
+        {hasSection('love_story') && (
+          <section data-ai-sec="love_story" className="px-6 py-10 space-y-5">
+            <div className="text-center space-y-1">
+              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+                {kickers.storyKicker}
+              </p>
+              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+                Kisah Cinta Kami
+              </h2>
+            </div>
+            <div
+              className={
+                customTheme.storyStyle === 'vertical-timeline' ||
+                customTheme.storyStyle === 'royal-chronicle'
+                  ? 'relative pl-6 space-y-4 border-l ml-2'
+                  : 'space-y-3'
+              }
+              style={
+                customTheme.storyStyle === 'vertical-timeline' ||
+                customTheme.storyStyle === 'royal-chronicle'
+                  ? { borderColor: `${primary}66` }
+                  : undefined
+              }
+            >
+              {storyItems.map((item, idx) => {
+                const isTimeline =
+                  customTheme.storyStyle === 'vertical-timeline' ||
+                  customTheme.storyStyle === 'royal-chronicle';
+                const isAlternate =
+                  customTheme.storyStyle === 'editorial-chapters' ||
+                  customTheme.storyStyle === 'photo-magazine';
+                return (
+                  <div
+                    key={item.id || idx}
+                    className={`p-5 relative ${
+                      isAlternate && idx % 2 === 1 ? 'text-right' : 'text-left'
+                    }`}
+                    style={getCardStyle()}
+                  >
+                    {isTimeline && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full absolute -left-[30px] top-6 border"
+                        style={{ backgroundColor: primary, borderColor: bg }}
+                      />
+                    )}
+                    <div
+                      className={`flex items-center gap-2 text-[11px] font-mono ${
+                        isAlternate && idx % 2 === 1 ? 'justify-end' : ''
+                      }`}
+                      style={{ color: primary }}
+                    >
+                      <span>{String(idx + 1).padStart(2, '0')}</span>
+                      <span>·</span>
+                      <span>{item.year}</span>
+                    </div>
+                    <h3 className="text-lg font-semibold mt-1" style={{ fontFamily: displayFont }}>
+                      {item.title}
+                    </h3>
+                    <p className="text-xs leading-relaxed mt-1" style={{ color: mutedText }}>
+                      {item.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* GALLERY */}
+        {hasSection('gallery') && slides.length > 0 && (
+          <section data-ai-sec="gallery" className="px-6 py-10 space-y-5">
+            <div className="text-center space-y-1">
+              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+                {kickers.galleryKicker}
+              </p>
+              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+                Galeri Momen
+              </h2>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {slides.map((src, i) => (
+                <button
+                  key={`ai-gal-${i}`}
+                  type="button"
+                  onClick={() => setLightboxIdx(i)}
+                  className={`overflow-hidden border relative group ${
+                    customTheme.galleryStyle === 'masonry-showcase' && i === 0 ? 'col-span-2 aspect-[16/10]' : 'aspect-[3/4]'
+                  }`}
+                  style={{
+                    borderColor: `${primary}66`,
+                    borderRadius: customTheme.galleryStyle === 'arched-mosaic' ? '999px 999px 14px 14px' : cardRadius,
+                  }}
+                >
+                  <SafeImage
+                    src={src}
+                    alt={`Galeri ${i + 1}`}
+                    className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
+                  />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* RSVP & WISHES */}
+        {(hasSection('rsvp') || hasSection('guestbook')) && (
+          <section data-ai-sec="rsvp" className="px-6 py-10 space-y-5">
+            <div className="text-center space-y-1">
+              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+                {kickers.rsvpKicker}
+              </p>
+              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+                RSVP &amp; Ucapan Doa
+              </h2>
+            </div>
+
+            {hasSection('rsvp') && (
+              <form onSubmit={handleRsvp} className="p-5 space-y-3 text-xs" style={getCardStyle()}>
+                <input
+                  type="text"
+                  required
+                  value={rsvpName}
+                  onChange={(e) => setRsvpName(e.target.value)}
+                  placeholder="Nama lengkap Anda"
+                  className="w-full px-3.5 py-2.5 rounded-xl border outline-none bg-transparent"
+                  style={{ borderColor: border, color: text }}
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: 'attending', label: 'Hadir' },
+                      { id: 'not_attending', label: 'Berhalangan' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setRsvpStatus(opt.id)}
+                      className="py-2 rounded-xl font-semibold border transition-colors"
+                      style={{
+                        backgroundColor: rsvpStatus === opt.id ? primary : 'transparent',
+                        color: rsvpStatus === opt.id ? accentText : text,
+                        borderColor: rsvpStatus === opt.id ? primary : border,
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {rsvpStatus === 'attending' && (
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={rsvpCount}
+                    onChange={(e) => setRsvpCount(Number(e.target.value) || 1)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border outline-none bg-transparent tabular-nums"
+                    style={{ borderColor: border, color: text }}
+                  />
+                )}
+                <textarea
+                  rows={2}
+                  value={rsvpMessage}
+                  onChange={(e) => setRsvpMessage(e.target.value)}
+                  placeholder="Catatan kehadiran (opsional)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border outline-none bg-transparent"
+                  style={{ borderColor: border, color: text }}
+                />
+                {rsvpDone && <p className="text-[11px]" style={{ color: primary }}>{rsvpDone}</p>}
+                <button
+                  type="submit"
+                  disabled={rsvpBusy}
+                  className="w-full py-2.5 rounded-full font-semibold inline-flex items-center justify-center gap-2"
+                  style={{ backgroundColor: primary, color: accentText }}
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{rsvpBusy ? 'Mengirim...' : 'Kirim Konfirmasi'}</span>
+                </button>
+              </form>
+            )}
+
+            {hasSection('guestbook') && (
+              <div className="space-y-3">
+                <form onSubmit={handleWish} className="p-5 space-y-3 text-xs" style={getCardStyle()}>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={wishName}
+                      onChange={(e) => setWishName(e.target.value)}
+                      placeholder="Nama Anda"
+                      className="px-3 py-2 rounded-xl border outline-none bg-transparent"
+                      style={{ borderColor: border, color: text }}
+                    />
+                    <input
+                      type="text"
+                      value={wishRelation}
+                      onChange={(e) => setWishRelation(e.target.value)}
+                      placeholder="Hubungan / Relasi"
+                      className="px-3 py-2 rounded-xl border outline-none bg-transparent"
+                      style={{ borderColor: border, color: text }}
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    required
+                    value={wishText}
+                    onChange={(e) => setWishText(e.target.value)}
+                    placeholder="Tuliskan doa restu untuk kedua mempelai..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border outline-none bg-transparent"
+                    style={{ borderColor: border, color: text }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={wishBusy}
+                    className="px-5 py-2 rounded-full font-semibold border"
+                    style={{ borderColor: primary, color: primary }}
+                  >
+                    {wishBusy ? 'Mengirim...' : 'Kirim Ucapan'}
+                  </button>
+                </form>
+
+                {localWishes.slice(0, 6).map((w) => (
+                  <div key={w.id} className="p-4 text-xs" style={getCardStyle()}>
+                    <p className="font-semibold">
+                      {w.authorName}
+                      {w.relation && <span style={{ color: mutedText }}> · {w.relation}</span>}
+                    </p>
+                    <p className="mt-1 leading-relaxed" style={{ color: mutedText }}>
+                      {w.message}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* GIFT ACCOUNTS */}
+        {hasSection('gift') && c.giftAccounts && c.giftAccounts.length > 0 && (
+          <section data-ai-sec="gift" className="px-6 py-10 space-y-4">
+            <div className="text-center space-y-1">
+              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+                {kickers.giftKicker}
+              </p>
+              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+                Hadiah Pernikahan
+              </h2>
+              {c.giftNote && <p className="text-xs max-w-sm mx-auto" style={{ color: mutedText }}>{c.giftNote}</p>}
+            </div>
+            <div className="space-y-3">
+              {c.giftAccounts.map((acc) => (
+                <div key={acc.id} className="p-4 flex items-center justify-between gap-3" style={getCardStyle()}>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold" style={{ color: primary }}>{acc.bankName}</p>
+                    <p className="text-base font-mono font-semibold tabular-nums">{acc.accountNumber}</p>
+                    <p className="text-[11px]" style={{ color: mutedText }}>a.n. {acc.accountHolder}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyAccount(acc.id, acc.accountNumber)}
+                    className="px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 inline-flex items-center gap-1"
+                    style={{ backgroundColor: primary, color: accentText }}
+                  >
+                    {copiedKey === acc.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedKey === acc.id ? 'Disalin' : 'Salin'}</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* CLOSING */}
+        {hasSection('closing') && (
+          <section data-ai-sec="closing" className="px-6 py-12 text-center space-y-4">
+            <MonogramWreathCrest initials={coupleMonogram} color={primary} displayFont={displayFont} compact />
+            <p className="text-xs leading-relaxed max-w-sm mx-auto" style={{ color: mutedText }}>
+              {c.closingMessage}
+            </p>
+            <h3 className="text-3xl font-semibold" style={{ fontFamily: displayFont, color: primary }}>
+              {c.closingSignature || `${c.groomName} & ${c.brideName}`}
+            </h3>
+            {!(invitation.seo?.whiteLabelEnabled && invitation.seo?.hideWatermark) && (
+              <p className="text-[10px] opacity-60 pt-2">Dibuat dengan Undangan Digital e-Moment</p>
+            )}
+          </section>
+        )}
+      </div>
+
+      {/* Floating Bottom Navigation Dock */}
+      <div
+        className={
+          mode === 'public'
+            ? 'fixed bottom-3 inset-x-3 z-40 flex justify-center pointer-events-none'
+            : 'sticky bottom-3 inset-x-3 z-30 flex justify-center pointer-events-none pb-2'
+        }
+      >
+        <div
+          className="pointer-events-auto flex items-center gap-1 px-2.5 py-1.5 rounded-full border shadow-xl backdrop-blur-md max-w-full overflow-x-auto no-scrollbar"
+          style={{
+            backgroundColor: isDark ? 'rgba(18, 16, 13, 0.92)' : 'rgba(255, 253, 249, 0.94)',
+            borderColor: `${primary}66`,
+            color: text,
+          }}
+        >
+          {customTheme.navStyle === 'floating-orb' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setNavMenuOpen((v) => !v)}
+                className="px-3 py-1.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1.5"
+                style={{ backgroundColor: primary, color: accentText }}
+              >
+                <Menu className="w-3.5 h-3.5" />
+                <span>Menu Undangan</span>
+              </button>
+              {navMenuOpen &&
+                navTargets.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => {
+                      scrollToSec(n.id);
+                      setNavMenuOpen(false);
+                    }}
+                    className="px-2.5 py-1 text-[11px] rounded-full whitespace-nowrap hover:opacity-80"
+                  >
+                    {n.label}
+                  </button>
+                ))}
+            </>
+          ) : (
+            navTargets.map((n) => {
+              const Icon = n.icon;
+              return (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => scrollToSec(n.id)}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap hover:opacity-80"
+                >
+                  <Icon className="w-3 h-3" style={{ color: primary }} />
+                  <span>{n.label}</span>
+                </button>
+              );
+            })
+          )}
+          {showMusic && (
+            <button
+              type="button"
+              onClick={onToggleAudio}
+              aria-label="Putar atau jeda musik"
+              className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+              style={{ backgroundColor: audioPlaying ? primary : `${primary}22`, color: audioPlaying ? accentText : primary }}
+            >
+              {audioPlaying ? <Volume2 className="w-3.5 h-3.5" /> : <Music className="w-3.5 h-3.5" />}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Lightbox */}
+      {lightboxIdx !== null && (
+        <div
+          className="fixed inset-0 z-50 bg-black/92 flex items-center justify-center p-4"
+          onClick={() => setLightboxIdx(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIdx(null)}
+            aria-label="Tutup galeri"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={slides[lightboxIdx]}
+            alt={`Foto ${lightboxIdx + 1}`}
+            referrerPolicy="no-referrer"
+            className="max-h-[85vh] max-w-[90vw] object-contain rounded-xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+    </div>
+  );
+};

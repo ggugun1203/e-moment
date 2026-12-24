@@ -607,7 +607,16 @@ function AppInner() {
       throw new Error(check.reason || 'Upgrade ke paket Premium untuk menggunakan template ini.');
     }
     if (!activeInvitation) return;
-    const updated: InvitationDoc = { ...activeInvitation, templateId: tpl.id };
+    const prevOverrides = activeInvitation.styleOverrides || {};
+    const { aiCustomTheme: _clearedCustom, ...restOverrides } = prevOverrides;
+    const updated: InvitationDoc = {
+      ...activeInvitation,
+      templateId: tpl.id,
+      styleOverrides: {
+        ...restOverrides,
+        freshAiMode: false,
+      },
+    };
     await handleSaveInvitation(updated);
     showToast(`Template diubah ke ${tpl.name}`);
   };

@@ -77,6 +77,7 @@ import {
   CarouselPhotoSplash,
   isCarouselPhotoVariant,
 } from './CarouselPhotoTemplates';
+import { AiGeneratedThemeRenderer } from './AiGeneratedThemeRenderer';
 import { WeddingAudioController } from '../../lib/musicLibrary';
 
 interface InvitationRendererProps {
@@ -484,11 +485,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
 }) => {
   const overrides = invitation.styleOverrides || {};
   const isFreshAi = Boolean(overrides.freshAiMode);
-  const effectiveHeroVariant = isFreshAi
-    ? overrides.ornamentMotif === 'minimal-line' || overrides.ornamentMotif === 'editorial-rule'
-      ? 'minimal-monogram'
-      : 'framed-arch'
-    : template.layout.heroVariant;
+  const isCarouselTemplate = isCarouselPhotoVariant(template.layout.heroVariant);
+  const effectiveHeroVariant =
+    isFreshAi && !isCarouselTemplate
+      ? overrides.ornamentMotif === 'minimal-line' || overrides.ornamentMotif === 'editorial-rule'
+        ? 'minimal-monogram'
+        : 'framed-arch'
+      : template.layout.heroVariant;
 
   const bgHex = overrides.backgroundColor || template.theme.background;
   const computedDark = (() => {
@@ -865,9 +868,29 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     : overrides.backgroundImage || template.background.imageUrl;
   const coupleMonogram = `${(c.groomName || 'R')[0]} & ${(c.brideName || 'S')[0]}`;
 
+  const customAiTheme = overrides.aiCustomTheme;
+  if (customAiTheme) {
+    return (
+      <AiGeneratedThemeRenderer
+        invitation={invitation}
+        template={template}
+        customTheme={customAiTheme}
+        guestName={guestName}
+        mode={mode}
+        wishes={localWishes}
+        isOpened={isOpened}
+        onOpenInvitation={handleOpenInvitation}
+        audioPlaying={audio.playing}
+        onToggleAudio={audio.toggle}
+        onSubmitRsvp={onSubmitRsvp}
+        onSubmitWish={onSubmitWish}
+      />
+    );
+  }
+
   const isMistyTheme = !isFreshAi && isMistyBotanicalVariant(effectiveHeroVariant);
   const mistyPack = getMistyVisualPack(effectiveHeroVariant);
-  const isCarouselTheme = !isFreshAi && isCarouselPhotoVariant(effectiveHeroVariant);
+  const isCarouselTheme = isCarouselPhotoVariant(effectiveHeroVariant);
 
   // ==================== OPENING SPLASH SCREEN ====================
   if (!isOpened && splashEnabled) {
@@ -883,6 +906,12 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           galleryPhotos={c.galleryPhotos}
           ceremonyDate={c.ceremonyDate}
           guestName={guestName}
+          accentColor={overrides.primaryColor}
+          backgroundColor={overrides.backgroundColor}
+          displayFont={overrides.displayFont}
+          bodyFont={overrides.bodyFont}
+          extraBackdropImage={overrides.backgroundImage}
+          ornamentMotif={overrides.ornamentMotif}
           showMusicButton={Boolean(invitation.music?.enabled && hasSection('music'))}
           isPlaying={audio.playing}
           onToggleMusic={audio.toggle}

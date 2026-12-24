@@ -509,6 +509,12 @@ export const CarouselPhotoSplash: React.FC<{
   galleryPhotos?: string[];
   ceremonyDate?: string;
   guestName?: string;
+  accentColor?: string;
+  backgroundColor?: string;
+  displayFont?: string;
+  bodyFont?: string;
+  extraBackdropImage?: string;
+  ornamentMotif?: string;
   showMusicButton?: boolean;
   isPlaying?: boolean;
   onToggleMusic?: () => void;
@@ -522,18 +528,29 @@ export const CarouselPhotoSplash: React.FC<{
   galleryPhotos = [],
   ceremonyDate,
   guestName,
+  accentColor,
+  backgroundColor,
+  displayFont,
+  bodyFont,
+  extraBackdropImage,
+  ornamentMotif,
   showMusicButton,
   isPlaying,
   onToggleMusic,
   onOpenInvitation,
 }) => {
-  const pack = getCarouselThemePack(variant);
+  const basePack = getCarouselThemePack(variant);
+  const resolvedAccent = accentColor || basePack.accent;
+  const resolvedBg = backgroundColor || basePack.bg;
+  const resolvedDisplayFont = displayFont || basePack.displayFont;
+  const resolvedBodyFont = bodyFont || basePack.bodyFont;
+
   const slides = useMemo(() => {
-    const list = [coverPhoto, ...galleryPhotos, ...pack.slides].filter(
+    const list = [extraBackdropImage, coverPhoto, ...galleryPhotos, ...basePack.slides].filter(
       (u): u is string => Boolean(u && u.trim())
     );
     return Array.from(new Set(list)).slice(0, 5);
-  }, [coverPhoto, galleryPhotos, pack.slides]);
+  }, [extraBackdropImage, coverPhoto, galleryPhotos, basePack.slides]);
 
   const [bgIdx, setBgIdx] = useState(0);
   useEffect(() => {
@@ -542,12 +559,13 @@ export const CarouselPhotoSplash: React.FC<{
     return () => window.clearInterval(id);
   }, [slides.length]);
 
-  const isEditorial = pack.mode === 'editorial-peek';
+  const isEditorial = basePack.mode === 'editorial-peek';
+  const showFiligreeFrame = ornamentMotif === 'gold-filigree';
 
   return (
     <div
       className={`relative w-full ${viewportClass} overflow-hidden flex flex-col justify-between px-6 py-8`}
-      style={{ backgroundColor: pack.bg, color: '#FFFFFF', fontFamily: pack.bodyFont }}
+      style={{ backgroundColor: resolvedBg, color: '#FFFFFF', fontFamily: resolvedBodyFont }}
     >
       {/* Full-bleed animated cycling background */}
       {slides.map((src, i) => (
@@ -566,9 +584,17 @@ export const CarouselPhotoSplash: React.FC<{
         style={{
           background: isEditorial
             ? 'linear-gradient(180deg, rgba(250,250,250,0.92) 0%, rgba(250,250,250,0.10) 36%, rgba(20,20,22,0.88) 100%)'
-            : pack.scrimGradient,
+            : basePack.scrimGradient,
         }}
       />
+
+      {showFiligreeFrame && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-3 pointer-events-none z-10 rounded-2xl border"
+          style={{ borderColor: `${resolvedAccent}55` }}
+        />
+      )}
 
       {showMusicButton && onToggleMusic && (
         <button
@@ -590,7 +616,7 @@ export const CarouselPhotoSplash: React.FC<{
           </div>
           <p
             className="text-5xl sm:text-6xl font-bold tracking-tight text-center leading-none mt-2"
-            style={{ fontFamily: pack.displayFont }}
+            style={{ fontFamily: resolvedDisplayFont }}
           >
             EMOMENT
           </p>
@@ -601,7 +627,7 @@ export const CarouselPhotoSplash: React.FC<{
             <div key={i} className="h-[2px] flex-1 bg-white/30 overflow-hidden rounded-full">
               <div
                 className="h-full transition-all duration-500"
-                style={{ width: i <= bgIdx ? '100%' : '0%', backgroundColor: pack.accent }}
+                style={{ width: i <= bgIdx ? '100%' : '0%', backgroundColor: resolvedAccent }}
               />
             </div>
           ))}
@@ -610,12 +636,12 @@ export const CarouselPhotoSplash: React.FC<{
 
       {/* Bottom zone */}
       <div className={`relative z-10 max-w-sm w-full mx-auto space-y-4 ${isEditorial ? 'text-left' : 'text-center'}`}>
-        <p className="text-xs font-medium tracking-wide" style={{ color: isEditorial ? '#FF9B93' : pack.accent }}>
-          {pack.kicker}
+        <p className="text-xs font-medium tracking-wide" style={{ color: isEditorial ? '#FF9B93' : resolvedAccent }}>
+          {basePack.kicker}
         </p>
         <h1
           className="text-4xl sm:text-5xl font-medium leading-tight text-white"
-          style={{ fontFamily: pack.displayFont }}
+          style={{ fontFamily: resolvedDisplayFont }}
         >
           {groomName} &amp; {brideName}
         </h1>
@@ -634,7 +660,7 @@ export const CarouselPhotoSplash: React.FC<{
           className={`w-full py-3 px-6 text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-xl transition-transform hover:scale-[1.02] active:scale-[0.98] ${
             isEditorial ? 'rounded-sm' : 'rounded-full'
           }`}
-          style={{ backgroundColor: pack.accent, color: pack.accentText }}
+          style={{ backgroundColor: resolvedAccent, color: basePack.accentText }}
         >
           <MailOpen className="w-4 h-4" />
           <span>Buka Undangan</span>
@@ -679,7 +705,33 @@ export const CarouselPhotoExperience: React.FC<{
   onSubmitRsvp,
   onSubmitWish,
 }) => {
-  const pack = getCarouselThemePack(variant);
+  const basePack = getCarouselThemePack(variant);
+  const ov = invitation.styleOverrides || {};
+  const pack = useMemo(() => {
+    const accent = ov.primaryColor || basePack.accent;
+    return {
+      ...basePack,
+      bg: ov.backgroundColor || basePack.bg,
+      surface: ov.surfaceColor || basePack.surface,
+      text: ov.textColor || basePack.text,
+      accent,
+      border: ov.primaryColor ? `${accent}44` : basePack.border,
+      dockActiveBg: accent,
+      displayFont: ov.displayFont || basePack.displayFont,
+      bodyFont: ov.bodyFont || basePack.bodyFont,
+      heroPhoto: ov.backgroundImage || basePack.heroPhoto,
+      slides: ov.backgroundImage ? [ov.backgroundImage, ...basePack.slides] : basePack.slides,
+    };
+  }, [
+    basePack,
+    ov.backgroundColor,
+    ov.surfaceColor,
+    ov.textColor,
+    ov.primaryColor,
+    ov.displayFont,
+    ov.bodyFont,
+    ov.backgroundImage,
+  ]);
   const c = invitation.content;
   const slides = useMemo(() => buildSlideList(pack, invitation), [pack, invitation]);
   const [activeIdx, setActiveIdx] = useState(0);

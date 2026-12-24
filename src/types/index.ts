@@ -268,8 +268,72 @@ export interface SectionBackgroundConfig {
 
 export type FontWeightPreset = 'light' | 'normal' | 'medium' | 'semibold' | 'bold';
 
+export type AiHeroComposition =
+  | 'carousel-spotlight'
+  | 'carousel-arch-frame'
+  | 'carousel-polaroid-stack'
+  | 'carousel-editorial-cover'
+  | 'royal-crested-stage'
+  | 'split-editorial-cover'
+  | 'floating-glass-portrait'
+  | 'arch-sanctuary';
+
+export type AiCarouselStyle =
+  | 'luxury-gold-stage'
+  | 'floating-polaroid'
+  | 'editorial-spread'
+  | 'coverflow-3d'
+  | 'arch-atelier';
+
+export type AiHeroFrameShape =
+  | 'double-gold-rect'
+  | 'scalloped-arch'
+  | 'oval-medallion'
+  | 'full-bleed-filigree'
+  | 'editorial-border';
+
+export type AiCardSurfaceStyle =
+  | 'smoked-glass'
+  | 'gilded-obsidian'
+  | 'soft-translucent'
+  | 'editorial-hairline'
+  | 'alabaster-card';
+
+export interface AiSectionKickers {
+  heroKicker: string;
+  quoteKicker: string;
+  coupleKicker: string;
+  coupleTitle: string;
+  eventsKicker: string;
+  eventsTitle: string;
+  storyKicker: string;
+  galleryKicker: string;
+  rsvpKicker: string;
+  giftKicker: string;
+}
+
+export interface AiCustomThemeSpec {
+  themeId: string;
+  heroComposition: AiHeroComposition;
+  usesPhotoCarousel: boolean;
+  carouselStyle: AiCarouselStyle;
+  heroFrameShape: AiHeroFrameShape;
+  cardSurfaceStyle: AiCardSurfaceStyle;
+  cardRadius: string;
+  profileStyle: ProfileBlockStyle;
+  countdownStyle: CountdownBlockStyle;
+  eventStyle: EventBlockStyle;
+  storyStyle: StoryBlockStyle;
+  galleryStyle: GalleryBlockStyle;
+  ambientEffect: 'gold-dust' | 'falling-petals' | 'soft-glow' | 'minimal';
+  navStyle: 'floating-pill' | 'sticky-dock' | 'floating-orb' | 'hamburger-drawer';
+  sectionKickers: AiSectionKickers;
+  sectionOrder?: SectionType[];
+}
+
 export interface InvitationStyleOverrides {
   freshAiMode?: boolean;
+  aiCustomTheme?: AiCustomThemeSpec;
   primaryColor?: string;
   secondaryColor?: string;
   backgroundColor?: string;
@@ -627,6 +691,7 @@ export interface AiDesignResult {
     tagline: string;
     ctaLabel: string;
   };
+  customTheme?: AiCustomThemeSpec;
 }
 
 export type CustomerNavSection =

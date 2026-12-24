@@ -51,6 +51,8 @@ export interface AiDesignResponse {
       | 'gold-filigree'
       | 'minimal-line'
       | 'blush-petals'
+      | 'botanical-petals'
+      | 'garden-butterfly'
       | 'rustic-wreath'
       | 'olive-botanical'
       | 'batik-corner'
@@ -84,6 +86,93 @@ export interface AiDesignResponse {
     tagline: string;
     ctaLabel: string;
   };
+  customTheme: {
+    themeId: string;
+    heroComposition:
+      | 'carousel-spotlight'
+      | 'carousel-arch-frame'
+      | 'carousel-polaroid-stack'
+      | 'carousel-editorial-cover'
+      | 'royal-crested-stage'
+      | 'split-editorial-cover'
+      | 'floating-glass-portrait'
+      | 'arch-sanctuary';
+    usesPhotoCarousel: boolean;
+    carouselStyle:
+      | 'luxury-gold-stage'
+      | 'floating-polaroid'
+      | 'editorial-spread'
+      | 'coverflow-3d'
+      | 'arch-atelier';
+    heroFrameShape:
+      | 'double-gold-rect'
+      | 'scalloped-arch'
+      | 'oval-medallion'
+      | 'full-bleed-filigree'
+      | 'editorial-border';
+    cardSurfaceStyle:
+      | 'smoked-glass'
+      | 'gilded-obsidian'
+      | 'soft-translucent'
+      | 'editorial-hairline'
+      | 'alabaster-card';
+    cardRadius: string;
+    profileStyle:
+      | 'ogee-medallion'
+      | 'sand-botanical-cards'
+      | 'full-photo-card'
+      | 'arch-sanctuary'
+      | 'editorial-split'
+      | 'polaroid-tilt'
+      | 'diamond-crest'
+      | 'overlap-showcase'
+      | 'botanical-oval'
+      | 'classic-circle';
+    countdownStyle:
+      | 'sand-colon-bar'
+      | 'arch-capsule'
+      | 'royal-grid'
+      | 'editorial-strip'
+      | 'botanical-pill'
+      | 'photo-banner';
+    eventStyle:
+      | 'highland-chapel-card'
+      | 'arched-sanctuary'
+      | 'gilded-plaque'
+      | 'editorial-ledger'
+      | 'garden-card'
+      | 'postcard-stamp'
+      | 'photo-backdrop-card';
+    storyStyle:
+      | 'highland-dome-story'
+      | 'sand-story-spray'
+      | 'vertical-timeline'
+      | 'editorial-chapters'
+      | 'royal-chronicle'
+      | 'postcard-notes'
+      | 'photo-magazine';
+    galleryStyle:
+      | 'sand-journal-grid'
+      | 'arched-mosaic'
+      | 'editorial-filmstrip'
+      | 'polaroid-keepsake'
+      | 'gilded-gallery'
+      | 'masonry-showcase';
+    ambientEffect: 'gold-dust' | 'falling-petals' | 'soft-glow' | 'minimal';
+    navStyle: 'floating-pill' | 'sticky-dock' | 'floating-orb' | 'hamburger-drawer';
+    sectionKickers: {
+      heroKicker: string;
+      quoteKicker: string;
+      coupleKicker: string;
+      coupleTitle: string;
+      eventsKicker: string;
+      eventsTitle: string;
+      storyKicker: string;
+      galleryKicker: string;
+      rsvpKicker: string;
+      giftKicker: string;
+    };
+  };
 }
 
 export interface AiImageRequest {
@@ -116,6 +205,11 @@ export interface AiProviderAdapter {
 }
 
 const VALID_TEMPLATE_IDS = [
+  'tpl-carousel-cinema-noir',
+  'tpl-carousel-polaroid-story',
+  'tpl-carousel-editorial-vogue',
+  'tpl-carousel-3d-coverflow',
+  'tpl-carousel-atelier-arch',
   'tpl-misty-sage-highland',
   'tpl-sakura-mist-garden',
   'tpl-azure-hydrangea-mist',
@@ -206,6 +300,90 @@ const VALID_ANIMATIONS = [
   'minimal-clean',
 ] as const;
 
+const VALID_HERO_COMPOSITIONS = [
+  'carousel-spotlight',
+  'carousel-arch-frame',
+  'carousel-polaroid-stack',
+  'carousel-editorial-cover',
+  'royal-crested-stage',
+  'split-editorial-cover',
+  'floating-glass-portrait',
+  'arch-sanctuary',
+] as const;
+
+const VALID_CAROUSEL_STYLES = [
+  'luxury-gold-stage',
+  'floating-polaroid',
+  'editorial-spread',
+  'coverflow-3d',
+  'arch-atelier',
+] as const;
+
+const VALID_HERO_FRAME_SHAPES = [
+  'double-gold-rect',
+  'scalloped-arch',
+  'oval-medallion',
+  'full-bleed-filigree',
+  'editorial-border',
+] as const;
+
+const VALID_CARD_SURFACES = [
+  'smoked-glass',
+  'gilded-obsidian',
+  'soft-translucent',
+  'editorial-hairline',
+  'alabaster-card',
+] as const;
+
+const VALID_PROFILE_STYLES = [
+  'full-photo-card',
+  'arch-sanctuary',
+  'editorial-split',
+  'polaroid-tilt',
+  'diamond-crest',
+  'overlap-showcase',
+  'botanical-oval',
+  'classic-circle',
+] as const;
+
+const VALID_COUNTDOWN_STYLES = [
+  'photo-banner',
+  'royal-grid',
+  'editorial-strip',
+  'arch-capsule',
+  'sand-colon-bar',
+  'botanical-pill',
+] as const;
+
+const VALID_EVENT_STYLES = [
+  'photo-backdrop-card',
+  'gilded-plaque',
+  'arched-sanctuary',
+  'editorial-ledger',
+  'garden-card',
+  'postcard-stamp',
+] as const;
+
+const VALID_STORY_STYLES = [
+  'photo-magazine',
+  'editorial-chapters',
+  'royal-chronicle',
+  'vertical-timeline',
+  'postcard-notes',
+] as const;
+
+const VALID_GALLERY_STYLES = [
+  'masonry-showcase',
+  'gilded-gallery',
+  'editorial-filmstrip',
+  'polaroid-keepsake',
+  'arched-mosaic',
+  'sand-journal-grid',
+] as const;
+
+const VALID_AMBIENT_EFFECTS = ['gold-dust', 'falling-petals', 'soft-glow', 'minimal'] as const;
+const VALID_NAV_STYLES = ['floating-pill', 'sticky-dock', 'floating-orb', 'hamburger-drawer'] as const;
+
 const DESIGN_RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
@@ -278,6 +456,66 @@ const DESIGN_RESPONSE_SCHEMA = {
       },
       required: ['monogramStyle', 'tagline', 'ctaLabel'],
     },
+    customTheme: {
+      type: 'object',
+      properties: {
+        heroComposition: { type: 'string', enum: [...VALID_HERO_COMPOSITIONS] },
+        usesPhotoCarousel: { type: 'boolean' },
+        carouselStyle: { type: 'string', enum: [...VALID_CAROUSEL_STYLES] },
+        heroFrameShape: { type: 'string', enum: [...VALID_HERO_FRAME_SHAPES] },
+        cardSurfaceStyle: { type: 'string', enum: [...VALID_CARD_SURFACES] },
+        cardRadius: { type: 'string' },
+        profileStyle: { type: 'string', enum: [...VALID_PROFILE_STYLES] },
+        countdownStyle: { type: 'string', enum: [...VALID_COUNTDOWN_STYLES] },
+        eventStyle: { type: 'string', enum: [...VALID_EVENT_STYLES] },
+        storyStyle: { type: 'string', enum: [...VALID_STORY_STYLES] },
+        galleryStyle: { type: 'string', enum: [...VALID_GALLERY_STYLES] },
+        ambientEffect: { type: 'string', enum: [...VALID_AMBIENT_EFFECTS] },
+        navStyle: { type: 'string', enum: [...VALID_NAV_STYLES] },
+        sectionKickers: {
+          type: 'object',
+          properties: {
+            heroKicker: { type: 'string' },
+            quoteKicker: { type: 'string' },
+            coupleKicker: { type: 'string' },
+            coupleTitle: { type: 'string' },
+            eventsKicker: { type: 'string' },
+            eventsTitle: { type: 'string' },
+            storyKicker: { type: 'string' },
+            galleryKicker: { type: 'string' },
+            rsvpKicker: { type: 'string' },
+            giftKicker: { type: 'string' },
+          },
+          required: [
+            'heroKicker',
+            'quoteKicker',
+            'coupleKicker',
+            'coupleTitle',
+            'eventsKicker',
+            'eventsTitle',
+            'storyKicker',
+            'galleryKicker',
+            'rsvpKicker',
+            'giftKicker',
+          ],
+        },
+      },
+      required: [
+        'heroComposition',
+        'usesPhotoCarousel',
+        'carouselStyle',
+        'heroFrameShape',
+        'cardSurfaceStyle',
+        'profileStyle',
+        'countdownStyle',
+        'eventStyle',
+        'storyStyle',
+        'galleryStyle',
+        'ambientEffect',
+        'navStyle',
+        'sectionKickers',
+      ],
+    },
   },
   required: [
     'conceptTitle',
@@ -291,6 +529,7 @@ const DESIGN_RESPONSE_SCHEMA = {
     'animation',
     'wording',
     'coverDesign',
+    'customTheme',
   ],
 };
 
@@ -330,13 +569,16 @@ function buildPromptInstructions(req: AiDesignRequest) {
     'Semua teks conceptTitle, conceptSummary, styleNote, description, wording, dan coverDesign WAJIB dalam Bahasa Indonesia yang segar, puitis, dan berbeda di setiap permintaan.',
     'Jangan pernah mengarang nama mempelai, tanggal, atau lokasi.',
     'Gunakan kode warna hex 6 digit yang valid dengan kontras teks-latar yang sangat jelas (teks gelap untuk latar terang, teks terang untuk latar gelap).',
-    'Patuhi preferensi warna, gaya, tipografi, animasi, dan suasana yang diminta pengguna — JANGAN kembali ke tema emas-gading standar bila pengguna meminta tema sakura, biru, ungu lavender, sage, hitam mewah, islami, jawa, adat, rustic, atau modern.',
+    'Patuhi preferensi utama di dalam deskripsi pengguna secara ketat — JANGAN kembali ke tema emas-gading terang bila pengguna meminta latar gelap/hitam/noir, layar foto carousel, sakura, biru, ungu lavender, sage, islami, jawa, adat, rustic, atau modern.',
+    'Jika pengguna menyebut layar foto carousel / slide foto / crousel / karosel, pilih template carousel: tpl-carousel-cinema-noir (untuk latar gelap, emas sampanye, sinematik romantis), tpl-carousel-3d-coverflow (untuk 3D modern gelap), tpl-carousel-editorial-vogue (untuk majalah Vogue), tpl-carousel-polaroid-story (untuk polaroid rustic), atau tpl-carousel-atelier-arch (untuk kubah terang botani).',
+    'Anda juga WAJIB merancang objek customTheme secara kreatif dan unik dari nol (bukan menyalin tata letak template lama): tentukan heroComposition, usesPhotoCarousel (true bila diminta layar foto carousel/slideshow), carouselStyle, heroFrameShape, cardSurfaceStyle, profileStyle, countdownStyle, eventStyle, storyStyle, galleryStyle, ambientEffect, navStyle, serta sectionKickers dalam Bahasa Indonesia yang puitis sesuai konsep prompt.',
+    'Jika pengguna menyebut latar gelap / hitam / malam / beludru hitam, WAJIB gunakan background.type="dark-velvet", background hex sangat gelap (#0B0A09 atau #141210), surface gelap (#161412), text terang (#F7F2E8), serta ambientEffect="gold-dust" atau "soft-glow".',
     `Pilih recommendedTemplateId persis dari: ${VALID_TEMPLATE_IDS.join(', ')}.`,
     `Pilih displayFont persis dari: ${VALID_DISPLAY_FONTS.join(', ')}.`,
     `Pilih bodyFont persis dari: ${VALID_BODY_FONTS.join(', ')}.`,
     `Pilih ornament persis dari: ${VALID_ORNAMENTS.join(', ')}.`,
     `Pilih animation persis dari: ${VALID_ANIMATIONS.join(', ')}.`,
-    'Struktur JSON wajib memiliki kunci: conceptTitle, conceptSummary, recommendedTemplateId, palette {primary,secondary,background,surface,text,accent}, typography {displayFont,bodyFont,styleNote}, background {type,description}, decorative {ornament,description}, layout {heroStyle,spacing,suggestedOrder}, animation, wording {openingQuote,invitationHeadline,ceremonyLead,closingNote}, coverDesign {monogramStyle,tagline,ctaLabel}.',
+    'Struktur JSON wajib memiliki kunci: conceptTitle, conceptSummary, recommendedTemplateId, palette {primary,secondary,background,surface,text,accent}, typography {displayFont,bodyFont,styleNote}, background {type,description}, decorative {ornament,description}, layout {heroStyle,spacing,suggestedOrder}, animation, wording {openingQuote,invitationHeadline,ceremonyLead,closingNote}, coverDesign {monogramStyle,tagline,ctaLabel}, customTheme {heroComposition,usesPhotoCarousel,carouselStyle,heroFrameShape,cardSurfaceStyle,cardRadius,profileStyle,countdownStyle,eventStyle,storyStyle,galleryStyle,ambientEffect,navStyle,sectionKickers}.',
   ].join(' ');
 
   const userPrompt = [
@@ -523,7 +765,7 @@ function normalizeAiDesignPayload(
       ? (req.animationPreference as AiDesignResponse['animation'])
       : null;
 
-  return {
+  const normalized: AiDesignResponse = {
     mode: 'live_api',
     provider: meta.provider,
     model: meta.model,
@@ -596,7 +838,362 @@ function normalizeAiDesignPayload(
       tagline: str(cover.tagline, fallback.coverDesign.tagline),
       ctaLabel: str(cover.ctaLabel, fallback.coverDesign.ctaLabel),
     },
+    customTheme: (() => {
+      const ct = (raw.customTheme && typeof raw.customTheme === 'object' ? raw.customTheme : {}) as Record<string, unknown>;
+      const sk = (ct.sectionKickers && typeof ct.sectionKickers === 'object' ? ct.sectionKickers : {}) as Record<string, unknown>;
+      const pickEnum = <T extends string>(val: unknown, list: readonly T[], fb: T): T =>
+        typeof val === 'string' && (list as readonly string[]).includes(val) ? (val as T) : fb;
+      return {
+        themeId: fallback.customTheme.themeId,
+        heroComposition: pickEnum(ct.heroComposition, VALID_HERO_COMPOSITIONS, fallback.customTheme.heroComposition),
+        usesPhotoCarousel:
+          typeof ct.usesPhotoCarousel === 'boolean'
+            ? ct.usesPhotoCarousel
+            : fallback.customTheme.usesPhotoCarousel,
+        carouselStyle: pickEnum(ct.carouselStyle, VALID_CAROUSEL_STYLES, fallback.customTheme.carouselStyle),
+        heroFrameShape: pickEnum(ct.heroFrameShape, VALID_HERO_FRAME_SHAPES, fallback.customTheme.heroFrameShape),
+        cardSurfaceStyle: pickEnum(ct.cardSurfaceStyle, VALID_CARD_SURFACES, fallback.customTheme.cardSurfaceStyle),
+        cardRadius: str(ct.cardRadius, fallback.customTheme.cardRadius),
+        profileStyle: pickEnum(ct.profileStyle, VALID_PROFILE_STYLES, fallback.customTheme.profileStyle),
+        countdownStyle: pickEnum(ct.countdownStyle, VALID_COUNTDOWN_STYLES, fallback.customTheme.countdownStyle),
+        eventStyle: pickEnum(ct.eventStyle, VALID_EVENT_STYLES, fallback.customTheme.eventStyle),
+        storyStyle: pickEnum(ct.storyStyle, VALID_STORY_STYLES, fallback.customTheme.storyStyle),
+        galleryStyle: pickEnum(ct.galleryStyle, VALID_GALLERY_STYLES, fallback.customTheme.galleryStyle),
+        ambientEffect: pickEnum(ct.ambientEffect, VALID_AMBIENT_EFFECTS, fallback.customTheme.ambientEffect),
+        navStyle: pickEnum(ct.navStyle, VALID_NAV_STYLES, fallback.customTheme.navStyle),
+        sectionKickers: {
+          heroKicker: str(sk.heroKicker, fallback.customTheme.sectionKickers.heroKicker),
+          quoteKicker: str(sk.quoteKicker, fallback.customTheme.sectionKickers.quoteKicker),
+          coupleKicker: str(sk.coupleKicker, fallback.customTheme.sectionKickers.coupleKicker),
+          coupleTitle: str(sk.coupleTitle, fallback.customTheme.sectionKickers.coupleTitle),
+          eventsKicker: str(sk.eventsKicker, fallback.customTheme.sectionKickers.eventsKicker),
+          eventsTitle: str(sk.eventsTitle, fallback.customTheme.sectionKickers.eventsTitle),
+          storyKicker: str(sk.storyKicker, fallback.customTheme.sectionKickers.storyKicker),
+          galleryKicker: str(sk.galleryKicker, fallback.customTheme.sectionKickers.galleryKicker),
+          rsvpKicker: str(sk.rsvpKicker, fallback.customTheme.sectionKickers.rsvpKicker),
+          giftKicker: str(sk.giftKicker, fallback.customTheme.sectionKickers.giftKicker),
+        },
+      };
+    })(),
   };
+
+  return enforcePromptIntent(normalized, req);
+}
+
+function hexLuminance(hex: string): number {
+  const m = hex.trim().match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  if (!m) return 0.9;
+  const r = parseInt(m[1], 16);
+  const g = parseInt(m[2], 16);
+  const b = parseInt(m[3], 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+function detectPromptIntent(req: AiDesignRequest) {
+  const promptText = `${req.prompt || ''}`.toLowerCase();
+  const combined = `${req.prompt || ''} ${req.stylePreference || ''} ${req.backgroundPreference || ''} ${req.decorativePreference || ''} ${req.layoutPreference || ''}`.toLowerCase();
+
+  const wantsCarousel =
+    /carou?sel|crousel|karosel|krousel|slid(?:e|show)|layar\s*fot[oi]|coverflow|polaroid|filmstrip/i.test(
+      combined
+    );
+  const wantsDark =
+    (/latar\s*gelap|tema\s*gelap|background\s*gelap|latar\s*hitam|\bgelap\b|\bhitam\b|obsidian|noir|\bdark\b|beludru\s*hitam|malam\s*(?:mewah|romantis|elegan)/i.test(
+      promptText
+    ) ||
+      /beludru\s*hitam/i.test(req.backgroundPreference || '')) &&
+    !/latar\s*(?:putih|gading|terang|cerah)/i.test(promptText);
+  const wantsChampagneGold = /emas\s*sampanye|sampanye|champagne|filigri|\bemas\b|\bgold\b/i.test(
+    combined
+  );
+  const wantsLuxuryTypo = /tipografi\s*mewah|font\s*mewah|kaligrafi|romantis|mewah|elegan/i.test(
+    combined
+  );
+
+  return {
+    wantsCarousel,
+    wantsDark,
+    wantsChampagneGold,
+    wantsLuxuryTypo,
+    promptText,
+    combined,
+  };
+}
+
+function resolveCarouselTemplateForIntent(
+  intent: ReturnType<typeof detectPromptIntent>
+): string {
+  if (/3d|coverflow|prisma/i.test(intent.combined)) return 'tpl-carousel-3d-coverflow';
+  if (/vogue|editorial|majalah/i.test(intent.combined)) return 'tpl-carousel-editorial-vogue';
+  if (/polaroid|travel|rustic/i.test(intent.combined)) return 'tpl-carousel-polaroid-story';
+  if (intent.wantsDark || intent.wantsChampagneGold || /cinema|film|noir|mewah|romantis/i.test(intent.combined)) {
+    return 'tpl-carousel-cinema-noir';
+  }
+  return 'tpl-carousel-atelier-arch';
+}
+
+function buildSeededCustomTheme(
+  req: AiDesignRequest,
+  intent: ReturnType<typeof detectPromptIntent>,
+  recommendedTemplateId: string,
+  ornament: AiDesignResponse['decorative']['ornament']
+): AiDesignResponse['customTheme'] {
+  const seed = Math.abs(Math.floor(Number(req.variationSeed) || Date.now() % 10000));
+  const isEditorial = /vogue|editorial|majalah|minimal|monokrom/i.test(intent.combined);
+  const isPolaroid = /polaroid|rustic|terakota|boho/i.test(intent.combined);
+  const isIslamic = /islam|mihrab|zamrud|syari|masjid/i.test(intent.combined);
+  const isHeritage = /jawa|keraton|songket|batak|adat|minang/i.test(intent.combined);
+  const isFloral = /sakura|bunga|floral|mawar|taman|botani|lavender|sage/i.test(intent.combined);
+
+  const carouselHeroChoices: AiDesignResponse['customTheme']['heroComposition'][] =
+    intent.wantsDark || intent.wantsChampagneGold
+      ? ['carousel-spotlight', 'carousel-arch-frame', 'carousel-editorial-cover']
+      : isPolaroid
+        ? ['carousel-polaroid-stack', 'carousel-spotlight']
+        : isEditorial
+          ? ['carousel-editorial-cover', 'carousel-spotlight']
+          : ['carousel-arch-frame', 'carousel-spotlight', 'carousel-polaroid-stack'];
+
+  const nonCarouselHeroChoices: AiDesignResponse['customTheme']['heroComposition'][] = isEditorial
+    ? ['split-editorial-cover', 'floating-glass-portrait']
+    : intent.wantsDark || isIslamic || isHeritage
+      ? ['royal-crested-stage', 'arch-sanctuary', 'floating-glass-portrait']
+      : ['arch-sanctuary', 'floating-glass-portrait', 'royal-crested-stage', 'split-editorial-cover'];
+
+  const heroComposition = intent.wantsCarousel
+    ? carouselHeroChoices[seed % carouselHeroChoices.length]
+    : nonCarouselHeroChoices[seed % nonCarouselHeroChoices.length];
+
+  const carouselStyle: AiDesignResponse['customTheme']['carouselStyle'] = /3d|coverflow|prisma/i.test(intent.combined)
+    ? 'coverflow-3d'
+    : isPolaroid
+      ? 'floating-polaroid'
+      : isEditorial
+        ? 'editorial-spread'
+        : intent.wantsDark || intent.wantsChampagneGold
+          ? 'luxury-gold-stage'
+          : 'arch-atelier';
+
+  const heroFrameShape: AiDesignResponse['customTheme']['heroFrameShape'] = intent.wantsChampagneGold
+    ? seed % 2 === 0
+      ? 'full-bleed-filigree'
+      : 'double-gold-rect'
+    : isIslamic || heroComposition.includes('arch')
+      ? 'scalloped-arch'
+      : isEditorial
+        ? 'editorial-border'
+        : isFloral
+          ? 'oval-medallion'
+          : 'double-gold-rect';
+
+  const cardSurfaceStyle: AiDesignResponse['customTheme']['cardSurfaceStyle'] = intent.wantsDark
+    ? seed % 2 === 0
+      ? 'gilded-obsidian'
+      : 'smoked-glass'
+    : isEditorial
+      ? 'editorial-hairline'
+      : seed % 2 === 0
+        ? 'soft-translucent'
+        : 'alabaster-card';
+
+  const profileChoices: AiDesignResponse['customTheme']['profileStyle'][] = isEditorial
+    ? ['editorial-split', 'full-photo-card']
+    : isPolaroid
+      ? ['polaroid-tilt', 'overlap-showcase']
+      : isHeritage
+        ? ['diamond-crest', 'full-photo-card']
+        : intent.wantsDark
+          ? ['full-photo-card', 'overlap-showcase', 'arch-sanctuary']
+          : ['arch-sanctuary', 'botanical-oval', 'overlap-showcase', 'classic-circle'];
+
+  const countdownChoices: AiDesignResponse['customTheme']['countdownStyle'][] = intent.wantsDark
+    ? ['photo-banner', 'royal-grid', 'editorial-strip']
+    : isEditorial
+      ? ['editorial-strip', 'sand-colon-bar']
+      : ['arch-capsule', 'botanical-pill', 'photo-banner'];
+
+  const eventChoices: AiDesignResponse['customTheme']['eventStyle'][] = intent.wantsDark
+    ? ['photo-backdrop-card', 'gilded-plaque']
+    : isEditorial
+      ? ['editorial-ledger', 'photo-backdrop-card']
+      : isPolaroid
+        ? ['postcard-stamp', 'garden-card']
+        : ['arched-sanctuary', 'garden-card', 'gilded-plaque'];
+
+  const storyChoices: AiDesignResponse['customTheme']['storyStyle'][] = intent.wantsDark
+    ? ['photo-magazine', 'royal-chronicle', 'editorial-chapters']
+    : isPolaroid
+      ? ['postcard-notes', 'photo-magazine']
+      : ['editorial-chapters', 'vertical-timeline', 'photo-magazine'];
+
+  const galleryChoices: AiDesignResponse['customTheme']['galleryStyle'][] = intent.wantsDark
+    ? ['gilded-gallery', 'masonry-showcase', 'editorial-filmstrip']
+    : isPolaroid
+      ? ['polaroid-keepsake', 'masonry-showcase']
+      : ['masonry-showcase', 'arched-mosaic', 'sand-journal-grid'];
+
+  const ambientEffect: AiDesignResponse['customTheme']['ambientEffect'] =
+    ornament === 'blush-petals' || ornament === 'botanical-petals' || isFloral
+      ? 'falling-petals'
+      : intent.wantsDark || intent.wantsChampagneGold
+        ? 'gold-dust'
+        : isEditorial
+          ? 'minimal'
+          : 'soft-glow';
+
+  const navStyle: AiDesignResponse['customTheme']['navStyle'] = isEditorial
+    ? 'hamburger-drawer'
+    : intent.wantsDark || isHeritage || isIslamic
+      ? 'floating-orb'
+      : seed % 2 === 0
+        ? 'floating-pill'
+        : 'sticky-dock';
+
+  const kickerSets = intent.wantsDark && intent.wantsChampagneGold
+    ? [
+        {
+          heroKicker: 'Walimatul Urs · Malam Romantis',
+          quoteKicker: 'Kalam Cinta',
+          coupleKicker: 'Dua Jiwa Bersatu',
+          coupleTitle: 'Mempelai Berbahagia',
+          eventsKicker: 'Rangkaian Momen Sakral',
+          eventsTitle: 'Jadwal Pernikahan',
+          storyKicker: 'Jejak Langkah Kami',
+          galleryKicker: 'Galeri Sorotan Cinta',
+          rsvpKicker: 'Konfirmasi & Doa',
+          giftKicker: 'Tanda Kasih',
+        },
+        {
+          heroKicker: 'Undangan Kehormatan · Edisi Malam Emas',
+          quoteKicker: 'Untaian Doa',
+          coupleKicker: 'Sang Pengantin',
+          coupleTitle: 'Perkenalan Mempelai',
+          eventsKicker: 'Agenda Hari Bahagia',
+          eventsTitle: 'Akad & Resepsi',
+          storyKicker: 'Cerita Perjalanan Cinta',
+          galleryKicker: 'Layar Kenangan Indah',
+          rsvpKicker: 'Buku Tamu & Kehadiran',
+          giftKicker: 'Kado Pernikahan',
+        },
+      ]
+    : [
+        {
+          heroKicker: 'Undangan Pernikahan Eksklusif',
+          quoteKicker: 'Ayat & Harapan',
+          coupleKicker: 'Mempelai Pilihan',
+          coupleTitle: 'Pasangan Berbahagia',
+          eventsKicker: 'Waktu & Tempat',
+          eventsTitle: 'Rangkaian Acara',
+          storyKicker: 'Kisah Pertemuan',
+          galleryKicker: 'Potret Momen Bahagia',
+          rsvpKicker: 'Konfirmasi Kehadiran',
+          giftKicker: 'Hadiah & Doa Restu',
+        },
+      ];
+
+  return {
+    themeId: `ai-${recommendedTemplateId.replace(/^tpl-/, '')}-${seed}`,
+    heroComposition,
+    usesPhotoCarousel: intent.wantsCarousel,
+    carouselStyle,
+    heroFrameShape,
+    cardSurfaceStyle,
+    cardRadius: isEditorial ? '4px' : isHeritage ? '8px' : '18px',
+    profileStyle: profileChoices[seed % profileChoices.length],
+    countdownStyle: countdownChoices[seed % countdownChoices.length],
+    eventStyle: eventChoices[seed % eventChoices.length],
+    storyStyle: storyChoices[seed % storyChoices.length],
+    galleryStyle: galleryChoices[seed % galleryChoices.length],
+    ambientEffect,
+    navStyle,
+    sectionKickers: kickerSets[seed % kickerSets.length],
+  };
+}
+
+function enforcePromptIntent(design: AiDesignResponse, req: AiDesignRequest): AiDesignResponse {
+  const intent = detectPromptIntent(req);
+  const next: AiDesignResponse = {
+    ...design,
+    palette: { ...design.palette },
+    typography: { ...design.typography },
+    background: { ...design.background },
+    decorative: { ...design.decorative },
+    layout: { ...design.layout },
+    customTheme: {
+      ...design.customTheme,
+      sectionKickers: { ...design.customTheme.sectionKickers },
+    },
+  };
+
+  // 1. Honor explicit carousel / layar foto request
+  if (intent.wantsCarousel) {
+    next.customTheme.usesPhotoCarousel = true;
+    if (!next.customTheme.heroComposition.startsWith('carousel-')) {
+      next.customTheme.heroComposition = 'carousel-spotlight';
+    }
+    if (!next.recommendedTemplateId.startsWith('tpl-carousel-')) {
+      next.recommendedTemplateId = resolveCarouselTemplateForIntent(intent);
+    }
+  }
+
+  // 2. Honor explicit dark background request (latar gelap / hitam / noir / obsidian)
+  if (intent.wantsDark) {
+    next.background.type = 'dark-velvet';
+    if (hexLuminance(next.palette.background) > 0.35) {
+      next.palette.background = '#0B0A09';
+      next.palette.surface = '#161412';
+    }
+    if (hexLuminance(next.palette.surface) > 0.38) {
+      next.palette.surface = '#161412';
+    }
+    if (hexLuminance(next.palette.text) < 0.58) {
+      next.palette.text = '#F7F2E8';
+    }
+    if (next.customTheme.cardSurfaceStyle === 'alabaster-card' || next.customTheme.cardSurfaceStyle === 'soft-translucent') {
+      next.customTheme.cardSurfaceStyle = 'gilded-obsidian';
+    }
+    if (next.customTheme.ambientEffect === 'minimal') {
+      next.customTheme.ambientEffect = 'gold-dust';
+    }
+    if (!intent.wantsCarousel && !next.recommendedTemplateId.includes('obsidian') && !next.recommendedTemplateId.includes('noir') && !next.recommendedTemplateId.includes('emerald')) {
+      next.recommendedTemplateId = /islam|mihrab|akad|zamrud/i.test(intent.combined)
+        ? 'tpl-islamic-emerald'
+        : 'tpl-luxury-obsidian';
+    }
+  }
+
+  // 3. Honor champagne gold ornament & palette request
+  if (intent.wantsChampagneGold) {
+    if (
+      next.decorative.ornament === 'white-roses' ||
+      next.decorative.ornament === 'minimal-line' ||
+      next.decorative.ornament === 'blush-petals'
+    ) {
+      next.decorative.ornament = 'gold-filigree';
+    }
+    if (!req.mainColor) {
+      next.palette.primary = '#D4AF6A';
+      next.palette.accent = '#DFBA74';
+    }
+    if (intent.wantsDark && !req.secondaryColor) {
+      next.palette.secondary = '#2B241C';
+    }
+    if (next.customTheme.usesPhotoCarousel && intent.wantsDark) {
+      next.customTheme.carouselStyle = 'luxury-gold-stage';
+      next.customTheme.heroFrameShape = 'full-bleed-filigree';
+    }
+  }
+
+  // 4. Honor luxury serif typography when prompt requests tipografi mewah & user didn't pick Modern Sans
+  if (
+    intent.wantsLuxuryTypo &&
+    !req.typographyPreference &&
+    next.typography.displayFont === 'Plus Jakarta Sans'
+  ) {
+    next.typography.displayFont = 'Cormorant Garamond';
+  }
+
+  return next;
 }
 
 const DEFAULT_CLOUDFLARE_MODEL = '@cf/meta/llama-3.1-8b-instruct';
@@ -1029,6 +1626,70 @@ interface DemoThemeBlueprint {
 
 const DEMO_BLUEPRINTS: DemoThemeBlueprint[] = [
   {
+    id: 'carousel-cinema-noir',
+    keywords: [
+      'carousel',
+      'crousel',
+      'karosel',
+      'krousel',
+      'slide',
+      'layar foto',
+      'cinema',
+      'latar gelap',
+      'emas sampanye',
+      'sampanye',
+      'noir',
+    ],
+    title: 'Cinema Noir Carousel & Emas Sampanye',
+    summary:
+      'Layar foto carousel full-screen beranimasi sinematik di atas latar gelap beludru dengan ornamen filigri emas sampanye dan tipografi mewah romantis.',
+    recommendedTemplateId: 'tpl-carousel-cinema-noir',
+    palette: {
+      primary: '#D4AF6A',
+      secondary: '#2B241C',
+      background: '#0B0A09',
+      surface: '#161412',
+      text: '#F7F2E8',
+      accent: '#DFBA74',
+    },
+    backgroundType: 'dark-velvet',
+    backgroundDesc: 'Layar foto carousel gelap dramatis berpadu kilau beludru hitam hangat.',
+    ornament: 'gold-filigree',
+    ornamentDesc: 'Ornamen filigri emas sampanye mewah membingkai nuansa romantis malam.',
+    heroStyle: 'royal-crest',
+    defaultFont: 'Cormorant Garamond',
+    defaultBody: 'Plus Jakarta Sans',
+    defaultAnim: 'curtain-rise',
+    tagline: 'Malam Romantis Penuh Cahaya',
+    monogramStyle: 'Monogram editorial emas sampanye di atas layar foto carousel gelap',
+  },
+  {
+    id: 'carousel-editorial',
+    keywords: ['carousel', 'crousel', 'karosel', 'vogue', 'lookbook', 'majalah', 'editorial'],
+    title: 'Lookbook Editorial Carousel',
+    summary:
+      'Tata letak layar foto carousel ala majalah mode modern dengan tipografi berkarakter tajam dan alur foto bercerita.',
+    recommendedTemplateId: 'tpl-carousel-editorial-vogue',
+    palette: {
+      primary: '#C23B32',
+      secondary: '#2C2623',
+      background: '#FAFAFA',
+      surface: '#FFFFFF',
+      text: '#141416',
+      accent: '#C23B32',
+    },
+    backgroundType: 'minimal-paper',
+    backgroundDesc: 'Panggung editorial bersih dengan fokus penuh pada carousel foto pasangan.',
+    ornament: 'editorial-rule',
+    ornamentDesc: 'Garis editorial presisi dan tipografi sampul gaya majalah.',
+    heroStyle: 'editorial-split',
+    defaultFont: 'Bodoni Moda',
+    defaultBody: 'DM Sans',
+    defaultAnim: 'slide-right',
+    tagline: 'The Wedding Editorial',
+    monogramStyle: 'Tipografi masthead tegas dengan bingkai garis editorial',
+  },
+  {
     id: 'sakura',
     keywords: ['sakura', 'pink', 'merah muda', 'blush', 'peoni', 'jepang', 'fajar'],
     title: 'Sakura Fajar & Peoni Merah Muda',
@@ -1308,13 +1969,16 @@ export function buildDemoDesign(req: AiDesignRequest): AiDesignResponse {
         ? req.secondaryColor
         : chosen.palette.secondary;
 
-  return {
+  const intent = detectPromptIntent(req);
+  const customTheme = buildSeededCustomTheme(req, intent, chosen.recommendedTemplateId, chosen.ornament);
+
+  return enforcePromptIntent({
     mode: 'demo_mode',
     provider: 'Pratinjau Demo Lokal e-Moment',
     model: 'demo-design-presets',
     estimatedCostUsd: 0,
     conceptTitle: chosen.title,
-    conceptSummary: `${chosen.summary} (Mode Pratinjau Demo — hubungkan API Cloudflare Workers AI di Netlify untuk variasi AI penuh tanpa batas.)`,
+    conceptSummary: `${chosen.summary} (Mode Pratinjau Demo — hubungkan API Cloudflare Workers AI di server untuk variasi AI tanpa batas.)`,
     recommendedTemplateId: chosen.recommendedTemplateId,
     palette: {
       ...chosen.palette,
@@ -1347,7 +2011,8 @@ export function buildDemoDesign(req: AiDesignRequest): AiDesignResponse {
       tagline: chosen.tagline,
       ctaLabel: 'Buka Undangan',
     },
-  };
+    customTheme,
+  }, req);
 }
 
 // ==================== BACKEND SUBSCRIPTION ENFORCEMENT ====================

@@ -147,10 +147,23 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
     );
   }
 
-  const isMistyHighlandSplit = isMistyBotanicalVariant(template.layout.heroVariant);
+  const customAiTheme = invitation.styleOverrides?.aiCustomTheme;
+  const isFreshAi = Boolean(invitation.styleOverrides?.freshAiMode || customAiTheme);
+  const isMistyHighlandSplit = !isFreshAi && isMistyBotanicalVariant(template.layout.heroVariant);
   const mistyPack = getMistyVisualPack(template.layout.heroVariant);
-  const isCarouselSplit = isCarouselPhotoVariant(template.layout.heroVariant);
+  const isCarouselSplit = !customAiTheme && isCarouselPhotoVariant(template.layout.heroVariant);
   const carouselPack = getCarouselThemePack(template.layout.heroVariant);
+  const aiDesktopSlides = customAiTheme
+    ? Array.from(
+        new Set(
+          [
+            invitation.styleOverrides?.backgroundImage,
+            invitation.content.coverPhoto,
+            ...(invitation.content.galleryPhotos || []),
+          ].filter((u): u is string => Boolean(u && u.trim()))
+        )
+      )
+    : [];
   const rendererEl = (
     <InvitationRenderer
       invitation={invitation}
@@ -213,7 +226,51 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
         </div>
       )}
 
-      {isCarouselSplit ? (
+      {customAiTheme ? (
+        <div className="lg:flex lg:min-h-screen">
+          <aside
+            className="hidden lg:flex lg:w-[56%] xl:w-[58%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12"
+            style={{ backgroundColor: invitation.styleOverrides?.backgroundColor || '#0D0B09' }}
+          >
+            {(aiDesktopSlides[0] || invitation.content.coverPhoto) && (
+              <img
+                src={aiDesktopSlides[0] || invitation.content.coverPhoto}
+                alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover object-top carousel-ken-burns"
+              />
+            )}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(11,10,9,0.28) 0%, rgba(11,10,9,0.18) 45%, rgba(11,10,9,0.90) 100%)',
+              }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-white">
+              <p
+                className="text-xs font-medium tracking-[0.22em] uppercase"
+                style={{ color: invitation.styleOverrides?.primaryColor || '#D4AF6A' }}
+              >
+                {customAiTheme.sectionKickers.heroKicker}
+              </p>
+              <h2
+                className="text-5xl font-medium leading-tight"
+                style={{
+                  fontFamily:
+                    invitation.styleOverrides?.displayFont || template.typography.displayFont,
+                }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-white/80">
+                {invitation.content.ceremonyVenue || 'Undangan Pernikahan Digital'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[44%] xl:w-[42%]">{rendererEl}</main>
+        </div>
+      ) : isCarouselSplit ? (
         <div className="lg:flex lg:min-h-screen">
           <aside
             className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12"
