@@ -87,9 +87,19 @@ export const GENERATED_ASSETS = {
   carouselEditorialVogue: '/src/assets/images/carousel_editorial_vogue.jpg',
   carousel3dCoverflow: '/src/assets/images/carousel_3d_coverflow.jpg',
   carouselAtelierArch: '/src/assets/images/carousel_atelier_arch.jpg',
+  koreanRomanceBg: '/src/assets/images/korean_romance_bg.jpg',
+  koreanRomanceCover: '/src/assets/images/korean_romance_cover.jpg',
+  koreanRomanceVenue: '/src/assets/images/korean_romance_venue.jpg',
+  koreanRomanceStillLife: '/src/assets/images/korean_romance_still_life.jpg',
+  luminaCoverFullbleed: '/src/assets/images/lumina_cover_fullbleed.jpg',
+  luminaQuoteBackdrop: '/src/assets/images/lumina_quote_backdrop.jpg',
+  luminaVenueFullbleed: '/src/assets/images/lumina_venue_fullbleed.jpg',
+  luminaClosingFullbleed: '/src/assets/images/lumina_closing_fullbleed.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [
+  { label: 'Lumina Full-Bleed Sunset', url: GENERATED_ASSETS.luminaCoverFullbleed },
+  { label: 'Korean Romance Hanji', url: GENERATED_ASSETS.koreanRomanceBg },
   { label: 'Misty Highland', url: GENERATED_ASSETS.mistyHighlandBg },
   { label: 'Sakura Mist', url: GENERATED_ASSETS.sakuraMistBg },
   { label: 'Azure Alpine', url: GENERATED_ASSETS.azureMistBg },

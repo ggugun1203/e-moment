@@ -978,3 +978,474 @@
     transition: none !important;
   }
 }
+
+/* ==================== KOREAN ROMANCE (SEOUL ATELIER) ANIMATIONS ==================== */
+@keyframes krKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.07) translate3d(-1%, -1.2%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes krCosmosSway {
+  0%, 100% {
+    transform: rotate(0deg) translate3d(0, 0, 0);
+  }
+  35% {
+    transform: rotate(3.2deg) translate3d(1px, -1px, 0);
+  }
+  70% {
+    transform: rotate(-2.4deg) translate3d(-1px, 0, 0);
+  }
+}
+
+@keyframes krLetterFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes krHeartPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  55% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes krLightVeil {
+  0%, 100% {
+    opacity: 0.2;
+    transform: translate3d(-14%, -8%, 0) rotate(-18deg);
+  }
+  50% {
+    opacity: 0.44;
+    transform: translate3d(14%, 6%, 0) rotate(-18deg);
+  }
+}
+
+@keyframes krButtonSheen {
+  0% {
+    transform: translate3d(-130%, 0, 0) skewX(-20deg);
+  }
+  45%, 100% {
+    transform: translate3d(240%, 0, 0) skewX(-20deg);
+  }
+}
+
+@keyframes krSplashTextIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes krSplashArchIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.94);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes krDateDrop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes krModalIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.kr-ken-burns {
+  animation: krKenBurns 19s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kr-cosmos-sway {
+  transform-origin: 50% 92%;
+  animation: krCosmosSway 6.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kr-letter-float {
+  animation: krLetterFloat 6.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kr-heart-ring::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  animation: krHeartPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+.kr-light-veil {
+  animation: krLightVeil 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kr-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.kr-btn-sheen::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 36%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: krButtonSheen 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.kr-splash-1 { animation: krSplashTextIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) 80ms both; }
+.kr-splash-2 { animation: krDateDrop 1s cubic-bezier(0.22, 1, 0.36, 1) 240ms both; }
+.kr-splash-arch { animation: krSplashArchIn 1.2s cubic-bezier(0.22, 1, 0.36, 1) 200ms both; }
+.kr-splash-3 { animation: krSplashTextIn 1s cubic-bezier(0.22, 1, 0.36, 1) 500ms both; }
+.kr-splash-4 { animation: krSplashTextIn 0.95s cubic-bezier(0.22, 1, 0.36, 1) 680ms both; }
+.kr-splash-5 { animation: krSplashTextIn 0.95s cubic-bezier(0.22, 1, 0.36, 1) 840ms both; }
+
+/* Scroll-triggered reveals for Korean Romance */
+.kr-reveal {
+  opacity: 0;
+  will-change: transform, opacity, filter;
+  transition:
+    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kr-reveal-up {
+  transform: translate3d(0, 26px, 0);
+  filter: blur(2px);
+}
+
+.kr-reveal-left {
+  transform: translate3d(-28px, 0, 0);
+  filter: blur(1.5px);
+}
+
+.kr-reveal-right {
+  transform: translate3d(28px, 0, 0);
+  filter: blur(1.5px);
+}
+
+.kr-reveal-scale {
+  transform: scale(0.93) translate3d(0, 14px, 0);
+  filter: blur(2px);
+}
+
+.kr-reveal.kr-in {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0px);
+}
+
+.kr-line-draw {
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1) 180ms;
+}
+
+.kr-in .kr-line-draw,
+.kr-line-draw.kr-in {
+  transform: scaleX(1);
+}
+
+.kr-thread-draw {
+  transform: scaleY(0);
+  transform-origin: top center;
+  transition: transform 1.35s cubic-bezier(0.22, 1, 0.36, 1) 120ms;
+}
+
+.kr-in .kr-thread-draw,
+.kr-thread-draw.kr-in {
+  transform: scaleY(1);
+}
+
+.kr-delay-1 { transition-delay: 100ms; }
+.kr-delay-2 { transition-delay: 220ms; }
+.kr-delay-3 { transition-delay: 340ms; }
+.kr-delay-4 { transition-delay: 460ms; }
+
+.kr-modal-in {
+  animation: krModalIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ==================== LUMINA FULL-BLEED MODERN ANIMATIONS ==================== */
+@keyframes lmKenBurnsIn {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.09) translate3d(-1.4%, -1.2%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lmKenBurnsOut {
+  0% {
+    transform: scale(1.1) translate3d(0.8%, 0, 0);
+  }
+  50% {
+    transform: scale(1.01) translate3d(-0.8%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.1) translate3d(0.8%, 0, 0);
+  }
+}
+
+@keyframes lmScrollLine {
+  0% {
+    transform: scaleY(0);
+    transform-origin: top center;
+    opacity: 0.25;
+  }
+  50% {
+    transform: scaleY(1);
+    transform-origin: top center;
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom center;
+    opacity: 0.2;
+  }
+}
+
+@keyframes lmDigitTick {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lmSplashRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes lmMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes lmSoftGlow {
+  0%, 100% {
+    opacity: 0.38;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes lmFadePanel {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lm-ken-burns-in {
+  animation: lmKenBurnsIn 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.lm-ken-burns-out {
+  animation: lmKenBurnsOut 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+.lm-scroll-cue {
+  animation: lmScrollLine 2.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.lm-digit-tick {
+  animation: lmDigitTick 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lm-splash-1 { animation: lmSplashRise 1s cubic-bezier(0.16, 1, 0.3, 1) 100ms both; }
+.lm-splash-2 { animation: lmSplashRise 1.15s cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
+.lm-splash-3 { animation: lmSplashRise 1s cubic-bezier(0.16, 1, 0.3, 1) 440ms both; }
+.lm-splash-4 { animation: lmSplashRise 1s cubic-bezier(0.16, 1, 0.3, 1) 600ms both; }
+
+.lm-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: lmMarquee 28s linear infinite;
+  will-change: transform;
+}
+
+.lm-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+.lm-aura-glow {
+  animation: lmSoftGlow 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lm-fade-panel {
+  animation: lmFadePanel 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Scroll-triggered reveals for Lumina Full-Bleed Modern */
+.lm-reveal {
+  opacity: 0;
+  will-change: transform, opacity, clip-path;
+  transition:
+    opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 1.05s cubic-bezier(0.16, 1, 0.3, 1),
+    clip-path 1.1s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lm-reveal-up {
+  transform: translate3d(0, 32px, 0);
+  filter: blur(2px);
+}
+
+.lm-reveal-clip {
+  opacity: 0.3;
+  clip-path: inset(10% 0% 10% 0% round 14px);
+  transform: scale(1.04);
+}
+
+.lm-reveal-left {
+  transform: translate3d(-32px, 0, 0);
+}
+
+.lm-reveal-right {
+  transform: translate3d(32px, 0, 0);
+}
+
+.lm-reveal-scale {
+  transform: scale(0.94) translate3d(0, 18px, 0);
+}
+
+.lm-reveal.lm-in {
+  opacity: 1;
+  clip-path: inset(0% 0% 0% 0% round 14px);
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0px);
+}
+
+.lm-delay-1 { transition-delay: 90ms; }
+.lm-delay-2 { transition-delay: 190ms; }
+.lm-delay-3 { transition-delay: 300ms; }
+.lm-delay-4 { transition-delay: 420ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-ken-burns,
+  .kr-cosmos-sway,
+  .kr-letter-float,
+  .kr-heart-ring::after,
+  .kr-light-veil,
+  .kr-btn-sheen::after,
+  .kr-splash-1,
+  .kr-splash-2,
+  .kr-splash-arch,
+  .kr-splash-3,
+  .kr-splash-4,
+  .kr-splash-5,
+  .kr-modal-in,
+  .lm-ken-burns-in,
+  .lm-ken-burns-out,
+  .lm-scroll-cue,
+  .lm-digit-tick,
+  .lm-splash-1,
+  .lm-splash-2,
+  .lm-splash-3,
+  .lm-splash-4,
+  .lm-marquee-track,
+  .lm-aura-glow,
+  .lm-fade-panel {
+    animation: none !important;
+  }
+  .kr-reveal,
+  .kr-line-draw,
+  .kr-thread-draw,
+  .lm-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+}
+

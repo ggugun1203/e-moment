@@ -157,6 +157,8 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
   const mistyPack = getMistyVisualPack(template.layout.heroVariant);
   const isCarouselSplit = !isFreshAi && isCarouselPhotoVariant(template.layout.heroVariant);
   const carouselPack = getCarouselThemePack(template.layout.heroVariant);
+  const isKoreanRomanceSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'korean-romance';
+  const isFullBleedModernSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'fullbleed-modern';
   const aiDesktopSlides = customAiTheme
     ? Array.from(
         new Set(
@@ -275,6 +277,86 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
             </div>
           </aside>
           <main className="w-full lg:w-[44%] xl:w-[42%]">{rendererEl}</main>
+        </div>
+      ) : isFullBleedModernSplit ? (
+        <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: invitation.styleOverrides?.backgroundColor || template.theme.background }}>
+          <aside
+            className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12"
+            style={{ backgroundColor: '#0F1013' }}
+          >
+            <img
+              src={invitation.content.coverPhoto || GENERATED_ASSETS.luminaCoverFullbleed}
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-center lm-ken-burns-in"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(12,13,16,0.14) 0%, rgba(12,13,16,0.18) 54%, rgba(12,13,16,0.78) 100%)',
+              }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-[#F7F5F0]">
+              <p className="text-[11px] font-medium tracking-[0.22em] text-[#E6C6A0]">
+                Lumina · Modern Full-Bleed
+              </p>
+              <h2
+                className="text-5xl font-medium leading-tight tracking-tight"
+                style={{
+                  fontFamily:
+                    invitation.styleOverrides?.displayFont || template.typography.displayFont,
+                }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-white/80">
+                {invitation.content.ceremonyVenue || 'A Contemporary Wedding Story'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[42%] xl:w-[40%] min-h-screen">{rendererEl}</main>
+        </div>
+      ) : isKoreanRomanceSplit ? (
+        <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: invitation.styleOverrides?.backgroundColor || template.theme.background }}>
+          <aside
+            className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12"
+            style={{ backgroundColor: '#F3ECE3' }}
+          >
+            <img
+              src={invitation.content.coverPhoto || GENERATED_ASSETS.koreanRomanceCover}
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-center"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(46,40,38,0.06) 0%, rgba(46,40,38,0.18) 58%, rgba(46,40,38,0.62) 100%)',
+              }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-[#FFFEFB]">
+              <p className="text-[11px] font-medium tracking-[0.26em] uppercase text-[#F1DADA]">
+                청첩장 · Seoul Atelier
+              </p>
+              <h2
+                className="text-5xl font-normal leading-tight tracking-tight"
+                style={{
+                  fontFamily:
+                    invitation.styleOverrides?.displayFont || template.typography.displayFont,
+                }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-[#F9F6F1]/85">
+                {invitation.content.ceremonyVenue || 'Seoul Romance Digital Invitation'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[42%] xl:w-[40%] min-h-screen">{rendererEl}</main>
         </div>
       ) : isCarouselSplit ? (
         <div className="lg:flex lg:min-h-screen">

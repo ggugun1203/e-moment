@@ -205,6 +205,8 @@ export interface AiProviderAdapter {
 }
 
 const VALID_TEMPLATE_IDS = [
+  'tpl-lumina-fullbleed-modern',
+  'tpl-korean-romance-atelier',
   'tpl-carousel-cinema-noir',
   'tpl-carousel-polaroid-story',
   'tpl-carousel-editorial-vogue',
@@ -1695,6 +1697,80 @@ interface DemoThemeBlueprint {
 }
 
 const DEMO_BLUEPRINTS: DemoThemeBlueprint[] = [
+  {
+    id: 'lumina-fullbleed-modern',
+    keywords: [
+      'full',
+      'fullbleed',
+      'full-bleed',
+      'foto penuh',
+      'latar foto',
+      'kekinian',
+      'modern',
+      'lumina',
+      'glass',
+      'kaca buram',
+    ],
+    title: 'Lumina — Modern Full-Bleed',
+    summary:
+      'Gaya editorial kekinian berlatar foto penuh di seluruh layar dengan kaca buram elegan, tab lokasi interaktif, galeri geser halus, dan animasi scroll sinematik.',
+    recommendedTemplateId: 'tpl-lumina-fullbleed-modern',
+    palette: {
+      primary: '#E6C6A0',
+      secondary: '#9CA3AF',
+      background: '#0F1013',
+      surface: '#17191E',
+      text: '#F7F5F0',
+      accent: '#D8B088',
+    },
+    backgroundType: 'dark-velvet',
+    backgroundDesc: 'Fotografi penuh dari ujung ke ujung layar dengan gradasi kaca buram halus.',
+    ornament: 'editorial-rule',
+    ornamentDesc: 'Garis rambut editorial tipis dan tipografi kontemporer bersih.',
+    heroStyle: 'editorial-split',
+    defaultFont: 'Cormorant Garamond',
+    defaultBody: 'Plus Jakarta Sans',
+    defaultAnim: 'curtain-rise',
+    tagline: 'Together with our families',
+    monogramStyle: 'Judul editorial besar di atas fotografi full-bleed',
+  },
+  {
+    id: 'korean-romance-atelier',
+    keywords: [
+      'korean',
+      'korea',
+      'seoul',
+      'hanji',
+      'hangul',
+      'cheongcheopjang',
+      'kdrama',
+      'atelier',
+      'rose pucat',
+      'dusty rose',
+    ],
+    title: 'Seoul Atelier — Korean Romance',
+    summary:
+      'Undangan minimalis romantis ala studio Seoul dengan kertas hanji hangat, aksen rose pucat lembut, kalender tanggal hati, dan tipografi puitis bersih.',
+    recommendedTemplateId: 'tpl-korean-romance-atelier',
+    palette: {
+      primary: '#9E7678',
+      secondary: '#7C8471',
+      background: '#F9F6F1',
+      surface: '#FFFEFB',
+      text: '#2E2826',
+      accent: '#C9A8AA',
+    },
+    backgroundType: 'minimal-paper',
+    backgroundDesc: 'Kertas kapas hanji hangat dengan cahaya tirai lembut dan tepi bunga tipis.',
+    ornament: 'blush-petals',
+    ornamentDesc: 'Tangkai bunga cosmos tipis berpadu aksen garis rambut dan segel lilin rose.',
+    heroStyle: 'editorial-split',
+    defaultFont: 'Cormorant Garamond',
+    defaultBody: 'Plus Jakarta Sans',
+    defaultAnim: 'zoom-soft',
+    tagline: '우리의 계절, 가장 따뜻한 시작',
+    monogramStyle: 'Kop surat hanji editorial dengan tanggal vertikal dan segel tipis',
+  },
   {
     id: 'carousel-cinema-noir',
     keywords: [

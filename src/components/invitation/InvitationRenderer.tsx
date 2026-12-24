@@ -79,6 +79,8 @@ import {
 } from './CarouselPhotoTemplates';
 import { AiGeneratedThemeRenderer } from './AiGeneratedThemeRenderer';
 import { AiCodeThemeFrame } from './AiCodeThemeFrame';
+import { KoreanRomanceExperience, KoreanRomanceSplash } from './KoreanRomanceTemplate';
+import { FullBleedModernExperience, FullBleedModernSplash } from './FullBleedModernTemplate';
 import { WeddingAudioController } from '../../lib/musicLibrary';
 
 interface InvitationRendererProps {
@@ -487,8 +489,10 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const overrides = invitation.styleOverrides || {};
   const isFreshAi = Boolean(overrides.freshAiMode);
   const isCarouselTemplate = isCarouselPhotoVariant(template.layout.heroVariant);
+  const isKoreanRomanceTemplate = template.layout.heroVariant === 'korean-romance';
+  const isFullBleedModernTemplate = template.layout.heroVariant === 'fullbleed-modern';
   const effectiveHeroVariant =
-    isFreshAi && !isCarouselTemplate
+    isFreshAi && !isCarouselTemplate && !isKoreanRomanceTemplate && !isFullBleedModernTemplate
       ? overrides.ornamentMotif === 'minimal-line' || overrides.ornamentMotif === 'editorial-rule'
         ? 'minimal-monogram'
         : 'framed-arch'
@@ -920,9 +924,41 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const isMistyTheme = !isFreshAi && isMistyBotanicalVariant(effectiveHeroVariant);
   const mistyPack = getMistyVisualPack(effectiveHeroVariant);
   const isCarouselTheme = isCarouselPhotoVariant(effectiveHeroVariant);
+  const isKoreanRomanceTheme = effectiveHeroVariant === 'korean-romance';
+  const isFullBleedModernTheme = effectiveHeroVariant === 'fullbleed-modern';
 
   // ==================== OPENING SPLASH SCREEN ====================
   if (!isOpened && splashEnabled) {
+    if (isFullBleedModernTheme) {
+      return (
+        <FullBleedModernSplash
+          key={`splash-lumina-${template.id}`}
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
+
+    if (isKoreanRomanceTheme) {
+      return (
+        <KoreanRomanceSplash
+          key={`splash-korean-${template.id}`}
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
+
     if (isCarouselTheme) {
       return (
         <CarouselPhotoSplash
@@ -4475,6 +4511,42 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const dockAccent = isMistyTheme ? mistyPack.dockAccent : mergedTheme.primary;
 
   const hasNavControls = navTargets.length > 1 || (invitation.music?.enabled && hasSection('music'));
+
+  if (isFullBleedModernTheme) {
+    return (
+      <FullBleedModernExperience
+        invitation={invitation}
+        template={template}
+        guestName={guestName}
+        mode={mode}
+        wishes={localWishes}
+        isOpened={isOpened}
+        onOpenInvitation={handleOpenInvitation}
+        audioPlaying={audio.playing}
+        onToggleAudio={audio.toggle}
+        onSubmitRsvp={onSubmitRsvp}
+        onSubmitWish={onSubmitWish}
+      />
+    );
+  }
+
+  if (isKoreanRomanceTheme) {
+    return (
+      <KoreanRomanceExperience
+        invitation={invitation}
+        template={template}
+        guestName={guestName}
+        mode={mode}
+        wishes={localWishes}
+        isOpened={isOpened}
+        onOpenInvitation={handleOpenInvitation}
+        audioPlaying={audio.playing}
+        onToggleAudio={audio.toggle}
+        onSubmitRsvp={onSubmitRsvp}
+        onSubmitWish={onSubmitWish}
+      />
+    );
+  }
 
   if (isCarouselTheme) {
     return (

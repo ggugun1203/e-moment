@@ -44,7 +44,9 @@ export type HeroLayoutVariant =
   | 'carousel-polaroid-story'
   | 'carousel-editorial-vogue'
   | 'carousel-3d-coverflow'
-  | 'carousel-atelier-arch';
+  | 'carousel-atelier-arch'
+  | 'korean-romance'
+  | 'fullbleed-modern';
 
 export type OrnamentMotif =
   | 'white-roses'

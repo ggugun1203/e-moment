@@ -85,12 +85,12 @@ const BODY_FONT_MAP: Record<string, string> = {
 };
 
 const PROMPT_PRESETS = [
+  'Undangan pernikahan modern berlatar foto full layar kekinian dengan kaca buram elegan, tab lokasi interaktif, galeri geser, dan animasi scroll halus.',
+  'Undangan pernikahan gaya Korean Romance minimalis ala studio Seoul dengan kertas hanji, kalender tanggal hati, dan nuansa rose pucat romantis.',
   'Buat undangan dengan gaya garden flower romantis dengan ornamen bunga animasi bermekaran.',
   'Buat undangan pernikahan elegan dengan layar foto carousel, ornamen emas sampanye, latar gelap, tipografi mewah dan suasana romantis.',
   'Undangan taman bunga sakura fajar bernuansa pink blush lembut, kaligrafi romantis, kelopak bergoyang halus dan suasana Jepang.',
   'Rancang undangan pernikahan Islami mewah bernuansa hijau zamrud beludru dengan bingkai lengkung mihrab emas dan atmosfer sakral.',
-  'Undangan pernikahan adat Jawa keraton warna cokelat sogan hangat dengan ornamen batik sudut dan nuansa anggun berwibawa.',
-  'Undangan pernikahan editorial monokrom bergaya majalah Vogue modern dengan font Bodoni Moda tajam dan ruang putih lega.',
 ];
 
 const HERO_COMPOSITION_LABELS: Record<AiHeroComposition, string> = {
