@@ -408,6 +408,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidVendorPricelist(data) {
+      return data.keys().hasAll(['id', 'brandName', 'tagline', 'headline', 'subtitle', 'whatsappNumber', 'packages', 'addons', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'brandName', 'tagline', 'headline', 'subtitle', 'whatsappNumber', 'instagramHandle', 'locationLabel', 'footerNote', 'packages', 'addons', 'updatedAt'])
+        && isValidId(data.id)
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 100
+        && data.tagline is string && data.tagline.size() <= 160
+        && data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 160
+        && data.subtitle is string && data.subtitle.size() <= 400
+        && data.whatsappNumber is string && data.whatsappNumber.size() >= 6 && data.whatsappNumber.size() <= 30
+        && isValidOptionalString(data, 'instagramHandle', 80)
+        && isValidOptionalString(data, 'locationLabel', 160)
+        && isValidOptionalString(data, 'footerNote', 400)
+        && data.packages is list && data.packages.size() <= 24 && (data.packages.size() == 0 || data.packages[0] is map)
+        && data.addons is list && data.addons.size() <= 20 && (data.addons.size() == 0 || data.addons[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
     // ==================== COLLECTION RULES ====================
 
     match /test/connection {
@@ -894,6 +911,21 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'category', 'mood', 'updatedAt']))
         );
       allow delete: if isValidId(trackId) && isVerified() && (existing().uploadedBy == request.auth.uid || isAdmin());
+    }
+
+    match /vendorPricelists/{vendorId} {
+      allow get: if isValidId(vendorId);
+      allow list: if isAdmin();
+      allow create: if isValidId(vendorId) && isAdmin()
+        && isValidVendorPricelist(incoming())
+        && incoming().id == vendorId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(vendorId) && isAdmin()
+        && isValidVendorPricelist(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['brandName', 'tagline', 'headline', 'subtitle', 'whatsappNumber', 'instagramHandle', 'locationLabel', 'footerNote', 'packages', 'addons', 'updatedAt']);
+      allow delete: if isValidId(vendorId) && isAdmin();
     }
   }
 }

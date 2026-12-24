@@ -746,10 +746,56 @@ export type AdminNavSection =
   | 'admin-seo'
   | 'admin-blog'
   | 'admin-music'
+  | 'admin-pricelist'
   | 'admin-media'
   | 'admin-support'
   | 'admin-logs'
   | 'admin-roles';
+
+export type PricelistCategory = 'pernikahan' | 'lamaran';
+
+export interface PricelistPackageItem {
+  id: string;
+  category: PricelistCategory;
+  name: string;
+  categoryPrefix: string;
+  badgeLabel?: string;
+  subtitle: string;
+  originalPriceIdr?: number;
+  priceIdr: number;
+  unitLabel: string;
+  idealForNote?: string;
+  features: string[];
+  highlighted?: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface PricelistAddonItem {
+  id: string;
+  name: string;
+  tag?: string;
+  priceIdr: number;
+  unitLabel: string;
+  description: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface VendorPricelistDoc {
+  id: string;
+  brandName: string;
+  tagline: string;
+  headline: string;
+  subtitle: string;
+  whatsappNumber: string;
+  instagramHandle?: string;
+  locationLabel?: string;
+  footerNote?: string;
+  packages: PricelistPackageItem[];
+  addons: PricelistAddonItem[];
+  updatedAt?: unknown;
+}
 
 export type BlogStatus = 'draft' | 'scheduled' | 'published';
 

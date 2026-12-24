@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AdminNavSection,
   AiDesignResult,
   CustomerNavSection,
   GuestDoc,
@@ -65,6 +66,7 @@ import { LandingPage } from './pages/LandingPage';
 import { PublicBlogPage } from './pages/BlogPages';
 import { PublicLegalPage } from './pages/LegalPages';
 import { PublicInvitationPage } from './pages/PublicInvitationPage';
+import { GiymicPricelistPage } from './pages/GiymicPricelistPage';
 import { isValidLegalSlug, LegalSlug } from './data/legalDocs';
 import { DashboardOverview } from './components/dashboard/DashboardOverview';
 import { TemplateGalleryView } from './components/templates/TemplateGalleryView';
@@ -162,16 +164,23 @@ function parseLegalRoute(): LegalSlug | null {
   return isValidLegalSlug(cleaned) ? cleaned : null;
 }
 
+function parsePricelistRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  return /^\/giymic(?:\/pricelist)?\/?$/i.test(window.location.pathname);
+}
+
 function AppInner() {
   const [publicRoute, setPublicRoute] = useState<{ slug: string; guestName?: string } | null>(
     parsePublicRoute
   );
   const [blogRoute, setBlogRoute] = useState<{ slug?: string } | null>(parseBlogRoute);
   const [legalRoute, setLegalRoute] = useState<LegalSlug | null>(parseLegalRoute);
+  const [pricelistRoute, setPricelistRoute] = useState<boolean>(parsePricelistRoute);
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [showAuthScreen, setShowAuthScreen] = useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<'customer' | 'admin'>('customer');
+  const [adminInitialSection, setAdminInitialSection] = useState<AdminNavSection>('admin-dashboard');
   const [activeNav, setActiveNav] = useState<CustomerNavSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -241,6 +250,7 @@ function AppInner() {
       setPublicRoute(parsePublicRoute());
       setBlogRoute(parseBlogRoute());
       setLegalRoute(parseLegalRoute());
+      setPricelistRoute(parsePricelistRoute());
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -280,6 +290,7 @@ function AppInner() {
     window.history.pushState({}, '', `/i/${slug}${queryStr}`);
     setBlogRoute(null);
     setLegalRoute(null);
+    setPricelistRoute(false);
     setPublicRoute({ slug, guestName });
   };
 
@@ -288,6 +299,22 @@ function AppInner() {
     setPublicRoute(null);
     setBlogRoute(null);
     setLegalRoute(null);
+    setPricelistRoute(false);
+  };
+
+  const navigateToPricelist = () => {
+    window.history.pushState({}, '', '/giymic/pricelist');
+    setPublicRoute(null);
+    setBlogRoute(null);
+    setLegalRoute(null);
+    setPricelistRoute(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const exitPricelistRoute = () => {
+    window.history.pushState({}, '', '/');
+    setPricelistRoute(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateToBlog = (slug?: string) => {
@@ -295,6 +322,7 @@ function AppInner() {
     window.history.pushState({}, '', nextPath);
     setPublicRoute(null);
     setLegalRoute(null);
+    setPricelistRoute(false);
     setBlogRoute(slug ? { slug: slug.toLowerCase() } : {});
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -309,6 +337,7 @@ function AppInner() {
     window.history.pushState({}, '', `/${slug}`);
     setPublicRoute(null);
     setBlogRoute(null);
+    setPricelistRoute(false);
     setLegalRoute(slug);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -488,6 +517,23 @@ function AppInner() {
     );
   }
 
+  // 1a. Public Vendor Pricelist Page (/giymic/pricelist & /giymic)
+  if (pricelistRoute) {
+    const isAdmin = Boolean(user && (user.role === 'admin' || user.role === 'super_admin'));
+    return (
+      <GiymicPricelistPage
+        onBackHome={exitPricelistRoute}
+        isAdminUser={isAdmin}
+        onOpenAdminEditor={() => {
+          setPricelistRoute(false);
+          setAdminInitialSection('admin-pricelist');
+          setWorkspaceMode('admin');
+          window.history.pushState({}, '', '/');
+        }}
+      />
+    );
+  }
+
   // 1b. Public SEO Wedding Blog (/blog and /blog/:slug)
   if (blogRoute) {
     return (
@@ -555,8 +601,13 @@ function AppInner() {
     return (
       <SuperAdminShell
         user={user}
-        onExitAdmin={() => setWorkspaceMode('customer')}
+        initialSection={adminInitialSection}
+        onExitAdmin={() => {
+          setAdminInitialSection('admin-dashboard');
+          setWorkspaceMode('customer');
+        }}
         onOpenPublicSlug={(slug) => navigateToPublicSlug(slug)}
+        onOpenPublicPricelist={navigateToPricelist}
         onTemplatesChanged={refreshSharedCatalog}
       />
     );

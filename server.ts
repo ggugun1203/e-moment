@@ -23,7 +23,11 @@ import {
   handleMidtransTestConnection,
   handleMidtransWebhook,
 } from './server/midtrans';
-import { buildInvitationOpenGraph, injectOpenGraphHtml } from './server/openGraph';
+import {
+  buildGiymicPricelistOpenGraph,
+  buildInvitationOpenGraph,
+  injectOpenGraphHtml,
+} from './server/openGraph';
 import {
   buildRobotsTxt,
   buildSitemapXml,
@@ -215,6 +219,7 @@ async function startServer() {
       const fullUrl = new URL(req.originalUrl, `${proto}://${host}`);
 
       const invMatch = req.path.match(/^\/i\/([a-z0-9-]+)\/?$/i);
+      const isGiymicPricelist = /^\/giymic(?:\/pricelist)?\/?$/i.test(req.path);
       const isWeddingCalc = /^\/blog\/kalkulator-wedding\/?$/i.test(req.path);
       const blogArticleMatch = req.path.match(/^\/blog\/([a-z0-9-]+)\/?$/i);
       const isBlogIndex = /^\/blog\/?$/i.test(req.path);
@@ -222,6 +227,8 @@ async function startServer() {
       if (invMatch) {
         const og = await buildInvitationOpenGraph(fullUrl, invMatch[1]);
         html = injectOpenGraphHtml(html, og);
+      } else if (isGiymicPricelist) {
+        html = injectOpenGraphHtml(html, buildGiymicPricelistOpenGraph(fullUrl));
       } else if (isWeddingCalc) {
         html = injectWeddingCalculatorSeo(html, fullUrl);
       } else if (blogArticleMatch) {

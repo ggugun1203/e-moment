@@ -254,6 +254,23 @@ export async function buildInvitationOpenGraph(url: URL, slug: string): Promise<
   };
 }
 
+export function buildGiymicPricelistOpenGraph(url: URL): OpenGraphPayload {
+  const origin = resolvePublicOrigin(url);
+  const canonical = new URL('/giymic/pricelist', origin);
+  return {
+    title: 'Giymic Potret — Pricelist Dokumentasi Lamaran & Pernikahan',
+    description:
+      'Daftar paket foto lamaran & pernikahan Giymic Potret beserta tambahan plugin Video WCC, Video Cinematik, dan Flashdisk Eksklusif.',
+    url: canonical.toString(),
+    image: `${origin}${DEFAULT_OG_IMAGE_PATH}`,
+    imageType: 'image/jpeg',
+    imageWidth: 1200,
+    imageHeight: 630,
+    imageAlt: 'Giymic Potret — Pricelist Dokumentasi Lamaran & Pernikahan',
+    siteName: 'Giymic Potret',
+  };
+}
+
 function replaceMetaTag(html: string, pattern: RegExp, replacement: string): string {
   if (pattern.test(html)) {
     return html.replace(pattern, () => replacement);

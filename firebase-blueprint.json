@@ -425,6 +425,26 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "title", "artist", "category", "audioUrl", "r2Key", "fileSizeBytes", "mimeType", "isPublicLibrary", "uploadedBy", "createdAt", "updatedAt"]
+    },
+    "VendorPricelist": {
+      "title": "VendorPricelist",
+      "description": "Customizable photography/vendor pricelist packages and add-on plugins managed by Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandName": { "type": "string", "maxLength": 100 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "headline": { "type": "string", "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 400 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "instagramHandle": { "type": "string", "maxLength": 80 },
+        "locationLabel": { "type": "string", "maxLength": 160 },
+        "footerNote": { "type": "string", "maxLength": 400 },
+        "packages": { "type": "array", "description": "Up to 24 photography packages." },
+        "addons": { "type": "array", "description": "Up to 20 add-on plugins." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "brandName", "tagline", "headline", "subtitle", "whatsappNumber", "packages", "addons", "updatedAt"]
     }
   },
   "firestore": {
@@ -515,6 +535,10 @@
     "/musicTracks/{trackId}": {
       "schema": { "$ref": "#/entities/MusicTrack" },
       "description": "Cloudflare R2 music library metadata with public read for library tracks and private read for user uploads."
+    },
+    "/vendorPricelists/{vendorId}": {
+      "schema": { "$ref": "#/entities/VendorPricelist" },
+      "description": "Public vendor pricelist document (non-PII) editable exclusively by Super Admin."
     }
   }
 }

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BarChart3,
   BookOpen,
+  Camera,
   Cpu,
   CreditCard,
   FileText,
@@ -84,12 +85,15 @@ import { AdminAffiliateModule } from './AdminAffiliateModule';
 import { AdminPromoVideoStudio } from './AdminPromoVideoStudio';
 import { AdminBlogManager } from './AdminBlogManager';
 import { AdminMusicLibrary } from './AdminMusicLibrary';
+import { AdminPricelistManager } from './AdminPricelistManager';
 import { LuxuryLoader } from '../ui/LuxuryLoader';
 
 interface SuperAdminShellProps {
   user: UserProfile;
+  initialSection?: AdminNavSection;
   onExitAdmin: () => void;
   onOpenPublicSlug: (slug: string) => void;
+  onOpenPublicPricelist: () => void;
   onTemplatesChanged: () => Promise<void>;
 }
 
@@ -98,6 +102,7 @@ const ADMIN_NAV_ITEMS: Array<{ id: AdminNavSection; label: string; icon: React.C
   { id: 'admin-users', label: 'Manajemen Pengguna', icon: Users },
   { id: 'admin-invitations', label: 'Manajemen Undangan', icon: Heart },
   { id: 'admin-templates', label: 'Manajemen Template', icon: Layers },
+  { id: 'admin-pricelist', label: 'Pricelist Giymic Potret', icon: Camera },
   { id: 'admin-promo-video', label: 'Studio Video Promo', icon: Film },
   { id: 'admin-ai-providers', label: 'Penyedia AI', icon: Cpu },
   { id: 'admin-ai-usage', label: 'Pemantauan AI', icon: Activity },
@@ -119,11 +124,17 @@ const ADMIN_NAV_ITEMS: Array<{ id: AdminNavSection; label: string; icon: React.C
 
 export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
   user,
+  initialSection = 'admin-dashboard',
   onExitAdmin,
   onOpenPublicSlug,
+  onOpenPublicPricelist,
   onTemplatesChanged,
 }) => {
-  const [section, setSection] = useState<AdminNavSection>('admin-dashboard');
+  const [section, setSection] = useState<AdminNavSection>(initialSection);
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -410,6 +421,12 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
               )}
               {section === 'admin-blog' && <AdminBlogManager />}
               {section === 'admin-music' && <AdminMusicLibrary actor={user} />}
+              {section === 'admin-pricelist' && (
+                <AdminPricelistManager
+                  actor={user}
+                  onOpenPublicPricelist={onOpenPublicPricelist}
+                />
+              )}
               {section === 'admin-media' && (
                 <AdminOpsModules
                   mode="media"

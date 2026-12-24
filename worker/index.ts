@@ -19,7 +19,11 @@ import {
   handleMidtransTestConnection,
   handleMidtransWebhook,
 } from '../server/midtrans';
-import { buildInvitationOpenGraph, injectOpenGraphHtml } from '../server/openGraph';
+import {
+  buildGiymicPricelistOpenGraph,
+  buildInvitationOpenGraph,
+  injectOpenGraphHtml,
+} from '../server/openGraph';
 import { getR2Status, handleR2DeleteAudio, handleR2UploadAudio } from '../server/r2Storage';
 
 interface WorkerEnv extends Record<string, unknown> {
@@ -227,6 +231,24 @@ export default {
     const method = request.method.toUpperCase();
     if ((method === 'GET' || method === 'HEAD') && /^\/i\/[a-z0-9-]+\/?$/i.test(url.pathname)) {
       return handlePublicInvitationMeta(request, env, url);
+    }
+
+    if ((method === 'GET' || method === 'HEAD') && /^\/giymic(?:\/pricelist)?\/?$/i.test(url.pathname)) {
+      const assetUrl = new URL('/index.html', request.url);
+      const res = await env.ASSETS.fetch(assetUrl);
+      if (res.ok) {
+        const html = injectOpenGraphHtml(await res.text(), buildGiymicPricelistOpenGraph(url));
+        const headers = {
+          'Content-Type': 'text/html; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'strict-origin-when-cross-origin',
+          'Cache-Control': 'public, max-age=300, s-maxage=600',
+        };
+        if (method === 'HEAD') {
+          return new Response(null, { status: 200, headers });
+        }
+        return new Response(html, { status: 200, headers });
+      }
     }
 
     return env.ASSETS.fetch(request);

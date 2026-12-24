@@ -30,6 +30,7 @@ import {
 } from '../data/defaultData';
 import { INITIAL_TEMPLATES } from '../data/templateRegistry';
 import { BLOG_SEED_POSTS, isBlogPostLive } from '../data/blogSeed';
+import { DEFAULT_GIYMIC_PRICELIST, GIYMIC_VENDOR_ID } from '../data/giymicPricelistData';
 import {
   AffiliateCodeDoc,
   AffiliateCommissionDoc,
@@ -52,6 +53,7 @@ import {
   SystemLogDoc,
   TemplateConfig,
   UserProfile,
+  VendorPricelistDoc,
   WishDoc,
 } from '../types';
 import {
@@ -1910,4 +1912,96 @@ export function subscribeInvitationActivity(params: {
     unsubRsvp();
     unsubWish();
   };
+}
+
+// ==================== VENDOR PRICELIST (GIYMIC POTRET) ====================
+
+export async function fetchVendorPricelist(
+  vendorId: string = GIYMIC_VENDOR_ID
+): Promise<VendorPricelistDoc> {
+  const safeId = vendorId.replace(/[^a-zA-Z0-9_-]/g, '') || GIYMIC_VENDOR_ID;
+  try {
+    const snap = await getDoc(doc(db, 'vendorPricelists', safeId));
+    if (!snap.exists()) {
+      return DEFAULT_GIYMIC_PRICELIST;
+    }
+    const raw = snap.data() as Partial<VendorPricelistDoc>;
+    return {
+      ...DEFAULT_GIYMIC_PRICELIST,
+      ...raw,
+      id: safeId,
+      packages: Array.isArray(raw.packages) ? raw.packages : DEFAULT_GIYMIC_PRICELIST.packages,
+      addons: Array.isArray(raw.addons) ? raw.addons : DEFAULT_GIYMIC_PRICELIST.addons,
+    };
+  } catch {
+    return DEFAULT_GIYMIC_PRICELIST;
+  }
+}
+
+export async function adminSaveVendorPricelist(
+  pricelist: VendorPricelistDoc
+): Promise<VendorPricelistDoc> {
+  const safeId = pricelist.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) || GIYMIC_VENDOR_ID;
+  const cleanWa = (pricelist.whatsappNumber || '6281234567890')
+    .replace(/[^\d+]/g, '')
+    .slice(0, 30);
+
+  const sanitizedPackages = (pricelist.packages || []).slice(0, 24).map((pkg, idx) => ({
+    id: (pkg.id || `pkg-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80),
+    category: pkg.category === 'pernikahan' ? ('pernikahan' as const) : ('lamaran' as const),
+    categoryPrefix: (pkg.categoryPrefix || (pkg.category === 'pernikahan' ? 'Pernikahan' : 'Lamaran'))
+      .trim()
+      .slice(0, 60),
+    name: (pkg.name || 'Paket').trim().slice(0, 80),
+    badgeLabel: (pkg.badgeLabel || '').trim().slice(0, 50),
+    subtitle: (pkg.subtitle || '').trim().slice(0, 300),
+    originalPriceIdr: Math.max(0, Math.round(Number(pkg.originalPriceIdr) || 0)),
+    priceIdr: Math.max(0, Math.round(Number(pkg.priceIdr) || 0)),
+    unitLabel: (pkg.unitLabel || '/ paket').trim().slice(0, 30),
+    idealForNote: (pkg.idealForNote || '').trim().slice(0, 260),
+    features: (pkg.features || [])
+      .map((f) => String(f).trim())
+      .filter(Boolean)
+      .slice(0, 24)
+      .map((f) => f.slice(0, 200)),
+    highlighted: Boolean(pkg.highlighted),
+    sortOrder: Number.isFinite(pkg.sortOrder) ? Math.round(pkg.sortOrder) : idx + 1,
+    isActive: pkg.isActive !== false,
+  }));
+
+  const sanitizedAddons = (pricelist.addons || []).slice(0, 20).map((addon, idx) => ({
+    id: (addon.id || `addon-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80),
+    name: (addon.name || 'Plugin Tambahan').trim().slice(0, 100),
+    tag: (addon.tag || '').trim().slice(0, 50),
+    priceIdr: Math.max(0, Math.round(Number(addon.priceIdr) || 0)),
+    unitLabel: (addon.unitLabel || '/ acara').trim().slice(0, 30),
+    description: (addon.description || '').trim().slice(0, 320),
+    isActive: addon.isActive !== false,
+    sortOrder: Number.isFinite(addon.sortOrder) ? Math.round(addon.sortOrder) : idx + 1,
+  }));
+
+  const payload = {
+    id: safeId,
+    brandName: (pricelist.brandName || 'Giymic Potret').trim().slice(0, 100),
+    tagline: (pricelist.tagline || '').trim().slice(0, 160),
+    headline: (pricelist.headline || 'Pricelist Dokumentasi Lamaran & Pernikahan').trim().slice(0, 160),
+    subtitle: (pricelist.subtitle || '').trim().slice(0, 400),
+    whatsappNumber: cleanWa.length >= 6 ? cleanWa : '6281234567890',
+    instagramHandle: (pricelist.instagramHandle || '').trim().slice(0, 80),
+    locationLabel: (pricelist.locationLabel || '').trim().slice(0, 160),
+    footerNote: (pricelist.footerNote || '').trim().slice(0, 400),
+    packages: sanitizedPackages,
+    addons: sanitizedAddons,
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'vendorPricelists', safeId), payload);
+    return {
+      ...payload,
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `vendorPricelists/${safeId}`);
+  }
 }
