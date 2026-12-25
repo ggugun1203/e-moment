@@ -79,6 +79,7 @@ import {
 } from './CarouselPhotoTemplates';
 import { AiGeneratedThemeRenderer } from './AiGeneratedThemeRenderer';
 import { AiCodeThemeFrame } from './AiCodeThemeFrame';
+import { AutoScrollControl } from './AutoScrollControl';
 import { KoreanRomanceExperience, KoreanRomanceSplash } from './KoreanRomanceTemplate';
 import { FullBleedModernExperience, FullBleedModernSplash } from './FullBleedModernTemplate';
 import {
@@ -887,46 +888,61 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     setCodeFrameFailed(false);
   }, [overrides.aiGeneratedHtml]);
 
+  const autoScrollNode = (
+    <AutoScrollControl
+      active={isOpened}
+      isPreview={mode === 'preview'}
+      isDark={mergedTheme.isDark}
+      accentColor={mergedTheme.primary}
+    />
+  );
+
   if (
     !codeFrameFailed &&
     overrides.aiGeneratedHtml &&
     overrides.aiGeneratedHtml.trim().length > 200
   ) {
     return (
-      <AiCodeThemeFrame
-        invitation={invitation}
-        htmlTemplate={overrides.aiGeneratedHtml}
-        guestName={guestName}
-        mode={mode}
-        wishes={localWishes}
-        isOpened={isOpened}
-        onOpenInvitation={handleOpenInvitation}
-        audioPlaying={audio.playing}
-        onToggleAudio={audio.toggle}
-        onRenderFallback={() => setCodeFrameFailed(true)}
-        onSubmitRsvp={onSubmitRsvp}
-        onSubmitWish={onSubmitWish}
-      />
+      <>
+        <AiCodeThemeFrame
+          invitation={invitation}
+          htmlTemplate={overrides.aiGeneratedHtml}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onRenderFallback={() => setCodeFrameFailed(true)}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
     );
   }
 
   const customAiTheme = overrides.aiCustomTheme;
   if (customAiTheme) {
     return (
-      <AiGeneratedThemeRenderer
-        invitation={invitation}
-        template={template}
-        customTheme={customAiTheme}
-        guestName={guestName}
-        mode={mode}
-        wishes={localWishes}
-        isOpened={isOpened}
-        onOpenInvitation={handleOpenInvitation}
-        audioPlaying={audio.playing}
-        onToggleAudio={audio.toggle}
-        onSubmitRsvp={onSubmitRsvp}
-        onSubmitWish={onSubmitWish}
-      />
+      <>
+        <AiGeneratedThemeRenderer
+          invitation={invitation}
+          template={template}
+          customTheme={customAiTheme}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
     );
   }
 
@@ -4538,71 +4554,83 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
 
   if (isRivieraEditorialTheme) {
     return (
-      <RivieraEditorialExperience
-        invitation={invitation}
-        template={template}
-        guestName={guestName}
-        mode={mode}
-        wishes={localWishes}
-        isOpened={isOpened}
-        onOpenInvitation={handleOpenInvitation}
-        audioPlaying={audio.playing}
-        onToggleAudio={audio.toggle}
-        onSubmitRsvp={onSubmitRsvp}
-        onSubmitWish={onSubmitWish}
-      />
+      <>
+        <RivieraEditorialExperience
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
     );
   }
 
   if (isFullBleedModernTheme) {
     return (
-      <FullBleedModernExperience
-        invitation={invitation}
-        template={template}
-        guestName={guestName}
-        mode={mode}
-        wishes={localWishes}
-        isOpened={isOpened}
-        onOpenInvitation={handleOpenInvitation}
-        audioPlaying={audio.playing}
-        onToggleAudio={audio.toggle}
-        onSubmitRsvp={onSubmitRsvp}
-        onSubmitWish={onSubmitWish}
-      />
+      <>
+        <FullBleedModernExperience
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
     );
   }
 
   if (isKoreanRomanceTheme) {
     return (
-      <KoreanRomanceExperience
-        invitation={invitation}
-        template={template}
-        guestName={guestName}
-        mode={mode}
-        wishes={localWishes}
-        isOpened={isOpened}
-        onOpenInvitation={handleOpenInvitation}
-        audioPlaying={audio.playing}
-        onToggleAudio={audio.toggle}
-        onSubmitRsvp={onSubmitRsvp}
-        onSubmitWish={onSubmitWish}
-      />
+      <>
+        <KoreanRomanceExperience
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
     );
   }
 
   if (isCarouselTheme) {
     return (
-      <CarouselPhotoExperience
-        variant={effectiveHeroVariant}
-        invitation={invitation}
-        wishes={wishes}
-        mode={mode}
-        showMusicButton={Boolean(invitation.music?.enabled && hasSection('music'))}
-        isPlaying={audio.playing}
-        onToggleMusic={audio.toggle}
-        onSubmitRsvp={onSubmitRsvp}
-        onSubmitWish={onSubmitWish}
-      />
+      <>
+        <CarouselPhotoExperience
+          variant={effectiveHeroVariant}
+          invitation={invitation}
+          wishes={wishes}
+          mode={mode}
+          showMusicButton={Boolean(invitation.music?.enabled && hasSection('music'))}
+          isPlaying={audio.playing}
+          onToggleMusic={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
     );
   }
 
@@ -5076,6 +5104,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           />
         </div>
       )}
+      {autoScrollNode}
     </div>
   );
 };

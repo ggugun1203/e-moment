@@ -2,18 +2,33 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   Copy,
   ExternalLink,
+  Gift,
   Instagram,
+  Link2,
   MapPin,
+  MessageCircle,
   Pause,
   Play,
+  QrCode,
   Send,
+  Share2,
+  Sparkles,
+  Users,
   Volume2,
   X,
 } from 'lucide-react';
 import { InvitationDoc, TemplateConfig, WishDoc } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
+import {
+  buildInvitationUrl,
+  buildWhatsAppShareUrl,
+  generateQrDataUrl,
+} from '../../services/apiClient';
 import { SafeImage } from './TemplateOrnaments';
 
 export interface RivieraEditorialProps {
@@ -43,19 +58,31 @@ export interface RivieraEditorialProps {
 }
 
 const DEFAULT_PALETTE = {
-  bg: '#F5F2EC',
+  bg: '#F4EFE6',
   paper: '#FCFBF8',
-  ink: '#1D211F',
-  muted: '#5F655E',
-  cypress: '#2F4A3C',
-  brass: '#9A783F',
-  rule: '#D9D2C5',
+  linen: '#ECE6DA',
+  ink: '#1C211E',
+  muted: '#5D635C',
+  cypress: '#264234',
+  brass: '#96723B',
+  rule: '#D6CEBF',
 };
 
-function parseDateSafe(raw?: string): Date {
-  if (!raw) return new Date(Date.now() + 30 * 86400000);
-  const d = new Date(raw);
-  return Number.isNaN(d.getTime()) ? new Date(Date.now() + 30 * 86400000) : d;
+const DRESS_CODE_SWATCHES = [
+  { name: 'Alabaster', hex: '#F4EFE6' },
+  { name: 'Champagne', hex: '#D8C7A8' },
+  { name: 'Cypress', hex: '#264234' },
+  { name: 'Antique Brass', hex: '#96723B' },
+];
+
+function parseDateSafe(raw?: string, fallbackIso?: string): Date {
+  const candidate = raw || fallbackIso;
+  if (!candidate) return new Date(Date.now() + 30 * 86400000);
+  const parsed = new Date(candidate);
+  if (!Number.isNaN(parsed.getTime())) return parsed;
+  const isoMatch = fallbackIso ? new Date(fallbackIso) : null;
+  if (isoMatch && !Number.isNaN(isoMatch.getTime())) return isoMatch;
+  return new Date(Date.now() + 30 * 86400000);
 }
 
 function formatLongDateId(raw?: string): string {
@@ -70,8 +97,8 @@ function formatLongDateId(raw?: string): string {
   }).format(d);
 }
 
-function formatIssueDate(raw?: string): string {
-  const d = parseDateSafe(raw);
+function formatIssueDate(raw?: string, fallbackIso?: string): string {
+  const d = parseDateSafe(raw, fallbackIso);
   const day = String(d.getDate()).padStart(2, '0');
   const month = String(d.getMonth() + 1).padStart(2, '0');
   return `${day}.${month}.${d.getFullYear()}`;
@@ -92,10 +119,11 @@ function parseInstagram(raw?: string): { handle: string; url: string } | null {
 function buildGoogleCalendarUrl(params: {
   title: string;
   dateRaw?: string;
+  fallbackIso?: string;
   venue: string;
   details: string;
 }): string {
-  const d = parseDateSafe(params.dateRaw);
+  const d = parseDateSafe(params.dateRaw, params.fallbackIso);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -108,7 +136,7 @@ function buildGoogleCalendarUrl(params: {
   )}`;
 }
 
-// ==================== 1. SPLASH COVER: EDITORIAL BROADSHEET FRONT PAGE ====================
+// ==================== 1. SPLASH COVER: MEDITERRANEAN MONOGRAPH COVER ====================
 
 export const RivieraEditorialSplash: React.FC<
   Pick<
@@ -149,6 +177,7 @@ export const RivieraEditorialSplash: React.FC<
   const heroPhoto = c.coverPhoto || GENERATED_ASSETS.rivieraEditorialCover;
   const groomInitial = (c.groomName || 'R').trim().charAt(0).toUpperCase();
   const brideInitial = (c.brideName || 'S').trim().charAt(0).toUpperCase();
+  const dateLabel = formatIssueDate(c.ceremonyDate, c.weddingDateIso);
 
   return (
     <div
@@ -157,54 +186,65 @@ export const RivieraEditorialSplash: React.FC<
       } w-full flex flex-col justify-between px-4 sm:px-6 py-5 transition-colors`}
       style={{ backgroundColor: bg, color: ink, fontFamily: bodyFont }}
     >
-      {/* Masthead Top Strip */}
+      {/* Top Double-Ruled Masthead */}
       <div className="max-w-lg w-full mx-auto">
         <div
-          className="border-t border-b py-2 flex items-center justify-between text-[10px] tracking-[0.2em] uppercase tabular-nums"
-          style={{ borderColor: rule, color: DEFAULT_PALETTE.muted }}
+          className="border-t-2 border-b py-2 flex items-center justify-between text-[10px] tracking-[0.2em] uppercase tabular-nums"
+          style={{ borderColor: ink, color: DEFAULT_PALETTE.muted }}
         >
-          <span>Maison Riviera</span>
-          <span>No. 01 · {formatIssueDate(c.ceremonyDate)}</span>
+          <span className="font-semibold" style={{ color: ink }}>
+            Maison Riviera
+          </span>
+          <span>No. 01 · {dateLabel}</span>
           {invitation.music?.enabled !== false ? (
             <button
               type="button"
               onClick={onToggleAudio}
               aria-label={audioPlaying ? 'Jeda musik' : 'Putar musik'}
-              className="inline-flex items-center gap-1 font-medium"
+              className="inline-flex items-center gap-1 font-medium cursor-pointer"
               style={{ color: cypress }}
             >
               <Volume2 className="w-3.5 h-3.5" />
             </button>
           ) : (
-            <span>Undangan</span>
+            <span>Edisi</span>
           )}
         </div>
       </div>
 
-      {/* Main Front-Page Broadsheet Composition */}
+      {/* Main Front-Page Monograph Plate */}
       <div
-        className="max-w-lg w-full mx-auto my-4 border p-3.5 sm:p-5 flex-1 flex flex-col justify-between"
+        className="max-w-lg w-full mx-auto my-4 border p-3.5 sm:p-5 flex-1 flex flex-col justify-between relative"
         style={{ backgroundColor: paper, borderColor: rule }}
       >
+        {/* Corner Registration Marks */}
+        <span aria-hidden="true" className="absolute top-2 left-2 w-2.5 h-2.5 border-t border-l" style={{ borderColor: brass }} />
+        <span aria-hidden="true" className="absolute top-2 right-2 w-2.5 h-2.5 border-t border-r" style={{ borderColor: brass }} />
+        <span aria-hidden="true" className="absolute bottom-2 left-2 w-2.5 h-2.5 border-b border-l" style={{ borderColor: brass }} />
+        <span aria-hidden="true" className="absolute bottom-2 right-2 w-2.5 h-2.5 border-b border-r" style={{ borderColor: brass }} />
+
         <div className="text-center pt-1 pb-3">
-          <p
-            className="text-[10px] tracking-[0.26em] uppercase"
-            style={{ color: brass }}
-          >
-            The Wedding Issue
+          <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: brass }}>
+            {c.coverTagline || 'The Wedding Issue'}
           </p>
           <h1
-            className="text-4xl sm:text-5xl font-medium mt-1.5 leading-[1.06] tracking-tight"
+            className="text-4xl sm:text-5xl font-medium mt-1.5 leading-[1.04] tracking-tight"
             style={{ fontFamily: displayFont, color: ink }}
           >
-            {c.groomName} <span className="italic font-normal" style={{ color: brass }}>&amp;</span>{' '}
+            {c.groomName}{' '}
+            <span className="italic font-normal" style={{ color: brass }}>
+              &amp;
+            </span>{' '}
             {c.brideName}
           </h1>
+          <p className="text-[11px] mt-1" style={{ color: DEFAULT_PALETTE.muted }}>
+            {c.ceremonyVenue || 'Villa Courtyard Ceremony'}
+          </p>
         </div>
 
-        {/* Print Plate Photograph with hairline border */}
+        {/* Arch-Cut Editorial Plate */}
         <div
-          className="relative w-full aspect-[4/5] max-h-[380px] overflow-hidden border"
+          className="relative w-full aspect-[4/5] max-h-[370px] overflow-hidden border"
           style={{ borderColor: rule }}
         >
           <SafeImage
@@ -214,23 +254,23 @@ export const RivieraEditorialSplash: React.FC<
           />
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-24 pointer-events-none"
+            className="absolute inset-x-0 bottom-0 h-28 pointer-events-none"
             style={{
               background:
-                'linear-gradient(180deg, rgba(20,24,22,0) 0%, rgba(20,24,22,0.58) 100%)',
+                'linear-gradient(180deg, rgba(20,24,22,0) 0%, rgba(20,24,22,0.68) 100%)',
             }}
           />
-          <div className="absolute bottom-3 inset-x-3 flex items-end justify-between text-[#FAF8F4] text-[10px] tracking-[0.18em] uppercase">
-            <span>{c.ceremonyVenue || 'Courtyard Ceremony'}</span>
-            <span className="font-serif italic text-sm tracking-normal">
-              {groomInitial} | {brideInitial}
+          <div className="absolute bottom-3 inset-x-3.5 flex items-end justify-between text-[#FAF8F4] text-[10px] tracking-[0.18em] uppercase">
+            <span>{formatLongDateId(c.ceremonyDate)}</span>
+            <span className="font-serif italic text-base tracking-normal">
+              {groomInitial} · {brideInitial}
             </span>
           </div>
         </div>
 
-        {/* Printed Recipient Stationery Slip & Open CTA */}
+        {/* Recipient Slip & CTA */}
         <div
-          className="mt-4 pt-4 border-t text-center space-y-3"
+          className="mt-4 pt-3.5 border-t text-center space-y-3"
           style={{ borderColor: rule }}
         >
           <div className="space-y-0.5">
@@ -246,12 +286,17 @@ export const RivieraEditorialSplash: React.FC<
             >
               {guestName || 'Keluarga & Sahabat'}
             </p>
+            {c.invitationHeadline && (
+              <p className="text-[11px] leading-snug" style={{ color: DEFAULT_PALETTE.muted }}>
+                {c.invitationHeadline}
+              </p>
+            )}
           </div>
 
           <button
             type="button"
             onClick={onOpenInvitation}
-            className="w-full py-3 px-5 text-xs font-semibold tracking-[0.18em] uppercase transition-colors cursor-pointer"
+            className="w-full py-3 px-5 text-xs font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-90 cursor-pointer"
             style={{ backgroundColor: cypress, color: '#FAF8F4' }}
           >
             Buka Undangan
@@ -259,18 +304,16 @@ export const RivieraEditorialSplash: React.FC<
         </div>
       </div>
 
-      {/* Subtle Bottom Edition Colophon */}
-      <p
-        className="text-center text-[10px] tracking-[0.18em] uppercase"
-        style={{ color: DEFAULT_PALETTE.muted }}
-      >
-        {formatLongDateId(c.ceremonyDate)}
-      </p>
+      {/* Bottom Colophon */}
+      <div className="max-w-lg w-full mx-auto flex items-center justify-between text-[10px] tracking-[0.18em] uppercase" style={{ color: DEFAULT_PALETTE.muted }}>
+        <span>{c.ceremonyTime || '09:00 WIB'}</span>
+        <span>{dateLabel}</span>
+      </div>
     </div>
   );
 };
 
-// ==================== 2. OPENED EXPERIENCE: MEDITERRANEAN EDITORIAL BROADSHEET ====================
+// ==================== 2. OPENED EXPERIENCE: NEW MONOGRAPH EDITORIAL LAYOUT ====================
 
 export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
   invitation,
@@ -288,6 +331,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
   const isPreview = mode === 'preview';
   const bg = o.backgroundColor || DEFAULT_PALETTE.bg;
   const paper = o.surfaceColor || DEFAULT_PALETTE.paper;
+  const linen = DEFAULT_PALETTE.linen;
   const ink = o.textColor || DEFAULT_PALETTE.ink;
   const muted = DEFAULT_PALETTE.muted;
   const cypress = o.primaryColor || DEFAULT_PALETTE.cypress;
@@ -302,19 +346,26 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
 
   const heroPhoto = c.coverPhoto || GENERATED_ASSETS.rivieraEditorialCover;
   const venuePhoto = GENERATED_ASSETS.rivieraVenueSpread;
-  const gallery =
-    c.galleryPhotos && c.galleryPhotos.length > 0
-      ? c.galleryPhotos
-      : [
-          GENERATED_ASSETS.rivieraVenueSpread,
-          GENERATED_ASSETS.rivieraEditorialCover,
-          GENERATED_ASSETS.weddingCoupleHero,
-          GENERATED_ASSETS.weddingRingDetail,
-        ];
+  const gallery = useMemo(() => {
+    const base =
+      c.galleryPhotos && c.galleryPhotos.length > 0
+        ? c.galleryPhotos
+        : [
+            GENERATED_ASSETS.rivieraVenueSpread,
+            GENERATED_ASSETS.rivieraEditorialCover,
+            GENERATED_ASSETS.weddingCoupleHero,
+            GENERATED_ASSETS.weddingRingDetail,
+          ];
+    return base.filter(Boolean);
+  }, [c.galleryPhotos]);
+
   const stories = c.loveStory || [];
   const accounts = c.giftAccounts || [];
 
-  const targetDate = useMemo(() => parseDateSafe(c.ceremonyDate), [c.ceremonyDate]);
+  const targetDate = useMemo(
+    () => parseDateSafe(c.ceremonyDate, c.weddingDateIso),
+    [c.ceremonyDate, c.weddingDateIso]
+  );
   const [nowTs, setNowTs] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNowTs(Date.now()), 1000);
@@ -331,14 +382,46 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
     };
   }, [targetDate, nowTs]);
 
-  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const invitationUrl = useMemo(
+    () => buildInvitationUrl(invitation.slug || 'undangan', guestName),
+    [invitation.slug, guestName]
+  );
+
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  useEffect(() => {
+    let active = true;
+    generateQrDataUrl(invitationUrl)
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [invitationUrl]);
+
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Attendance stats from wishes feed
+  const wishStats = useMemo(() => {
+    let attending = 0;
+    let declined = 0;
+    for (const w of wishes) {
+      if (w.attendanceBadge === 'attending') attending += 1;
+      else if (w.attendanceBadge === 'not_attending') declined += 1;
+    }
+    return { total: wishes.length, attending, declined };
+  }, [wishes]);
 
   // RSVP & Wish state
   const [rsvpName, setRsvpName] = useState(guestName || '');
   const [rsvpPhone, setRsvpPhone] = useState('');
   const [rsvpStatus, setRsvpStatus] = useState<'attending' | 'not_attending'>('attending');
   const [rsvpCount, setRsvpCount] = useState(1);
+  const [rsvpSession, setRsvpSession] = useState('Akad & Resepsi');
   const [rsvpMessage, setRsvpMessage] = useState('');
   const [rsvpBusy, setRsvpBusy] = useState(false);
   const [rsvpSent, setRsvpSent] = useState(false);
@@ -354,21 +437,34 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
     () => new Set((invitation.sections || []).filter((s) => s.enabled).map((s) => s.id)),
     [invitation.sections]
   );
-  const showSection = (id: string) =>
-    enabledSections.size === 0 || enabledSections.has(id as never);
+  const hasAny = (ids: string[]) =>
+    enabledSections.size === 0 || ids.some((id) => enabledSections.has(id as never));
 
   const groomIg = parseInstagram(c.groomInstagram);
   const brideIg = parseInstagram(c.brideInstagram);
   const ceremonyDateLabel = formatLongDateId(c.ceremonyDate);
   const receptionDateLabel = formatLongDateId(c.receptionDate || c.ceremonyDate);
+  const coupleTitle = `${c.groomName} & ${c.brideName}`;
+  const groomInitial = (c.groomName || 'R').trim().charAt(0).toUpperCase();
+  const brideInitial = (c.brideName || 'S').trim().charAt(0).toUpperCase();
+
+  const waShareUrl = useMemo(
+    () =>
+      buildWhatsAppShareUrl({
+        guestName: guestName && guestName.trim() ? guestName : undefined,
+        coupleTitle,
+        invitationUrl,
+      }),
+    [guestName, coupleTitle, invitationUrl]
+  );
 
   const handleCopy = async (id: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedId(id);
-      window.setTimeout(() => setCopiedId(null), 2000);
+      window.setTimeout(() => setCopiedId(null), 2200);
     } catch {
-      // Clipboard blocked in restricted sandbox
+      // Clipboard blocked in sandbox
     }
   };
 
@@ -386,10 +482,11 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         phone: rsvpPhone.trim(),
         status: rsvpStatus,
         attendeesCount: rsvpStatus === 'attending' ? Math.max(1, rsvpCount) : 0,
-        session: 'Akad & Resepsi',
+        session: rsvpSession,
         message: rsvpMessage.trim(),
       });
       setRsvpSent(true);
+      setRsvpMessage('');
     } catch {
       setRsvpErr('Konfirmasi belum berhasil disimpan. Coba beberapa saat lagi.');
     } finally {
@@ -420,28 +517,35 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const storyFallbackPhotos = [
+    c.storyCoverPhoto || GENERATED_ASSETS.rivieraVenueSpread,
+    GENERATED_ASSETS.weddingRingDetail,
+    GENERATED_ASSETS.weddingCoupleHero,
+    GENERATED_ASSETS.rivieraEditorialCover,
+  ];
+
   return (
     <div
       className="relative w-full min-h-full"
       style={{ backgroundColor: bg, color: ink, fontFamily: bodyFont }}
     >
-      {/* Top Running Editorial Masthead */}
-      <div
-        className={`${isPreview ? 'sticky' : 'sticky'} top-0 z-20 px-4 sm:px-8 border-b`}
-        style={{ backgroundColor: 'rgba(245, 242, 236, 0.94)', borderColor: rule }}
+      {/* Running Masthead Header */}
+      <header
+        className="sticky top-0 z-20 px-4 sm:px-8 border-b"
+        style={{ backgroundColor: 'rgba(244, 239, 230, 0.95)', borderColor: rule }}
       >
-        <div className="max-w-xl mx-auto h-11 flex items-center justify-between text-[10px] tracking-[0.22em] uppercase">
-          <span className="font-semibold" style={{ color: ink }}>
+        <div className="max-w-2xl mx-auto h-12 flex items-center justify-between text-[10px] tracking-[0.22em] uppercase">
+          <span className="font-semibold truncate" style={{ color: ink }}>
             {c.groomName} &amp; {c.brideName}
           </span>
           <span className="hidden sm:inline tabular-nums" style={{ color: muted }}>
-            Edisi {formatIssueDate(c.ceremonyDate)}
+            Issue {formatIssueDate(c.ceremonyDate, c.weddingDateIso)}
           </span>
-          {invitation.music?.enabled !== false ? (
+          {invitation.music?.enabled !== false && hasAny(['music']) ? (
             <button
               type="button"
               onClick={onToggleAudio}
-              className="inline-flex items-center gap-1.5 font-medium"
+              className="inline-flex items-center gap-1.5 font-medium cursor-pointer"
               style={{ color: cypress }}
             >
               {audioPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -451,32 +555,46 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
             <span style={{ color: muted }}>Undangan</span>
           )}
         </div>
-      </div>
+      </header>
 
-      <article className="max-w-xl mx-auto px-4 sm:px-8 pt-8 pb-28 space-y-12">
-        {/* 01. HERO FRONTISPIECE */}
-        <header id="riv-hero" className="space-y-6">
-          <div className="text-center space-y-2">
-            <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: brass }}>
-              Undangan Pernikahan Resmi
+      <article className="max-w-2xl mx-auto px-4 sm:px-8 pt-8 pb-28 space-y-14">
+        {/* ==================== 01. FRONTISPIECE HERO ==================== */}
+        <section id="riv-hero" className="space-y-6">
+          <div className="text-center space-y-2.5 border-b pb-6" style={{ borderColor: ink }}>
+            <p className="text-[10px] tracking-[0.3em] uppercase" style={{ color: brass }}>
+              {c.coverTagline || 'Undangan Pernikahan Resmi'}
             </p>
             <h1
-              className="text-5xl sm:text-6xl font-medium leading-[1.02] tracking-tight"
+              className="text-5xl sm:text-6xl font-medium leading-[1.0] tracking-tight"
               style={{ fontFamily: displayFont, color: ink }}
             >
-              {c.groomName} <span className="italic font-normal" style={{ color: brass }}>&amp;</span>{' '}
+              {c.groomName}{' '}
+              <span className="italic font-normal" style={{ color: brass }}>
+                &amp;
+              </span>{' '}
               {c.brideName}
             </h1>
-            <p className="text-xs tracking-[0.06em]" style={{ color: muted }}>
-              {ceremonyDateLabel} · {c.ceremonyVenue}
-            </p>
+            {c.invitationHeadline && (
+              <p className="text-xs max-w-md mx-auto leading-relaxed" style={{ color: muted }}>
+                {c.invitationHeadline}
+              </p>
+            )}
+            <div
+              className="pt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium tracking-[0.06em]"
+              style={{ color: cypress }}
+            >
+              <span>{ceremonyDateLabel}</span>
+              <span style={{ color: brass }}>·</span>
+              <span>{c.ceremonyVenue}</span>
+            </div>
           </div>
 
+          {/* Full Framed Editorial Photograph */}
           <figure
-            className="border p-2.5 sm:p-3"
+            className="border p-2.5 sm:p-3.5 relative"
             style={{ backgroundColor: paper, borderColor: rule }}
           >
-            <div className="aspect-[4/5] w-full overflow-hidden">
+            <div className="aspect-[4/5] sm:aspect-[16/11] w-full overflow-hidden">
               <SafeImage
                 src={heroPhoto}
                 alt={`${c.groomName} & ${c.brideName}`}
@@ -484,56 +602,57 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               />
             </div>
             <figcaption
-              className="pt-2.5 flex items-center justify-between text-[10px] tracking-[0.16em] uppercase"
+              className="pt-3 flex items-center justify-between text-[10px] tracking-[0.18em] uppercase"
               style={{ color: muted }}
             >
               <span>Plate I · The Couple</span>
-              <span className="tabular-nums">{formatIssueDate(c.ceremonyDate)}</span>
+              <span className="tabular-nums">
+                {formatIssueDate(c.ceremonyDate, c.weddingDateIso)}
+              </span>
             </figcaption>
           </figure>
 
-          {/* Horizontal Rule-Divided Live Countdown Strip */}
-          <div
-            className="grid grid-cols-4 border-t border-b py-4 text-center divide-x"
-            style={{ borderColor: rule }}
-          >
-            {[
-              { label: 'Hari', value: countdown.days },
-              { label: 'Jam', value: countdown.hours },
-              { label: 'Menit', value: countdown.mins },
-              { label: 'Detik', value: countdown.secs },
-            ].map((item) => (
-              <div key={item.label} style={{ borderColor: rule }}>
-                <p
-                  className="text-2xl sm:text-3xl font-medium tabular-nums"
-                  style={{ fontFamily: displayFont, color: cypress }}
-                >
-                  {String(item.value).padStart(2, '0')}
-                </p>
-                <p
-                  className="text-[10px] tracking-[0.2em] uppercase mt-0.5"
-                  style={{ color: muted }}
-                >
-                  {item.label}
-                </p>
-              </div>
-            ))}
-          </div>
-        </header>
+          {/* Editorial 4-Column Countdown Ledger */}
+          {hasAny(['countdown', 'wedding_date']) && (
+            <div
+              className="border-t-2 border-b py-5 grid grid-cols-4 text-center divide-x"
+              style={{ borderColor: cypress }}
+            >
+              {[
+                { label: 'Hari', value: countdown.days },
+                { label: 'Jam', value: countdown.hours },
+                { label: 'Menit', value: countdown.mins },
+                { label: 'Detik', value: countdown.secs },
+              ].map((item) => (
+                <div key={item.label} style={{ borderColor: rule }}>
+                  <p
+                    className="text-3xl sm:text-4xl font-medium tabular-nums"
+                    style={{ fontFamily: displayFont, color: cypress }}
+                  >
+                    {String(item.value).padStart(2, '0')}
+                  </p>
+                  <p
+                    className="text-[10px] tracking-[0.22em] uppercase mt-1"
+                    style={{ color: muted }}
+                  >
+                    {item.label}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
-        {/* 02. EDITORIAL PULL-QUOTE */}
-        {showSection('quote') && (
-          <section className="py-6 border-b" style={{ borderColor: rule }}>
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
-              <div className="sm:col-span-3">
-                <p
-                  className="text-[10px] tracking-[0.22em] uppercase"
-                  style={{ color: brass }}
-                >
+        {/* ==================== 02. PROLOG / OPENING QUOTE ==================== */}
+        {hasAny(['couple_intro']) && c.openingQuote && (
+          <section className="py-7 px-5 sm:px-8 border" style={{ backgroundColor: paper, borderColor: rule }}>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-start">
+              <div className="sm:col-span-3 space-y-1">
+                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
                   Prolog
                 </p>
                 <p
-                  className="text-5xl leading-none font-serif mt-1"
+                  className="text-6xl leading-none font-serif"
                   style={{ fontFamily: displayFont, color: rule }}
                   aria-hidden="true"
                 >
@@ -547,40 +666,39 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 >
                   {c.openingQuote}
                 </blockquote>
-                <p
-                  className="text-[11px] font-medium tracking-[0.12em] uppercase"
-                  style={{ color: muted }}
-                >
-                  — {c.openingQuoteSource}
-                </p>
+                {c.openingQuoteSource && (
+                  <p className="text-[11px] font-medium tracking-[0.14em] uppercase" style={{ color: brass }}>
+                    — {c.openingQuoteSource}
+                  </p>
+                )}
               </div>
             </div>
           </section>
         )}
 
-        {/* 03. COUPLE MONOGRAPH — STAGGERED 2-COLUMN SPREADS */}
-        {showSection('couple') && (
-          <section id="riv-couple" className="space-y-8">
-            <div className="flex items-baseline justify-between border-b pb-3" style={{ borderColor: rule }}>
+        {/* ==================== 03. PROFIL MEMPELAI — MONOGRAPH SPREADS ==================== */}
+        {hasAny(['profiles', 'parents']) && (
+          <section id="riv-couple" className="space-y-9">
+            <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
               <div>
-                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
+                <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   01 · Profil Mempelai
                 </p>
-                <h2
-                  className="text-3xl font-medium mt-0.5"
-                  style={{ fontFamily: displayFont, color: ink }}
-                >
+                <h2 className="text-3xl sm:text-4xl font-medium mt-0.5" style={{ fontFamily: displayFont, color: ink }}>
                   Dua Sosok, Satu Kisah
                 </h2>
               </div>
+              <span
+                className="text-lg italic hidden sm:inline"
+                style={{ fontFamily: displayFont, color: brass }}
+              >
+                {groomInitial} &amp; {brideInitial}
+              </span>
             </div>
 
-            {/* Groom: Photo Left, Text Right */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-              <div
-                className="sm:col-span-5 border p-2"
-                style={{ backgroundColor: paper, borderColor: rule }}
-              >
+            {/* Groom Spread */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+              <div className="sm:col-span-5 border p-2" style={{ backgroundColor: paper, borderColor: rule }}>
                 <div className="aspect-[3/4] overflow-hidden">
                   <SafeImage
                     src={c.groomPhoto || GENERATED_ASSETS.avatarGroom}
@@ -589,8 +707,8 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                   />
                 </div>
               </div>
-              <div className="sm:col-span-7 space-y-2">
-                <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
+              <div className="sm:col-span-7 space-y-2.5">
+                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
                   Mempelai Pria
                 </p>
                 <h3
@@ -599,13 +717,14 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 >
                   {c.groomFullName || c.groomName}
                 </h3>
-                {(c.groomFather || c.groomMother) && (
+                {hasAny(['parents']) && (c.groomFather || c.groomMother) && (
                   <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                    Putra dari Bapak {c.groomFather} &amp; Ibu {c.groomMother}
+                    Putra dari Bapak <strong style={{ color: ink }}>{c.groomFather}</strong> &amp; Ibu{' '}
+                    <strong style={{ color: ink }}>{c.groomMother}</strong>
                   </p>
                 )}
                 {c.groomBio && (
-                  <p className="text-xs leading-relaxed pt-1" style={{ color: ink }}>
+                  <p className="text-xs leading-relaxed pt-1 border-t" style={{ color: ink, borderColor: rule }}>
                     {c.groomBio}
                   </p>
                 )}
@@ -614,7 +733,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                     href={groomIg.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs pt-1 hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium pt-1 hover:underline"
                     style={{ color: cypress }}
                   >
                     <Instagram className="w-3.5 h-3.5" />
@@ -624,12 +743,22 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               </div>
             </div>
 
-            <div className="border-t" style={{ borderColor: rule }} />
+            {/* Center Monogram Rule */}
+            <div className="flex items-center gap-4">
+              <span className="flex-1 h-px" style={{ backgroundColor: rule }} />
+              <span
+                className="w-11 h-11 rounded-full border flex items-center justify-center text-sm italic font-medium"
+                style={{ borderColor: brass, color: brass, fontFamily: displayFont, backgroundColor: paper }}
+              >
+                {groomInitial}&amp;{brideInitial}
+              </span>
+              <span className="flex-1 h-px" style={{ backgroundColor: rule }} />
+            </div>
 
-            {/* Bride: Text Left, Photo Right (Staggered Symmetry) */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-              <div className="sm:col-span-7 space-y-2 sm:text-right order-2 sm:order-1">
-                <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
+            {/* Bride Spread */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+              <div className="sm:col-span-7 space-y-2.5 sm:text-right order-2 sm:order-1">
+                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
                   Mempelai Wanita
                 </p>
                 <h3
@@ -638,13 +767,14 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 >
                   {c.brideFullName || c.brideName}
                 </h3>
-                {(c.brideFather || c.brideMother) && (
+                {hasAny(['parents']) && (c.brideFather || c.brideMother) && (
                   <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                    Putri dari Bapak {c.brideFather} &amp; Ibu {c.brideMother}
+                    Putri dari Bapak <strong style={{ color: ink }}>{c.brideFather}</strong> &amp; Ibu{' '}
+                    <strong style={{ color: ink }}>{c.brideMother}</strong>
                   </p>
                 )}
                 {c.brideBio && (
-                  <p className="text-xs leading-relaxed pt-1" style={{ color: ink }}>
+                  <p className="text-xs leading-relaxed pt-1 border-t" style={{ color: ink, borderColor: rule }}>
                     {c.brideBio}
                   </p>
                 )}
@@ -653,7 +783,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                     href={brideIg.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs pt-1 hover:underline sm:ml-auto"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium pt-1 hover:underline sm:ml-auto"
                     style={{ color: cypress }}
                   >
                     <Instagram className="w-3.5 h-3.5" />
@@ -677,36 +807,30 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
           </section>
         )}
 
-        {/* 04. VENUE PANORAMA & EDITORIAL AGENDA LEDGER */}
-        {showSection('event') && (
+        {/* ==================== 04. AGENDA ACARA, PETA & DRESS CODE ==================== */}
+        {hasAny(['ceremony', 'reception', 'location', 'maps']) && (
           <section id="riv-event" className="space-y-6">
-            <div className="flex items-baseline justify-between border-b pb-3" style={{ borderColor: rule }}>
+            <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
               <div>
-                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
+                <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   02 · Agenda Acara
                 </p>
-                <h2
-                  className="text-3xl font-medium mt-0.5"
-                  style={{ fontFamily: displayFont, color: ink }}
-                >
+                <h2 className="text-3xl sm:text-4xl font-medium mt-0.5" style={{ fontFamily: displayFont, color: ink }}>
                   Jadwal &amp; Lokasi
                 </h2>
               </div>
             </div>
 
-            <figure
-              className="border p-2"
-              style={{ backgroundColor: paper, borderColor: rule }}
-            >
+            <figure className="border p-2.5" style={{ backgroundColor: paper, borderColor: rule }}>
               <div className="aspect-[16/9] overflow-hidden">
                 <SafeImage
                   src={venuePhoto}
-                  alt={c.ceremonyVenue || 'Venue Pernikahan'}
+                  alt={c.ceremonyVenue || 'Lokasi Pernikahan'}
                   className="w-full h-full object-cover"
                 />
               </div>
               <figcaption
-                className="pt-2 flex items-center justify-between text-[10px] tracking-[0.16em] uppercase"
+                className="pt-2.5 flex items-center justify-between text-[10px] tracking-[0.18em] uppercase"
                 style={{ color: muted }}
               >
                 <span>Plate II · The Venue</span>
@@ -714,182 +838,221 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               </figcaption>
             </figure>
 
-            {/* Printed Ledger Rows */}
-            <div
-              className="border divide-y"
-              style={{ backgroundColor: paper, borderColor: rule }}
-            >
+            {/* Dual Editorial Ticket Schedule */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
                 {
-                  index: 'I',
+                  enabled: hasAny(['ceremony']),
+                  num: 'Sesi I',
                   title: c.ceremonyTitle || 'Akad Nikah',
                   date: ceremonyDateLabel,
+                  dateRaw: c.ceremonyDate,
                   time: c.ceremonyTime,
                   venue: c.ceremonyVenue,
                   address: c.ceremonyAddress,
                 },
                 {
-                  index: 'II',
+                  enabled: hasAny(['reception']),
+                  num: 'Sesi II',
                   title: c.receptionTitle || 'Resepsi Pernikahan',
                   date: receptionDateLabel,
+                  dateRaw: c.receptionDate || c.ceremonyDate,
                   time: c.receptionTime,
                   venue: c.receptionVenue || c.ceremonyVenue,
                   address: c.receptionAddress || c.ceremonyAddress,
                 },
-              ].map((evt) => (
-                <div
-                  key={evt.index}
-                  className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-12 gap-4"
-                  style={{ borderColor: rule }}
-                >
-                  <div className="sm:col-span-4 space-y-1">
-                    <p
-                      className="text-[10px] tracking-[0.22em] uppercase"
-                      style={{ color: brass }}
-                    >
-                      Sesi {evt.index}
-                    </p>
-                    <p
-                      className="text-xl font-medium tabular-nums"
-                      style={{ fontFamily: displayFont, color: cypress }}
-                    >
-                      {evt.time}
-                    </p>
-                    <p className="text-[11px]" style={{ color: muted }}>
-                      {evt.date}
-                    </p>
-                  </div>
-                  <div className="sm:col-span-8 space-y-2">
-                    <h3
-                      className="text-2xl font-medium"
-                      style={{ fontFamily: displayFont, color: ink }}
-                    >
-                      {evt.title}
-                    </h3>
-                    <p className="text-xs leading-relaxed" style={{ color: ink }}>
-                      <strong>{evt.venue}</strong>
-                      {evt.address ? ` — ${evt.address}` : ''}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] font-medium">
-                      {c.mapsUrl && (
+              ]
+                .filter((e) => e.enabled)
+                .map((evt) => (
+                  <div
+                    key={evt.num}
+                    className="border p-5 flex flex-col justify-between space-y-4"
+                    style={{ backgroundColor: paper, borderColor: rule }}
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: rule }}>
+                        <span className="text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
+                          {evt.num}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums" style={{ color: cypress }}>
+                          <Clock className="w-3.5 h-3.5" />
+                          {evt.time}
+                        </span>
+                      </div>
+                      <h3 className="text-2xl font-medium" style={{ fontFamily: displayFont, color: ink }}>
+                        {evt.title}
+                      </h3>
+                      <p className="text-xs font-medium" style={{ color: cypress }}>
+                        {evt.date}
+                      </p>
+                      <div className="text-xs leading-relaxed space-y-0.5" style={{ color: muted }}>
+                        <p className="font-semibold" style={{ color: ink }}>
+                          {evt.venue}
+                        </p>
+                        {evt.address && <p>{evt.address}</p>}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-3 border-t text-[11px] font-medium" style={{ borderColor: rule }}>
+                      {c.mapsUrl && hasAny(['maps', 'location']) && (
                         <a
                           href={c.mapsUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 border-b pb-0.5 hover:opacity-75"
-                          style={{ color: cypress, borderColor: cypress }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 border hover:opacity-80"
+                          style={{ borderColor: cypress, color: cypress }}
                         >
                           <MapPin className="w-3.5 h-3.5" />
-                          <span>Petunjuk Arah</span>
+                          <span>Peta</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
                       <a
                         href={buildGoogleCalendarUrl({
-                          title: `${evt.title} — ${c.groomName} & ${c.brideName}`,
-                          dateRaw: c.ceremonyDate,
+                          title: `${evt.title} — ${coupleTitle}`,
+                          dateRaw: evt.dateRaw,
+                          fallbackIso: c.weddingDateIso,
                           venue: `${evt.venue}, ${evt.address}`,
-                          details: `Undangan Pernikahan ${c.groomName} & ${c.brideName}`,
+                          details: `Undangan Pernikahan ${coupleTitle}`,
                         })}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 border-b pb-0.5 hover:opacity-75"
-                        style={{ color: brass, borderColor: brass }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 border hover:opacity-80"
+                        style={{ borderColor: rule, color: brass }}
                       >
                         <Calendar className="w-3.5 h-3.5" />
-                        <span>Simpan Kalender</span>
+                        <span>Kalender</span>
                       </a>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+            </div>
+
+            {/* Dress Code / Guest Color Palette Strip */}
+            <div
+              className="border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              style={{ backgroundColor: linen, borderColor: rule }}
+            >
+              <div>
+                <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
+                  Panduan Busana (Dress Code)
+                </p>
+                <p className="text-xs mt-0.5" style={{ color: ink }}>
+                  Nuansa hangat alabaster, champagne, hijau cypress, dan sentuhan kuningan lembut.
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5 shrink-0">
+                {DRESS_CODE_SWATCHES.map((sw) => (
+                  <div key={sw.name} className="text-center">
+                    <span
+                      className="block w-7 h-7 rounded-full border border-black/15 mx-auto"
+                      style={{ backgroundColor: sw.hex }}
+                      title={sw.name}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           </section>
         )}
 
-        {/* 05. LOVE STORY — MONOGRAPH CHAPTER INDEX */}
-        {showSection('love_story') && stories.length > 0 && (
-          <section id="riv-story" className="space-y-6">
-            <div className="flex items-baseline justify-between border-b pb-3" style={{ borderColor: rule }}>
+        {/* ==================== 05. KRONOLOGI KISAH CINTA (PHOTO-BACKED) ==================== */}
+        {hasAny(['love_story']) && stories.length > 0 && (
+          <section id="riv-story" className="space-y-7">
+            <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
               <div>
-                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
+                <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   03 · Kronologi
                 </p>
-                <h2
-                  className="text-3xl font-medium mt-0.5"
-                  style={{ fontFamily: displayFont, color: ink }}
-                >
+                <h2 className="text-3xl sm:text-4xl font-medium mt-0.5" style={{ fontFamily: displayFont, color: ink }}>
                   Jejak Perjalanan Kami
                 </h2>
               </div>
             </div>
 
-            <div className="divide-y border-b" style={{ borderColor: rule }}>
-              {stories.map((item, idx) => (
-                <div
-                  key={item.id || idx}
-                  className="py-5 grid grid-cols-12 gap-4 items-start"
-                  style={{ borderColor: rule }}
-                >
-                  <div className="col-span-3 sm:col-span-2">
-                    <p
-                      className="text-2xl font-medium tabular-nums"
-                      style={{ fontFamily: displayFont, color: brass }}
+            <div className="space-y-5">
+              {stories.map((item, idx) => {
+                const storyImg = item.photoUrl || storyFallbackPhotos[idx % storyFallbackPhotos.length];
+                const isEven = idx % 2 === 1;
+                return (
+                  <div
+                    key={item.id || idx}
+                    className="border p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center"
+                    style={{ backgroundColor: paper, borderColor: rule }}
+                  >
+                    <div
+                      className={`sm:col-span-5 aspect-[4/3] overflow-hidden border ${
+                        isEven ? 'sm:order-2' : ''
+                      }`}
+                      style={{ borderColor: rule }}
                     >
-                      {String(idx + 1).padStart(2, '0')}
-                    </p>
-                    <p className="text-[10px] tracking-wider tabular-nums" style={{ color: muted }}>
-                      {item.year}
-                    </p>
-                  </div>
-                  <div className="col-span-9 sm:col-span-10 space-y-1">
-                    <h3
-                      className="text-xl font-medium"
-                      style={{ fontFamily: displayFont, color: ink }}
+                      <SafeImage
+                        src={storyImg}
+                        alt={item.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div
+                      className={`sm:col-span-7 space-y-2 ${isEven ? 'sm:order-1 sm:text-right' : ''}`}
                     >
-                      {item.title}
-                    </h3>
-                    <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                      {item.description}
-                    </p>
+                      <div
+                        className={`flex items-baseline gap-2.5 ${isEven ? 'sm:justify-end' : ''}`}
+                      >
+                        <span
+                          className="text-2xl font-medium tabular-nums"
+                          style={{ fontFamily: displayFont, color: brass }}
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="text-[10px] tracking-[0.22em] uppercase tabular-nums" style={{ color: muted }}>
+                          {item.year}
+                        </span>
+                      </div>
+                      <h3 className="text-2xl font-medium" style={{ fontFamily: displayFont, color: ink }}>
+                        {item.title}
+                      </h3>
+                      <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                        {item.description}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
 
-        {/* 06. GALLERY — CURATED CONTACT SHEET */}
-        {showSection('gallery') && (
+        {/* ==================== 06. GALERI ARSIP VISUAL ==================== */}
+        {hasAny(['gallery']) && (
           <section id="riv-gallery" className="space-y-6">
-            <div className="flex items-baseline justify-between border-b pb-3" style={{ borderColor: rule }}>
+            <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
               <div>
-                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
+                <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   04 · Arsip Visual
                 </p>
-                <h2
-                  className="text-3xl font-medium mt-0.5"
-                  style={{ fontFamily: displayFont, color: ink }}
-                >
+                <h2 className="text-3xl sm:text-4xl font-medium mt-0.5" style={{ fontFamily: displayFont, color: ink }}>
                   Galeri Momen
                 </h2>
               </div>
+              <span className="text-[10px] tracking-[0.18em] uppercase tabular-nums" style={{ color: muted }}>
+                {gallery.length} Foto
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
               {gallery.map((photo, idx) => (
                 <button
                   key={`${photo}-${idx}`}
                   type="button"
-                  onClick={() => setLightboxUrl(photo)}
-                  className={`group text-left border p-2 transition-colors ${
-                    idx === 0 ? 'col-span-2' : ''
+                  onClick={() => setLightboxIdx(idx)}
+                  className={`group text-left border p-2 transition-colors cursor-pointer ${
+                    idx === 0 ? 'col-span-2 sm:col-span-3' : ''
                   }`}
                   style={{ backgroundColor: paper, borderColor: rule }}
                 >
                   <div
                     className={`w-full overflow-hidden ${
-                      idx === 0 ? 'aspect-[16/10]' : 'aspect-[4/5]'
+                      idx === 0 ? 'aspect-[16/9]' : 'aspect-[4/5]'
                     }`}
                   >
                     <SafeImage
@@ -899,7 +1062,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                     />
                   </div>
                   <p
-                    className="pt-1.5 text-[10px] tracking-[0.16em] uppercase tabular-nums"
+                    className="pt-1.5 text-[10px] tracking-[0.18em] uppercase tabular-nums"
                     style={{ color: muted }}
                   >
                     Fig. {String(idx + 1).padStart(2, '0')}
@@ -910,21 +1073,19 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
           </section>
         )}
 
-        {/* 07. DIGITAL GIFT — PERFORATED STATIONERY VOUCHERS */}
-        {showSection('gift') && accounts.length > 0 && (
+        {/* ==================== 07. AMPLOP DIGITAL & TANDA KASIH ==================== */}
+        {hasAny(['gift']) && (accounts.length > 0 || c.giftNote) && (
           <section id="riv-gift" className="space-y-6">
-            <div className="flex items-baseline justify-between border-b pb-3" style={{ borderColor: rule }}>
+            <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
               <div>
-                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
+                <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   05 · Tanda Kasih
                 </p>
-                <h2
-                  className="text-3xl font-medium mt-0.5"
-                  style={{ fontFamily: displayFont, color: ink }}
-                >
+                <h2 className="text-3xl sm:text-4xl font-medium mt-0.5" style={{ fontFamily: displayFont, color: ink }}>
                   Amplop Digital
                 </h2>
               </div>
+              <Gift className="w-5 h-5" style={{ color: brass }} />
             </div>
 
             <p className="text-xs leading-relaxed" style={{ color: muted }}>
@@ -932,81 +1093,105 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 'Kehadiran dan doa restu Anda adalah hadiah terindah bagi kami. Namun apabila bermaksud memberikan tanda kasih, dapat disalurkan melalui rekening berikut.'}
             </p>
 
-            <div className="space-y-3">
-              {accounts.map((acc) => {
-                const isCopied = copiedId === acc.id;
-                return (
-                  <div
-                    key={acc.id}
-                    className="border border-dashed p-5 flex flex-wrap items-center justify-between gap-4"
-                    style={{ backgroundColor: paper, borderColor: brass }}
-                  >
-                    <div>
-                      <p
-                        className="text-[10px] tracking-[0.22em] uppercase"
-                        style={{ color: brass }}
-                      >
-                        {acc.bankName}
-                      </p>
-                      <p
-                        className="text-xl font-mono font-semibold tabular-nums mt-0.5"
-                        style={{ color: ink }}
-                      >
-                        {acc.accountNumber}
-                      </p>
-                      <p className="text-xs mt-0.5" style={{ color: muted }}>
-                        a.n. {acc.accountHolder}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(acc.id, acc.accountNumber)}
-                      className="px-4 py-2 text-[11px] font-semibold tracking-[0.14em] uppercase inline-flex items-center gap-1.5 border transition-colors"
-                      style={{
-                        borderColor: isCopied ? cypress : rule,
-                        backgroundColor: isCopied ? cypress : 'transparent',
-                        color: isCopied ? '#FAF8F4' : cypress,
-                      }}
+            {accounts.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {accounts.map((acc) => {
+                  const isCopied = copiedId === acc.id;
+                  return (
+                    <div
+                      key={acc.id}
+                      className="border border-dashed p-5 flex flex-col justify-between gap-4"
+                      style={{ backgroundColor: paper, borderColor: brass }}
                     >
-                      {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{isCopied ? 'Tersalin' : 'Salin'}</span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                      <div>
+                        <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
+                          {acc.bankName}
+                        </p>
+                        <p
+                          className="text-xl font-mono font-semibold tabular-nums mt-1 break-all"
+                          style={{ color: ink }}
+                        >
+                          {acc.accountNumber}
+                        </p>
+                        <p className="text-xs mt-1" style={{ color: muted }}>
+                          a.n. {acc.accountHolder}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(acc.id, acc.accountNumber)}
+                        className="w-full py-2 text-[11px] font-semibold tracking-[0.14em] uppercase inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer"
+                        style={{
+                          borderColor: isCopied ? cypress : rule,
+                          backgroundColor: isCopied ? cypress : 'transparent',
+                          color: isCopied ? '#FAF8F4' : cypress,
+                        }}
+                      >
+                        {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{isCopied ? 'Nomor Tersalin' : 'Salin Nomor Rekening'}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         )}
 
-        {/* 08. RSVP POSTCARD & GUESTBOOK */}
-        {(showSection('rsvp') || showSection('wishes')) && (
+        {/* ==================== 08. RSVP, STATISTIK & DOA RESTU ==================== */}
+        {hasAny(['rsvp', 'wishes', 'guestbook']) && (
           <section id="riv-rsvp" className="space-y-8">
-            <div className="flex items-baseline justify-between border-b pb-3" style={{ borderColor: rule }}>
+            <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
               <div>
-                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
+                <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   06 · Balas Undangan
                 </p>
-                <h2
-                  className="text-3xl font-medium mt-0.5"
-                  style={{ fontFamily: displayFont, color: ink }}
-                >
+                <h2 className="text-3xl sm:text-4xl font-medium mt-0.5" style={{ fontFamily: displayFont, color: ink }}>
                   RSVP &amp; Doa Restu
                 </h2>
               </div>
             </div>
 
-            {showSection('rsvp') && (
+            {/* Live Attendance & Wishes Summary Strip */}
+            <div
+              className="grid grid-cols-3 border text-center divide-x"
+              style={{ backgroundColor: paper, borderColor: rule }}
+            >
+              {[
+                { label: 'Hadir', value: wishStats.attending, color: cypress },
+                { label: 'Berhalangan', value: wishStats.declined, color: brass },
+                { label: 'Total Ucapan', value: wishStats.total, color: ink },
+              ].map((stat) => (
+                <div key={stat.label} className="py-3.5 px-2" style={{ borderColor: rule }}>
+                  <p
+                    className="text-2xl sm:text-3xl font-medium tabular-nums"
+                    style={{ fontFamily: displayFont, color: stat.color }}
+                  >
+                    {stat.value}
+                  </p>
+                  <p className="text-[10px] tracking-[0.18em] uppercase mt-0.5" style={{ color: muted }}>
+                    {stat.label}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {hasAny(['rsvp']) && (
               <form
                 onSubmit={handleRsvp}
                 className="border p-5 sm:p-7 space-y-5 text-xs"
                 style={{ backgroundColor: paper, borderColor: rule }}
               >
+                <div className="flex items-center gap-2 border-b pb-3" style={{ borderColor: rule }}>
+                  <Users className="w-4 h-4" style={{ color: brass }} />
+                  <p className="text-[11px] font-semibold tracking-[0.18em] uppercase" style={{ color: ink }}>
+                    Kartu Konfirmasi Kehadiran
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
-                    <label
-                      className="block text-[10px] tracking-[0.18em] uppercase mb-1"
-                      style={{ color: muted }}
-                    >
+                    <label className="block text-[10px] tracking-[0.18em] uppercase mb-1" style={{ color: muted }}>
                       Nama Lengkap
                     </label>
                     <input
@@ -1019,10 +1204,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                     />
                   </div>
                   <div>
-                    <label
-                      className="block text-[10px] tracking-[0.18em] uppercase mb-1"
-                      style={{ color: muted }}
-                    >
+                    <label className="block text-[10px] tracking-[0.18em] uppercase mb-1" style={{ color: muted }}>
                       No. WhatsApp
                     </label>
                     <input
@@ -1036,19 +1218,14 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                   <div>
-                    <label
-                      className="block text-[10px] tracking-[0.18em] uppercase mb-1"
-                      style={{ color: muted }}
-                    >
-                      Konfirmasi Kehadiran
+                    <label className="block text-[10px] tracking-[0.18em] uppercase mb-1" style={{ color: muted }}>
+                      Status Kehadiran
                     </label>
                     <select
                       value={rsvpStatus}
-                      onChange={(e) =>
-                        setRsvpStatus(e.target.value as 'attending' | 'not_attending')
-                      }
+                      onChange={(e) => setRsvpStatus(e.target.value as 'attending' | 'not_attending')}
                       className="w-full py-2 bg-transparent border-b outline-none"
                       style={{ borderColor: rule, color: ink }}
                     >
@@ -1056,12 +1233,24 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                       <option value="not_attending">Berhalangan Hadir</option>
                     </select>
                   </div>
+                  <div>
+                    <label className="block text-[10px] tracking-[0.18em] uppercase mb-1" style={{ color: muted }}>
+                      Sesi Acara
+                    </label>
+                    <select
+                      value={rsvpSession}
+                      onChange={(e) => setRsvpSession(e.target.value)}
+                      className="w-full py-2 bg-transparent border-b outline-none"
+                      style={{ borderColor: rule, color: ink }}
+                    >
+                      <option value="Akad & Resepsi">Akad &amp; Resepsi</option>
+                      <option value="Akad Nikah">Akad Nikah</option>
+                      <option value="Resepsi">Resepsi</option>
+                    </select>
+                  </div>
                   {rsvpStatus === 'attending' && (
                     <div>
-                      <label
-                        className="block text-[10px] tracking-[0.18em] uppercase mb-1"
-                        style={{ color: muted }}
-                      >
+                      <label className="block text-[10px] tracking-[0.18em] uppercase mb-1" style={{ color: muted }}>
                         Jumlah Tamu
                       </label>
                       <input
@@ -1078,17 +1267,14 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 </div>
 
                 <div>
-                  <label
-                    className="block text-[10px] tracking-[0.18em] uppercase mb-1"
-                    style={{ color: muted }}
-                  >
-                    Catatan
+                  <label className="block text-[10px] tracking-[0.18em] uppercase mb-1" style={{ color: muted }}>
+                    Pesan Tambahan
                   </label>
                   <textarea
                     rows={2}
                     value={rsvpMessage}
                     onChange={(e) => setRsvpMessage(e.target.value)}
-                    placeholder="Pesan singkat untuk mempelai (opsional)"
+                    placeholder="Tuliskan pesan singkat untuk mempelai (opsional)"
                     className="w-full py-2 bg-transparent border-b outline-none resize-none"
                     style={{ borderColor: rule, color: ink }}
                   />
@@ -1104,18 +1290,28 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 <button
                   type="submit"
                   disabled={rsvpBusy}
-                  className="w-full py-3 text-xs font-semibold tracking-[0.18em] uppercase inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="w-full py-3 text-xs font-semibold tracking-[0.18em] uppercase inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
                   style={{ backgroundColor: cypress, color: '#FAF8F4' }}
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>{rsvpBusy ? 'Mengirim…' : 'Kirim Konfirmasi'}</span>
+                  <span>{rsvpBusy ? 'Mengirim…' : 'Kirim Konfirmasi RSVP'}</span>
                 </button>
               </form>
             )}
 
-            {showSection('wishes') && (
+            {hasAny(['wishes', 'guestbook']) && (
               <div className="space-y-5">
-                <form onSubmit={handleWish} className="space-y-4 text-xs">
+                <form
+                  onSubmit={handleWish}
+                  className="border p-5 space-y-4 text-xs"
+                  style={{ backgroundColor: paper, borderColor: rule }}
+                >
+                  <div className="flex items-center gap-2 border-b pb-2.5" style={{ borderColor: rule }}>
+                    <Sparkles className="w-4 h-4" style={{ color: brass }} />
+                    <p className="text-[11px] font-semibold tracking-[0.18em] uppercase" style={{ color: ink }}>
+                      Buku Tamu &amp; Ucapan
+                    </p>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <input
                       type="text"
@@ -1129,7 +1325,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                       type="text"
                       value={wishRelation}
                       onChange={(e) => setWishRelation(e.target.value)}
-                      placeholder="Kerabat / Sahabat"
+                      placeholder="Kerabat / Sahabat / Rekan"
                       className="w-full py-2 bg-transparent border-b outline-none"
                       style={{ borderColor: rule, color: ink }}
                     />
@@ -1145,7 +1341,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                   <button
                     type="submit"
                     disabled={wishBusy || !wishName.trim() || !wishText.trim()}
-                    className="px-5 py-2.5 border text-[11px] font-semibold tracking-[0.16em] uppercase disabled:opacity-50"
+                    className="px-5 py-2.5 border text-[11px] font-semibold tracking-[0.16em] uppercase disabled:opacity-50 cursor-pointer"
                     style={{ borderColor: cypress, color: cypress }}
                   >
                     {wishSent ? 'Ucapan Terkirim' : 'Kirim Doa Restu'}
@@ -1154,31 +1350,46 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
 
                 <div className="divide-y border-t border-b" style={{ borderColor: rule }}>
                   {wishes.length === 0 ? (
-                    <p className="py-5 text-xs text-center" style={{ color: muted }}>
+                    <p className="py-6 text-xs text-center" style={{ color: muted }}>
                       Jadilah yang pertama menuliskan doa restu.
                     </p>
                   ) : (
-                    wishes.map((w) => (
-                      <div key={w.id} className="py-4 space-y-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span
-                            className="text-base font-medium"
-                            style={{ fontFamily: displayFont, color: ink }}
-                          >
-                            {w.authorName}
-                          </span>
-                          <span
-                            className="text-[10px] tracking-[0.16em] uppercase"
-                            style={{ color: brass }}
-                          >
-                            {w.relation || 'Tamu'}
-                          </span>
+                    wishes.map((w) => {
+                      const badgeText =
+                        w.attendanceBadge === 'attending'
+                          ? 'Hadir'
+                          : w.attendanceBadge === 'not_attending'
+                            ? 'Berhalangan'
+                            : 'Menunggu';
+                      return (
+                        <div key={w.id} className="py-4 space-y-1.5">
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <div className="flex items-baseline gap-2">
+                              <span
+                                className="text-lg font-medium"
+                                style={{ fontFamily: displayFont, color: ink }}
+                              >
+                                {w.authorName}
+                              </span>
+                              <span className="text-[10px] tracking-[0.14em] uppercase" style={{ color: muted }}>
+                                · {w.relation || 'Tamu'}
+                              </span>
+                            </div>
+                            <span
+                              className="text-[10px] tracking-[0.16em] uppercase font-medium"
+                              style={{
+                                color: w.attendanceBadge === 'attending' ? cypress : brass,
+                              }}
+                            >
+                              {badgeText}
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                            {w.message}
+                          </p>
                         </div>
-                        <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                          {w.message}
-                        </p>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -1186,35 +1397,114 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
           </section>
         )}
 
-        {/* 09. CLOSING COLOPHON */}
-        <footer className="pt-8 border-t text-center space-y-3" style={{ borderColor: rule }}>
-          <p className="text-xs leading-relaxed max-w-md mx-auto" style={{ color: muted }}>
-            {c.closingMessage ||
-              'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.'}
-          </p>
-          <p
-            className="text-3xl sm:text-4xl font-medium"
-            style={{ fontFamily: displayFont, color: ink }}
-          >
-            {c.groomName} <span className="italic" style={{ color: brass }}>&amp;</span>{' '}
-            {c.brideName}
-          </p>
-          <p
-            className="text-[10px] tracking-[0.24em] uppercase pt-2"
-            style={{ color: muted }}
-          >
-            Maison Riviera Edition · {formatIssueDate(c.ceremonyDate)}
-          </p>
-        </footer>
+        {/* ==================== 09. TIKET QR CHECK-IN & BAGIKAN ==================== */}
+        {hasAny(['qrcode', 'whatsapp_share']) && (
+          <section id="riv-pass" className="space-y-6">
+            <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
+              <div>
+                <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
+                  07 · Akses Tamu
+                </p>
+                <h2 className="text-3xl sm:text-4xl font-medium mt-0.5" style={{ fontFamily: displayFont, color: ink }}>
+                  Tiket &amp; Bagikan Undangan
+                </h2>
+              </div>
+              <QrCode className="w-5 h-5" style={{ color: brass }} />
+            </div>
+
+            <div
+              className="border p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center"
+              style={{ backgroundColor: paper, borderColor: rule }}
+            >
+              {hasAny(['qrcode']) && (
+                <div className="sm:col-span-5 flex flex-col items-center text-center sm:border-r sm:pr-5" style={{ borderColor: rule }}>
+                  <div className="p-2.5 border bg-white" style={{ borderColor: rule }}>
+                    {qrDataUrl ? (
+                      <img
+                        src={qrDataUrl}
+                        alt="QR Code Undangan Tamu"
+                        className="w-36 h-36 object-contain"
+                      />
+                    ) : (
+                      <div className="w-36 h-36 flex items-center justify-center text-[11px]" style={{ color: muted }}>
+                        Membuat QR…
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-[10px] tracking-[0.2em] uppercase mt-2.5" style={{ color: brass }}>
+                    Boarding Check-In
+                  </p>
+                  <p className="text-sm font-medium mt-0.5" style={{ fontFamily: displayFont, color: ink }}>
+                    {guestName || 'Tamu Undangan'}
+                  </p>
+                </div>
+              )}
+
+              {hasAny(['whatsapp_share']) && (
+                <div className={`${hasAny(['qrcode']) ? 'sm:col-span-7' : 'sm:col-span-12'} space-y-3`}>
+                  <div className="flex items-center gap-1.5 text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Bagikan Tautan Undangan</span>
+                  </div>
+                  <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                    Simpan tiket QR ini untuk registrasi kedatangan di lokasi acara, atau bagikan tautan
+                    undangan resmi kepada keluarga dan kerabat.
+                  </p>
+                  <div className="flex flex-wrap gap-2.5 pt-1">
+                    <a
+                      href={waShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-[11px] font-semibold tracking-[0.14em] uppercase"
+                      style={{ backgroundColor: cypress, color: '#FAF8F4' }}
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Bagikan WhatsApp</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('invite-link', invitationUrl)}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 border text-[11px] font-semibold tracking-[0.14em] uppercase cursor-pointer"
+                      style={{ borderColor: rule, color: ink }}
+                    >
+                      {copiedId === 'invite-link' ? (
+                        <Check className="w-3.5 h-3.5" style={{ color: cypress }} />
+                      ) : (
+                        <Link2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{copiedId === 'invite-link' ? 'Tautan Tersalin' : 'Salin Tautan'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* ==================== 10. CLOSING COLOPHON ==================== */}
+        {hasAny(['closing']) && (
+          <footer className="pt-10 border-t-2 text-center space-y-3" style={{ borderColor: ink }}>
+            <p className="text-xs leading-relaxed max-w-md mx-auto" style={{ color: muted }}>
+              {c.closingMessage ||
+                'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.'}
+            </p>
+            <p className="text-3xl sm:text-4xl font-medium" style={{ fontFamily: displayFont, color: ink }}>
+              {c.closingSignature || coupleTitle}
+            </p>
+            <p className="text-[10px] tracking-[0.26em] uppercase pt-2" style={{ color: muted }}>
+              Maison Riviera Edition · {formatIssueDate(c.ceremonyDate, c.weddingDateIso)}
+            </p>
+          </footer>
+        )}
       </article>
 
-      {/* Quiet Editorial Bottom Navigation Bar */}
+      {/* Bottom Editorial Index Dock */}
       <nav
         aria-label="Navigasi undangan"
         className={`${isPreview ? 'sticky' : 'fixed'} bottom-0 inset-x-0 z-20 border-t`}
         style={{ backgroundColor: 'rgba(252, 251, 248, 0.96)', borderColor: rule }}
       >
-        <div className="max-w-xl mx-auto px-4 h-12 flex items-center justify-between text-[10px] tracking-[0.16em] uppercase">
+        <div className="max-w-2xl mx-auto px-4 h-12 flex items-center justify-between text-[10px] tracking-[0.16em] uppercase">
           {[
             { id: 'riv-hero', label: 'Sampul' },
             { id: 'riv-couple', label: 'Mempelai' },
@@ -1226,7 +1516,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               key={nav.id}
               type="button"
               onClick={() => scrollToId(nav.id)}
-              className="font-medium hover:opacity-70 whitespace-nowrap"
+              className="font-medium hover:opacity-70 whitespace-nowrap cursor-pointer"
               style={{ color: ink }}
             >
               {nav.label}
@@ -1235,26 +1525,57 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         </div>
       </nav>
 
-      {/* Lightbox */}
-      {lightboxUrl && (
+      {/* Lightbox with Prev / Next */}
+      {lightboxIdx !== null && gallery[lightboxIdx] && (
         <div
-          className="fixed inset-0 z-50 bg-[#141715]/92 flex items-center justify-center p-4"
-          onClick={() => setLightboxUrl(null)}
+          className="fixed inset-0 z-50 bg-[#141715]/94 flex items-center justify-center p-4"
+          onClick={() => setLightboxIdx(null)}
         >
           <button
             type="button"
-            onClick={() => setLightboxUrl(null)}
-            className="absolute top-4 right-4 p-2 text-white/90 hover:text-white"
+            onClick={() => setLightboxIdx(null)}
+            className="absolute top-4 right-4 p-2 text-white/90 hover:text-white cursor-pointer"
             aria-label="Tutup foto"
           >
             <X className="w-6 h-6" />
           </button>
-          <img
-            src={lightboxUrl}
-            alt="Pratinjau galeri"
-            referrerPolicy="no-referrer"
-            className="max-h-[88vh] max-w-[92vw] object-contain"
-          />
+          {gallery.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIdx((lightboxIdx - 1 + gallery.length) % gallery.length);
+                }}
+                aria-label="Foto sebelumnya"
+                className="absolute left-3 sm:left-6 p-2 text-white/80 hover:text-white cursor-pointer"
+              >
+                <ChevronLeft className="w-7 h-7" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIdx((lightboxIdx + 1) % gallery.length);
+                }}
+                aria-label="Foto berikutnya"
+                className="absolute right-3 sm:right-6 p-2 text-white/80 hover:text-white cursor-pointer"
+              >
+                <ChevronRight className="w-7 h-7" />
+              </button>
+            </>
+          )}
+          <div className="flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={gallery[lightboxIdx]}
+              alt={`Arsip foto ${lightboxIdx + 1}`}
+              referrerPolicy="no-referrer"
+              className="max-h-[82vh] max-w-[90vw] object-contain"
+            />
+            <p className="text-[11px] tracking-[0.22em] uppercase text-white/75 tabular-nums">
+              Fig. {String(lightboxIdx + 1).padStart(2, '0')} / {String(gallery.length).padStart(2, '0')}
+            </p>
+          </div>
         </div>
       )}
     </div>

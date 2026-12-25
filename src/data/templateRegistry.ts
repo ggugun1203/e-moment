@@ -27,8 +27,164 @@ export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
   'Cultural Heritage': 'Adat Nusantara',
 };
 
+export type TemplateStyleGroupId =
+  | 'free-simple'
+  | 'editorial-modern'
+  | 'carousel-gallery'
+  | 'misty-highland'
+  | 'garden-butterfly'
+  | 'floral-botanical'
+  | 'classic-luxury-rustic'
+  | 'heritage-islamic';
+
+export interface TemplateStyleGroupMeta {
+  id: TemplateStyleGroupId;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export const TEMPLATE_STYLE_GROUPS: TemplateStyleGroupMeta[] = [
+  {
+    id: 'free-simple',
+    label: 'Koleksi Gratis & Simpel',
+    shortLabel: 'Gratis & Simpel',
+    description: 'Lima desain bersih, ringan, dan siap pakai tanpa biaya langganan.',
+  },
+  {
+    id: 'editorial-modern',
+    label: 'Editorial & Modern',
+    shortLabel: 'Editorial & Modern',
+    description: 'Gaya majalah cetak, Korean romance, dan full-bleed kontemporer.',
+  },
+  {
+    id: 'carousel-gallery',
+    label: 'Galeri & Carousel Foto',
+    shortLabel: 'Carousel Foto',
+    description: 'Tampilan foto sinematik terkunci dengan tumpukan kartu & galeri interaktif.',
+  },
+  {
+    id: 'misty-highland',
+    label: 'Alam & Pegunungan Berkabut',
+    shortLabel: 'Alam Berkabut',
+    description: 'Seri lanskap pegunungan, danau fjord, lembah sakura, hingga senja Alpen dengan bingkai bunga transparan.',
+  },
+  {
+    id: 'garden-butterfly',
+    label: 'Taman Bunga & Kupu-Kupu',
+    shortLabel: 'Taman Kupu-Kupu',
+    description: 'Seri taman botani romantis lengkap dengan animasi kupu-kupu yang melayang.',
+  },
+  {
+    id: 'floral-botanical',
+    label: 'Floral, Kelopak & Botani',
+    shortLabel: 'Floral & Botani',
+    description: 'Rangkaian bunga cat air, botani daun zaitun, dan animasi kelopak bunga jatuh.',
+  },
+  {
+    id: 'classic-luxury-rustic',
+    label: 'Klasik, Mewah & Rustic',
+    shortLabel: 'Klasik & Mewah',
+    description: 'Nuansa beludru emas, monokrom elegan, dan suasana alam kayu hangat.',
+  },
+  {
+    id: 'heritage-islamic',
+    label: 'Adat Nusantara & Islami',
+    shortLabel: 'Adat & Islami',
+    description: 'Motif tenun Ulos, Songket, keraton Jawa-Sunda, serta lengkung mihrab.',
+  },
+];
+
+export const SIMPLE_FREE_TEMPLATE_IDS = new Set([
+  'tpl-classic-ivory',
+  'tpl-minimalist-linen',
+  'tpl-minimal-nordic-stone',
+  'tpl-floral-rose',
+  'tpl-rustic-terracotta',
+]);
+
+const EDITORIAL_MODERN_VARIANTS = new Set([
+  'riviera-editorial',
+  'fullbleed-modern',
+  'korean-romance',
+  'editorial-magazine',
+]);
+
+const HERITAGE_ISLAMIC_VARIANTS = new Set([
+  'batak-ulos-ribbon',
+  'ivory-lantern-arch',
+  'javanese-heritage',
+  'islamic-mihrab',
+  'cultural-medallion',
+]);
+
+export function getTemplateStyleGroup(tpl: TemplateConfig): TemplateStyleGroupId {
+  if (!tpl.isPremium) return 'free-simple';
+
+  const hv = tpl.layout?.heroVariant || '';
+  const motif = tpl.decorations?.motif || '';
+
+  // Match strictly by visual series first so similar designs never split across categories
+  if (tpl.id.startsWith('tpl-carousel-') || hv.startsWith('carousel-')) {
+    return 'carousel-gallery';
+  }
+  if (hv.startsWith('misty-')) {
+    return 'misty-highland';
+  }
+  if (motif === 'garden-butterfly' || tpl.id.startsWith('tpl-garden-')) {
+    return 'garden-butterfly';
+  }
+  if (EDITORIAL_MODERN_VARIANTS.has(hv)) {
+    return 'editorial-modern';
+  }
+  if (
+    HERITAGE_ISLAMIC_VARIANTS.has(hv) ||
+    motif === 'songket-crest' ||
+    motif === 'batik-corner' ||
+    motif === 'islamic-arch' ||
+    tpl.category === 'Traditional' ||
+    tpl.category === 'Cultural Heritage' ||
+    tpl.category === 'Islamic'
+  ) {
+    return 'heritage-islamic';
+  }
+  if (
+    hv === 'sage-watercolor-deck' ||
+    hv === 'sand-botanical' ||
+    hv === 'phinisi-blush-ribbon' ||
+    hv === 'botanical-split' ||
+    motif === 'botanical-petals' ||
+    tpl.category === 'Floral' ||
+    tpl.category === 'Botanical'
+  ) {
+    return 'floral-botanical';
+  }
+  if (tpl.category === 'Modern' || tpl.category === 'Minimalist') {
+    return 'editorial-modern';
+  }
+  return 'classic-luxury-rustic';
+}
+
+export function getTemplateStyleLabel(tpl: TemplateConfig): string {
+  const group = getTemplateStyleGroup(tpl);
+  switch (group) {
+    case 'misty-highland':
+      return 'Alam Berkabut';
+    case 'garden-butterfly':
+      return 'Taman Kupu-Kupu';
+    case 'carousel-gallery':
+      return 'Carousel Foto';
+    case 'editorial-modern':
+      return 'Editorial & Modern';
+    case 'free-simple':
+      return TEMPLATE_CATEGORY_LABELS[tpl.category] || 'Simpel';
+    default:
+      return TEMPLATE_CATEGORY_LABELS[tpl.category] || tpl.category;
+  }
+}
+
 /**
- * Scalable Template Registry — 10 genuinely distinct visual & structural identities.
+ * Scalable Template Registry — curated visual & structural identities grouped cleanly by style.
  * Additional templates (50-100+) are loaded dynamically from Firestore and rendered
  * by the exact same reusable InvitationRenderer engine.
  */
@@ -36,12 +192,12 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-maison-riviera-editorial',
     name: 'Maison Riviera — Editorial Broadsheet',
-    category: 'Minimalist',
+    category: 'Modern',
     description:
       'Gaya koran & monografi cetak Mediterania serba baru: sampul masthead edisi khusus, tata letak dua kolom asimetris, jadwal acara model tiket agenda berbaris halus, arsip foto contact-sheet, amplop digital model voucher kertas, dan RSVP bergaya kartu pos.',
     thumbnail: GENERATED_ASSETS.rivieraEditorialCover,
     previewImage: GENERATED_ASSETS.rivieraEditorialCover,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#2F4A3C',
@@ -87,7 +243,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
       'Gaya editorial kekinian berlatar foto penuh di seluruh layar dengan kaca buram elegan, animasi scroll halus, tab lokasi interaktif, galeri geser modern, dan kisah bab sinematik.',
     thumbnail: GENERATED_ASSETS.luminaCoverFullbleed,
     previewImage: GENERATED_ASSETS.luminaCoverFullbleed,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#E6C6A0',
@@ -128,12 +284,12 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-korean-romance-atelier',
     name: 'Seoul Atelier — Korean Romance',
-    category: 'Minimalist',
+    category: 'Modern',
     description:
       'Gaya undangan Korea (청첩장) serba baru di setiap bagian: sampul surat hanji dengan tanggal vertikal, profil diptych lengkung bolak-balik, kalender kertas bertanda hati, jadwal linimasa udara terbuka, kisah benang sutra, dan buku tamu catatan tempel.',
     thumbnail: GENERATED_ASSETS.koreanRomanceCover,
     previewImage: GENERATED_ASSETS.koreanRomanceCover,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#9E7678',
@@ -174,7 +330,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-carousel-cinema-noir',
     name: 'Cinema Noir Reel',
-    category: 'Luxury',
+    category: 'Modern',
     description: 'Latar foto film full-screen terkunci (diam saat di-scroll) dengan animasi Ken Burns & cross-fade sinematik, kredit pemeran berjenjang, jadwal adegan kiri, dan galeri contact sheet.',
     thumbnail: GENERATED_ASSETS.carouselCinemaNoir,
     previewImage: GENERATED_ASSETS.carouselCinemaNoir,
@@ -219,11 +375,11 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-carousel-polaroid-story',
     name: 'Polaroid Travelogue',
-    category: 'Rustic',
+    category: 'Modern',
     description: 'Latar foto lembut terkunci dengan tumpukan kartu Polaroid bertape washi yang bisa diketuk, hitung mundur perangko miring, jadwal berbentuk tiket boarding pass, dan galeri papan gabus.',
     thumbnail: GENERATED_ASSETS.carouselPolaroidStory,
     previewImage: GENERATED_ASSETS.carouselPolaroidStory,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#A65E46',
@@ -354,11 +510,11 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-carousel-atelier-arch',
     name: 'Atelier Arch Roll',
-    category: 'Minimalist',
+    category: 'Modern',
     description: 'Latar foto siang hari terkunci di balik jendela kubah kaca tembus pandang, lembaran folio alabaster naik saat di-scroll, diptych pasangan kembar, dan pita galeri kubah berjalan otomatis.',
     thumbnail: GENERATED_ASSETS.carouselAtelierArch,
     previewImage: GENERATED_ASSETS.carouselAtelierArch,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#8B7349',
@@ -403,7 +559,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Tema pegunungan berkabut hijau sage dengan bingkai kubah ogee putih bersusun, ornamen pinus serta mawar burgundy-blush PNG transparan, dan kartu acara kapel pegunungan.',
     thumbnail: GENERATED_ASSETS.thumbMistySageHighland,
     previewImage: GENERATED_ASSETS.thumbMistySageHighland,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#627E6A',
@@ -627,7 +783,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Sentuhan merah muda pastel lembut berpadu garis ombak rose gold pesisir, bingkai foto dobel offset yang manis, serta bunga magnolia & peony PNG transparan.',
     thumbnail: GENERATED_ASSETS.refPhinisiBlushBg,
     previewImage: GENERATED_ASSETS.refPhinisiBlushBg,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#C26F84',
@@ -668,11 +824,11 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-botanical-magnolia-breeze',
     name: 'Magnolia Breeze Petals',
-    category: 'Botanical',
+    category: 'Floral',
     description: 'Bunga magnolia gading dan blush yang lembut berpadu dedaunan sage dengan efek kelopak bunga jatuh terus-menerus di setiap bagian.',
     thumbnail: GENERATED_ASSETS.botanicalMagnoliaBreeze,
     previewImage: GENERATED_ASSETS.botanicalMagnoliaBreeze,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#B5897C',
@@ -717,7 +873,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Rangkaian bunga melati putih segar di halaman taman teduh dengan hujan kelopak melati lembut yang melayang mulus saat digulir.',
     thumbnail: GENERATED_ASSETS.botanicalJasmineCourtyard,
     previewImage: GENERATED_ASSETS.botanicalJasmineCourtyard,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#4E7559',
@@ -803,7 +959,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-botanical-olive-blossom',
     name: 'Olive Blossom Grove',
-    category: 'Botanical',
+    category: 'Floral',
     description: 'Cabang zaitun Mediterania berpadu bunga gading keemasan di bawah cahaya hangat dengan kelopak kecil yang gugur perlahan.',
     thumbnail: GENERATED_ASSETS.botanicalOliveBlossom,
     previewImage: GENERATED_ASSETS.botanicalOliveBlossom,
@@ -848,7 +1004,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-botanical-night-camellia',
     name: 'Midnight Camellia Petals',
-    category: 'Botanical',
+    category: 'Floral',
     description: 'Hutan botani malam hijau zamrud gelap dengan bunga kamelia merah marun lembut, aksen emas antik, dan kelopak jatuh bercahaya.',
     thumbnail: GENERATED_ASSETS.botanicalMidnightCamellia,
     previewImage: GENERATED_ASSETS.botanicalMidnightCamellia,
@@ -897,7 +1053,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Taman bunga wisteria lavender yang lembut dengan animasi kupu-kupu berterbangan melintasi lengkung kanopi bunga cat air.',
     thumbnail: GENERATED_ASSETS.gardenWisteriaDream,
     previewImage: GENERATED_ASSETS.gardenWisteriaDream,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#8A6FB8',
@@ -983,11 +1139,11 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-garden-sunflower-meadow',
     name: 'Sunflower Meadow Bloom',
-    category: 'Botanical',
+    category: 'Floral',
     description: 'Hamparan bunga matahari keemasan di padang rumput ceria dengan kupu-kupu hangat yang mengepak lembut di setiap halaman.',
     thumbnail: GENERATED_ASSETS.gardenSunflowerMeadow,
     previewImage: GENERATED_ASSETS.gardenSunflowerMeadow,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#C78A2C',
@@ -1073,7 +1229,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-garden-lotus-pond',
     name: 'Moonlight Garden Butterflies',
-    category: 'Botanical',
+    category: 'Floral',
     description: 'Taman bunga malam di bawah cahaya rembulan dengan kupu-kupu emas dan aquamarine bercahaya yang melayang anggun.',
     thumbnail: GENERATED_ASSETS.gardenMoonlightTwilight,
     previewImage: GENERATED_ASSETS.gardenMoonlightTwilight,
@@ -1118,11 +1274,11 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-sakura-mist-garden',
     name: 'Sakura Mist Garden',
-    category: 'Floral',
+    category: 'Botanical',
     description: 'Lembah berkabut fajar bernuansa merah muda lembut dengan bingkai kubah lengkung sakura beraksen kelopak atas-bawah serta bunga sakura dan peoni PNG transparan yang bergoyang halus.',
     thumbnail: GENERATED_ASSETS.sakuraMistBg,
     previewImage: GENERATED_ASSETS.sakuraMistBg,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#B56E7E',
@@ -1166,7 +1322,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Pegunungan berkabut biru pucat nan tenang dengan bingkai oktagon berlekuk sudut ganda beraksen berlian, dipadukan ornamen hidrangea biru, gardenia putih, dan daun eukaliptus perak PNG transparan.',
     thumbnail: GENERATED_ASSETS.azureMistBg,
     previewImage: GENERATED_ASSETS.azureMistBg,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#567B9E',
@@ -1206,7 +1362,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-lavender-valley-mist',
     name: 'Lavender Valley Mist',
-    category: 'Floral',
+    category: 'Botanical',
     description: 'Perbukitan lavender Provence bermandikan kabut pagi hangat dengan bingkai oval kartus bertepi titik halus, bunga lavender ungu lembut, mawar sampanye, dan chamomile PNG transparan.',
     thumbnail: GENERATED_ASSETS.lavenderMistBg,
     previewImage: GENERATED_ASSETS.lavenderMistBg,
@@ -1250,11 +1406,11 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-amber-autumn-highland',
     name: 'Amber Autumn Highland',
-    category: 'Rustic',
+    category: 'Botanical',
     description: 'Pegunungan berkabut musim gugur keemasan dengan kapel kayu cedar, bingkai kubah lancet runcing beraksen finial, serta buket mawar karat-amber dan pinus hangat PNG transparan.',
     thumbnail: GENERATED_ASSETS.amberAutumnBg,
     previewImage: GENERATED_ASSETS.amberAutumnBg,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#A9673B',
@@ -1294,7 +1450,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-terracotta-oasis-mist',
     name: 'Terracotta Desert Oasis',
-    category: 'Floral',
+    category: 'Botanical',
     description: 'Lembah bukit pasir dan oase berkabut fajar dengan vila adobe Mediterania, bingkai lengkung horseshoe beraksen bintang, serta buket persik-terakota hangat PNG transparan.',
     thumbnail: GENERATED_ASSETS.terracottaOasisBg,
     previewImage: GENERATED_ASSETS.terracottaOasisBg,
@@ -1342,7 +1498,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Terasering kebun teh pegunungan tropis Indonesia dalam kabut pagi zamrud dengan pendopo kayu, bingkai kubah teratai bertingkat, dan rangkaian botani celadon-melati PNG transparan.',
     thumbnail: GENERATED_ASSETS.emeraldTerraceBg,
     previewImage: GENERATED_ASSETS.emeraldTerraceBg,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#3D725B',
@@ -1382,11 +1538,11 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-glacier-mint-fjord',
     name: 'Glacier Mint Fjord',
-    category: 'Minimalist',
+    category: 'Botanical',
     description: 'Danau fjord dan pegunungan es Nordik berkabut biru-mint kristal dengan rumah kayu tepi air, bingkai heksagon beraksen chevron, serta anemon putih & eukaliptus perak PNG transparan.',
     thumbnail: GENERATED_ASSETS.glacierFjordBg,
     previewImage: GENERATED_ASSETS.glacierFjordBg,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#467D84',
@@ -1426,7 +1582,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
     id: 'tpl-twilight-plum-alpine',
     name: 'Twilight Plum Alpine',
-    category: 'Luxury',
+    category: 'Botanical',
     description: 'Pegunungan Alpen senja berkabut ungu plum dan kapel batu berlampu lentera hangat, dibingkai kartus quatrefoil bertepi titik dengan buket lavender plum & mawar sampanye PNG transparan.',
     thumbnail: GENERATED_ASSETS.twilightAlpineBg,
     previewImage: GENERATED_ASSETS.twilightAlpineBg,
@@ -1474,7 +1630,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Tema krem hangat dan pasir lembut berhiaskan cat air mawar putih & eucalyptus, animasi pembuka bertahap yang halus, serta tata letak kartu modern romantis.',
     thumbnail: GENERATED_ASSETS.thumbSandBotanical,
     previewImage: GENERATED_ASSETS.thumbSandBotanical,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#A98F74',
@@ -1964,7 +2120,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Nuansa biru mutiara lembut dan sentuhan emas antik dengan lengkungan klasik serta tipografi serif abadi yang anggun.',
     thumbnail: GENERATED_ASSETS.tplPearlClassic,
     previewImage: GENERATED_ASSETS.tplPearlClassic,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#B5945B',
@@ -2099,7 +2255,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Kelembutan bunga kamelia senja bernuansa dusty mauve dan gading blush untuk perayaan kebun yang puitis serta manis.',
     thumbnail: GENERATED_ASSETS.tplCamelliaFloral,
     previewImage: GENERATED_ASSETS.tplCamelliaFloral,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#9D6A77',
@@ -2144,7 +2300,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     description: 'Atmosfer kabin kayu pinus hangat dengan kertas perkamen lembut, aksen amber, dan bingkai ganda bergaya alami.',
     thumbnail: GENERATED_ASSETS.tplPinewoodRustic,
     previewImage: GENERATED_ASSETS.tplPinewoodRustic,
-    isPremium: false,
+    isPremium: true,
     isPublished: true,
     theme: {
       primary: '#9C6233',

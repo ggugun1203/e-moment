@@ -11,8 +11,13 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
-import { PlatformSettingDoc, SubscriptionPlanDoc, TemplateCategory, TemplateConfig } from '../types';
-import { TEMPLATE_CATEGORY_LABELS } from '../data/templateRegistry';
+import { PlatformSettingDoc, SubscriptionPlanDoc, TemplateConfig } from '../types';
+import {
+  TEMPLATE_STYLE_GROUPS,
+  TemplateStyleGroupId,
+  getTemplateStyleGroup,
+  getTemplateStyleLabel,
+} from '../data/templateRegistry';
 import { DEFAULT_INVITATION_SECTIONS, createDefaultInvitationContent } from '../data/defaultData';
 import { formatIdr } from '../services/apiClient';
 import { BrandLogo } from '../components/ui/BrandLogo';
@@ -75,7 +80,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeHeroId, setActiveHeroId] = useState<string>(FEATURED_HERO_IDS[0]);
-  const [selectedCategory, setSelectedCategory] = useState<TemplateCategory | 'All'>('All');
+  const [selectedGroup, setSelectedGroup] = useState<TemplateStyleGroupId | 'All'>('All');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [previewTemplate, setPreviewTemplate] = useState<TemplateConfig | null>(null);
   const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
@@ -90,19 +95,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const activeHeroTemplate =
     heroTemplates.find((t) => t.id === activeHeroId) || heroTemplates[0] || templates[0];
 
-  const categories = useMemo(() => {
-    const set = new Set<TemplateCategory>();
-    templates.forEach((t) => set.add(t.category));
-    return ['All', ...Array.from(set)] as Array<TemplateCategory | 'All'>;
+  const groupedLandingSections = useMemo(() => {
+    return TEMPLATE_STYLE_GROUPS.map((meta) => ({
+      meta,
+      items: templates.filter((t) => getTemplateStyleGroup(t) === meta.id),
+    })).filter((g) => g.items.length > 0);
   }, [templates]);
 
   const visibleTemplates = useMemo(() => {
-    const list =
-      selectedCategory === 'All'
-        ? templates
-        : templates.filter((t) => t.category === selectedCategory);
-    return list.slice(0, 8);
-  }, [templates, selectedCategory]);
+    if (selectedGroup === 'All') return templates;
+    return templates.filter((t) => getTemplateStyleGroup(t) === selectedGroup);
+  }, [templates, selectedGroup]);
 
   const demoInvitation = useMemo(
     () => ({
@@ -384,77 +387,124 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </p>
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {categories.map((cat) => (
+            <button
+              type="button"
+              onClick={() => setSelectedGroup('All')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                selectedGroup === 'All'
+                  ? 'bg-[#1C1917] text-white'
+                  : 'bg-[#FFFDF9] border border-[#E5DAC8] text-[#5C5349] hover:border-[#B8894A]'
+              }`}
+            >
+              Semua Gaya
+            </button>
+            {TEMPLATE_STYLE_GROUPS.map((group) => (
               <button
-                key={cat}
+                key={group.id}
                 type="button"
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => setSelectedGroup(group.id)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  selectedCategory === cat
+                  selectedGroup === group.id
                     ? 'bg-[#1C1917] text-white'
                     : 'bg-[#FFFDF9] border border-[#E5DAC8] text-[#5C5349] hover:border-[#B8894A]'
                 }`}
               >
-                {cat === 'All' ? 'Semua Tema' : TEMPLATE_CATEGORY_LABELS[cat] || cat}
+                {group.shortLabel}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-          {visibleTemplates.map((tpl) => (
-            <article
-              key={tpl.id}
-              className="bg-[#FFFDF9] border border-[#E7DEC9] hover:border-[#C69C5D] rounded-xl sm:rounded-2xl overflow-hidden flex flex-col transition-all"
-            >
-              <div
-                onClick={() => setPreviewTemplate(tpl)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setPreviewTemplate(tpl);
-                  }
-                }}
-                className="group relative aspect-[3/4] overflow-hidden cursor-pointer border-b border-[#EFE6D8]"
-              >
-                <div className="w-full h-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
-                  <TemplateSplashThumbnail template={tpl} showPhoneFrame />
+        <div className="space-y-12">
+          {(selectedGroup === 'All'
+            ? groupedLandingSections.map((s) => ({
+                meta: s.meta,
+                items: s.meta.id === 'free-simple' ? s.items : s.items.slice(0, 4),
+                total: s.items.length,
+              }))
+            : [{ meta: null, items: visibleTemplates, total: visibleTemplates.length }]
+          ).map((section) => (
+            <div key={section.meta?.id || 'filtered'} className="space-y-5">
+              {section.meta && (
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-3 border-b border-[#E5DAC8]">
+                  <div>
+                    <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[#1C1917]">
+                      {section.meta.label}{' '}
+                      <span className="text-xs font-sans font-medium text-[#8C8073] tabular-nums">
+                        ({section.total})
+                      </span>
+                    </h3>
+                    <p className="text-xs text-[#6B6156] mt-0.5">{section.meta.description}</p>
+                  </div>
+                  {section.total > section.items.length && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedGroup(section.meta!.id)}
+                      className="text-xs font-semibold text-[#9A7136] hover:text-[#7A5828] whitespace-nowrap self-start sm:self-auto"
+                    >
+                      Lihat semua ({section.total})
+                    </button>
+                  )}
                 </div>
-              </div>
+              )}
 
-              <div className="p-2.5 sm:p-4 flex-1 flex flex-col">
-                <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[#7E7367] mb-0.5 sm:mb-1">
-                  <span className="truncate">{TEMPLATE_CATEGORY_LABELS[tpl.category] || tpl.category}</span>
-                  <span className="inline-flex items-center gap-0.5 sm:gap-1 font-medium text-[#9A7136] shrink-0">
-                    {tpl.isPremium && <Crown className="w-3 h-3" />}
-                    {tpl.isPremium ? 'Premium' : 'Gratis'}
-                  </span>
-                </div>
-                <h3 className="font-serif text-xs sm:text-base font-semibold text-[#1C1917] truncate">
-                  {tpl.name}
-                </h3>
-                <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-2.5 sm:mt-4">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewTemplate(tpl)}
-                    className="py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-lg sm:rounded-xl border border-[#E4D9C7] text-[11px] sm:text-xs font-medium text-[#1C1917] hover:border-[#B8894A] inline-flex items-center justify-center gap-1 whitespace-nowrap"
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+                {section.items.map((tpl) => (
+                  <article
+                    key={tpl.id}
+                    className="bg-[#FFFDF9] border border-[#E7DEC9] hover:border-[#C69C5D] rounded-xl sm:rounded-2xl overflow-hidden flex flex-col transition-all"
                   >
-                    <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                    <span className="hidden sm:inline">Pratinjau</span>
-                    <span className="sm:hidden">Lihat</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenAuth}
-                    className="py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#1C1917] hover:bg-[#322C27] text-white text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap"
-                  >
-                    Pakai
-                  </button>
-                </div>
+                    <div
+                      onClick={() => setPreviewTemplate(tpl)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setPreviewTemplate(tpl);
+                        }
+                      }}
+                      className="group relative aspect-[3/4] overflow-hidden cursor-pointer border-b border-[#EFE6D8]"
+                    >
+                      <div className="w-full h-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
+                        <TemplateSplashThumbnail template={tpl} showPhoneFrame />
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 sm:p-4 flex-1 flex flex-col">
+                      <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[#7E7367] mb-0.5 sm:mb-1">
+                        <span className="truncate">{getTemplateStyleLabel(tpl)}</span>
+                        <span className="inline-flex items-center gap-0.5 sm:gap-1 font-medium text-[#9A7136] shrink-0">
+                          {tpl.isPremium && <Crown className="w-3 h-3" />}
+                          {tpl.isPremium ? 'Premium' : 'Gratis'}
+                        </span>
+                      </div>
+                      <h3 className="font-serif text-xs sm:text-base font-semibold text-[#1C1917] truncate">
+                        {tpl.name}
+                      </h3>
+                      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-2.5 sm:mt-4">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewTemplate(tpl)}
+                          className="py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-lg sm:rounded-xl border border-[#E4D9C7] text-[11px] sm:text-xs font-medium text-[#1C1917] hover:border-[#B8894A] inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                        >
+                          <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                          <span className="hidden sm:inline">Pratinjau</span>
+                          <span className="sm:hidden">Lihat</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={onOpenAuth}
+                          className="py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-lg sm:rounded-xl bg-[#1C1917] hover:bg-[#322C27] text-white text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap"
+                        >
+                          Pakai
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
               </div>
-            </article>
+            </div>
           ))}
         </div>
 
@@ -944,7 +994,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {previewTemplate.name}
                 </h3>
                 <p className="text-xs text-[#756B61]">
-                  {TEMPLATE_CATEGORY_LABELS[previewTemplate.category] || previewTemplate.category} ·{' '}
+                  {getTemplateStyleLabel(previewTemplate)} ·{' '}
                   {previewTemplate.isPremium ? 'Tema Premium' : 'Tema Gratis'}
                 </p>
               </div>
