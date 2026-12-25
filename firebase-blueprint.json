@@ -466,6 +466,28 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["templateId", "storeName", "promoPriceIdr", "originalPriceIdr", "badgeText", "customFiles", "updatedAt"]
+    },
+    "BlogAnalyticsDaily": {
+      "title": "BlogAnalyticsDaily",
+      "description": "Daily aggregated non-PII traffic and engagement counters per blog article for Search Console-style reporting.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}_[a-z0-9\\-]+$" },
+        "dateKey": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "slug": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 50 },
+        "views": { "type": "integer" },
+        "engagedViews": { "type": "integer" },
+        "organicSearch": { "type": "integer" },
+        "social": { "type": "integer" },
+        "direct": { "type": "integer" },
+        "referral": { "type": "integer" },
+        "deviceMobile": { "type": "integer" },
+        "deviceDesktop": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "dateKey", "slug", "title", "category", "views", "engagedViews", "organicSearch", "social", "direct", "referral", "deviceMobile", "deviceDesktop", "updatedAt"]
     }
   },
   "firestore": {
@@ -564,6 +586,10 @@
     "/marketplaceKits/{templateId}": {
       "schema": { "$ref": "#/entities/MarketplaceKit" },
       "description": "Admin-only Shopee and Tokopedia marketing kit configurations and custom attached files per template."
+    },
+    "/blogAnalyticsDaily/{statId}": {
+      "schema": { "$ref": "#/entities/BlogAnalyticsDaily" },
+      "description": "Daily non-PII blog article visitor counters writable via strict +1 increments and readable exclusively by admins."
     }
   }
 }

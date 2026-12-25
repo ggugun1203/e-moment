@@ -15,7 +15,11 @@ import {
 } from 'lucide-react';
 import { BlogPostDoc } from '../types';
 import { BLOG_CATEGORIES } from '../data/blogSeed';
-import { fetchLiveBlogPosts } from '../services/firestoreService';
+import {
+  fetchLiveBlogPosts,
+  recordBlogArticleEngaged,
+  recordBlogArticleView,
+} from '../services/firestoreService';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { WeddingCalculatorTool } from '../components/blog/WeddingCalculatorTool';
 import { CALCULATOR_FAQS } from '../lib/weddingCalculator';
@@ -394,6 +398,38 @@ export const PublicBlogPage: React.FC<{
         canonicalPath: '/blog',
       });
     }
+  }, [slug, activePost, isCalculatorRoute]);
+
+  useEffect(() => {
+    if (!slug || !activePost || isCalculatorRoute) return;
+    recordBlogArticleView({
+      slug: activePost.slug,
+      title: activePost.title,
+      category: activePost.category,
+    });
+
+    let engagedSent = false;
+    const sendEngaged = () => {
+      if (engagedSent) return;
+      engagedSent = true;
+      recordBlogArticleEngaged(activePost.slug);
+      window.clearTimeout(timerId);
+      window.removeEventListener('scroll', onScroll);
+    };
+
+    const timerId = window.setTimeout(sendEngaged, 15000);
+    const onScroll = () => {
+      const scrollable = document.documentElement.scrollHeight;
+      if (scrollable <= 0) return;
+      if ((window.scrollY + window.innerHeight) / scrollable >= 0.5) {
+        sendEngaged();
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timerId);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, [slug, activePost, isCalculatorRoute]);
 
   const filteredPosts = useMemo(() => {

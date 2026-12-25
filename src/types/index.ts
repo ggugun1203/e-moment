@@ -872,3 +872,21 @@ export interface BlogPostDoc {
   createdAt?: string;
   updatedAt?: string;
 }
+
+export interface BlogAnalyticsDailyDoc {
+  id: string;
+  dateKey: string; // YYYY-MM-DD (WIB)
+  slug: string;
+  title: string;
+  category: string;
+  views: number;
+  engagedViews: number;
+  organicSearch: number;
+  social: number;
+  direct: number;
+  referral: number;
+  deviceMobile: number;
+  deviceDesktop: number;
+  updatedAt?: string;
+}
+

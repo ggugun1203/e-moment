@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -38,6 +39,7 @@ import {
   AffiliateProfileDoc,
   AiProviderDoc,
   AiUsageLogDoc,
+  BlogAnalyticsDailyDoc,
   BlogPostDoc,
   CouponDoc,
   GuestDoc,
@@ -1713,6 +1715,222 @@ export async function adminSeedBlogSchedule(overwriteExisting = false): Promise<
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'blogPosts');
     return count;
+  }
+}
+
+// ==================== BLOG VISITOR ANALYTICS (SEARCH CONSOLE-STYLE) ====================
+
+export type BlogTrafficSource = 'organicSearch' | 'social' | 'direct' | 'referral';
+export type BlogDeviceType = 'deviceMobile' | 'deviceDesktop';
+
+export function getWibDateKey(date: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+export function classifyBlogReferrer(rawReferrer: string): BlogTrafficSource {
+  const ref = (rawReferrer || '').trim().toLowerCase();
+  if (!ref) return 'direct';
+  try {
+    const refUrl = new URL(ref);
+    const host = refUrl.hostname.toLowerCase();
+    const currentHost = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+    if (currentHost && host === currentHost) return 'direct';
+    if (
+      host.includes('google.') ||
+      host.includes('bing.') ||
+      host.includes('yahoo.') ||
+      host.includes('duckduckgo.') ||
+      host.includes('yandex.') ||
+      host.includes('ecosia.') ||
+      host.includes('search.brave.')
+    ) {
+      return 'organicSearch';
+    }
+    if (
+      host.includes('instagram.') ||
+      host.includes('facebook.') ||
+      host.includes('fb.com') ||
+      host.includes('l.facebook.') ||
+      host.includes('t.co') ||
+      host.includes('x.com') ||
+      host.includes('twitter.') ||
+      host.includes('tiktok.') ||
+      host.includes('threads.net') ||
+      host.includes('pinterest.') ||
+      host.includes('linkedin.') ||
+      host.includes('youtube.') ||
+      host.includes('youtu.be') ||
+      host.includes('whatsapp.') ||
+      host.includes('wa.me') ||
+      host.includes('t.me') ||
+      host.includes('telegram.')
+    ) {
+      return 'social';
+    }
+    return 'referral';
+  } catch {
+    return 'direct';
+  }
+}
+
+export function detectBlogDevice(): BlogDeviceType {
+  if (typeof navigator === 'undefined') return 'deviceDesktop';
+  const ua = navigator.userAgent || '';
+  const isMobileUa = /android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(ua);
+  const isNarrow = typeof window !== 'undefined' ? window.innerWidth < 768 : false;
+  return isMobileUa || isNarrow ? 'deviceMobile' : 'deviceDesktop';
+}
+
+function sanitizeStatSlug(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 90);
+}
+
+export async function recordBlogArticleView(params: {
+  slug: string;
+  title: string;
+  category: string;
+}): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const safeSlug = sanitizeStatSlug(params.slug);
+  if (safeSlug.length < 2) return;
+  const dateKey = getWibDateKey();
+  const dedupeKey = `emoment_bview_${dateKey}_${safeSlug}`;
+  try {
+    if (window.sessionStorage.getItem(dedupeKey) === '1') return;
+  } catch {
+    // sessionStorage unavailable
+  }
+
+  const statId = `${dateKey}_${safeSlug}`;
+  const ref = doc(db, 'blogAnalyticsDaily', statId);
+  const source = classifyBlogReferrer(document.referrer || '');
+  const device = detectBlogDevice();
+
+  try {
+    await updateDoc(ref, {
+      views: increment(1),
+      [source]: increment(1),
+      [device]: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+    try {
+      window.sessionStorage.setItem(dedupeKey, '1');
+    } catch {
+      // ignore storage quota errors
+    }
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === 'not-found') {
+      try {
+        await setDoc(ref, {
+          id: statId,
+          dateKey,
+          slug: safeSlug,
+          title: (params.title || safeSlug).slice(0, 160),
+          category: (params.category || 'Umum').slice(0, 50),
+          views: 1,
+          engagedViews: 0,
+          organicSearch: source === 'organicSearch' ? 1 : 0,
+          social: source === 'social' ? 1 : 0,
+          direct: source === 'direct' ? 1 : 0,
+          referral: source === 'referral' ? 1 : 0,
+          deviceMobile: device === 'deviceMobile' ? 1 : 0,
+          deviceDesktop: device === 'deviceDesktop' ? 1 : 0,
+          updatedAt: serverTimestamp(),
+        });
+        try {
+          window.sessionStorage.setItem(dedupeKey, '1');
+        } catch {
+          // ignore
+        }
+      } catch (createErr) {
+        console.warn('Blog analytics initial write skipped:', createErr);
+      }
+    } else {
+      console.warn('Blog analytics view update skipped:', err);
+    }
+  }
+}
+
+export async function recordBlogArticleEngaged(slug: string): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const safeSlug = sanitizeStatSlug(slug);
+  if (!safeSlug) return;
+  const dateKey = getWibDateKey();
+  const dedupeKey = `emoment_beng_${dateKey}_${safeSlug}`;
+  try {
+    if (window.sessionStorage.getItem(dedupeKey) === '1') return;
+  } catch {
+    // ignore
+  }
+  const statId = `${dateKey}_${safeSlug}`;
+  const ref = doc(db, 'blogAnalyticsDaily', statId);
+  try {
+    await updateDoc(ref, {
+      engagedViews: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+    try {
+      window.sessionStorage.setItem(dedupeKey, '1');
+    } catch {
+      // ignore
+    }
+  } catch (err) {
+    console.warn('Blog analytics engaged update skipped:', err);
+  }
+}
+
+export async function adminFetchBlogAnalytics(days: 7 | 28 | 90): Promise<BlogAnalyticsDailyDoc[]> {
+  try {
+    const start = new Date();
+    start.setDate(start.getDate() - (days - 1));
+    const startDateKey = getWibDateKey(start);
+    const q = query(
+      collection(db, 'blogAnalyticsDaily'),
+      where('dateKey', '>=', startDateKey),
+      orderBy('dateKey', 'desc'),
+      limit(500)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      return {
+        id: d.id,
+        dateKey: String(data.dateKey || ''),
+        slug: String(data.slug || ''),
+        title: String(data.title || data.slug || ''),
+        category: String(data.category || ''),
+        views: Number(data.views || 0),
+        engagedViews: Number(data.engagedViews || 0),
+        organicSearch: Number(data.organicSearch || 0),
+        social: Number(data.social || 0),
+        direct: Number(data.direct || 0),
+        referral: Number(data.referral || 0),
+        deviceMobile: Number(data.deviceMobile || 0),
+        deviceDesktop: Number(data.deviceDesktop || 0),
+        updatedAt:
+          data.updatedAt && typeof (data.updatedAt as { toDate?: () => Date }).toDate === 'function'
+            ? (data.updatedAt as { toDate: () => Date }).toDate().toISOString()
+            : undefined,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'blogAnalyticsDaily');
+    return [];
   }
 }
 

@@ -443,6 +443,26 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBlogAnalyticsDaily(data) {
+      return data.keys().hasAll(['id', 'dateKey', 'slug', 'title', 'category', 'views', 'engagedViews', 'organicSearch', 'social', 'direct', 'referral', 'deviceMobile', 'deviceDesktop', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'dateKey', 'slug', 'title', 'category', 'views', 'engagedViews', 'organicSearch', 'social', 'direct', 'referral', 'deviceMobile', 'deviceDesktop', 'updatedAt'])
+        && isValidId(data.id)
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.id == data.dateKey + '_' + data.slug
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 50
+        && data.views is int && data.views >= 0
+        && data.engagedViews is int && data.engagedViews >= 0
+        && data.organicSearch is int && data.organicSearch >= 0
+        && data.social is int && data.social >= 0
+        && data.direct is int && data.direct >= 0
+        && data.referral is int && data.referral >= 0
+        && data.deviceMobile is int && data.deviceMobile >= 0
+        && data.deviceDesktop is int && data.deviceDesktop >= 0
+        && data.updatedAt is timestamp;
+    }
+
     // ==================== COLLECTION RULES ====================
 
     match /test/connection {
@@ -959,6 +979,41 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'promoPriceIdr', 'originalPriceIdr', 'badgeText', 'headlineOverride', 'customTitleShopee', 'customTitleTokopedia', 'customDescription', 'whatsappOrderNote', 'packageTiersNote', 'customFiles', 'updatedAt']);
       allow delete: if isValidId(templateId) && isAdmin();
+    }
+
+    match /blogAnalyticsDaily/{statId} {
+      allow get: if isValidId(statId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(statId)
+        && isValidBlogAnalyticsDaily(incoming())
+        && incoming().id == statId
+        && incoming().views == 1
+        && incoming().engagedViews == 0
+        && (incoming().organicSearch + incoming().social + incoming().direct + incoming().referral) == 1
+        && (incoming().deviceMobile + incoming().deviceDesktop) == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(statId)
+        && isValidBlogAnalyticsDaily(incoming())
+        && incoming().id == existing().id
+        && incoming().dateKey == existing().dateKey
+        && incoming().slug == existing().slug
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().diff(existing()).affectedKeys().hasOnly(['views', 'organicSearch', 'social', 'direct', 'referral', 'deviceMobile', 'deviceDesktop', 'updatedAt'])
+            && incoming().views == existing().views + 1
+            && incoming().organicSearch >= existing().organicSearch
+            && incoming().social >= existing().social
+            && incoming().direct >= existing().direct
+            && incoming().referral >= existing().referral
+            && incoming().deviceMobile >= existing().deviceMobile
+            && incoming().deviceDesktop >= existing().deviceDesktop
+            && ((incoming().organicSearch - existing().organicSearch) + (incoming().social - existing().social) + (incoming().direct - existing().direct) + (incoming().referral - existing().referral)) == 1
+            && ((incoming().deviceMobile - existing().deviceMobile) + (incoming().deviceDesktop - existing().deviceDesktop)) == 1)
+          || (incoming().diff(existing()).affectedKeys().hasOnly(['engagedViews', 'updatedAt'])
+            && incoming().engagedViews == existing().engagedViews + 1
+            && incoming().engagedViews <= existing().views)
+        );
+      allow delete: if isValidId(statId) && isAdmin();
     }
   }
 }
