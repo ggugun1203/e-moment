@@ -159,6 +159,7 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
   const carouselPack = getCarouselThemePack(template.layout.heroVariant);
   const isKoreanRomanceSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'korean-romance';
   const isFullBleedModernSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'fullbleed-modern';
+  const isSpatial3D = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'spatial-3d-pavilion';
   const aiDesktopSlides = customAiTheme
     ? Array.from(
         new Set(
@@ -232,7 +233,7 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
         </div>
       )}
 
-      {hasAiCodeTheme ? (
+      {hasAiCodeTheme || isSpatial3D ? (
         rendererEl
       ) : customAiTheme ? (
         <div className="lg:flex lg:min-h-screen">

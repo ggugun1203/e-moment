@@ -34,6 +34,52 @@ export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
  */
 export const INITIAL_TEMPLATES: TemplateConfig[] = [
   {
+    id: 'tpl-aurelia-3d-pavilion',
+    name: 'Aurelia 3D — Royal Glass Pavilion',
+    category: 'Luxury',
+    description:
+      'Undangan pernikahan 3 dimensi interaktif berbasis WebGL/Three.js: amplop lilin 3D yang bisa diputar 360° dan terbuka mulus saat dibuka, paviliun marmer & lengkung emas berkilau, cincin melayang, kelopak 3D, serta mode Jelajahi 3D penuh dengan pilihan suasana cahaya.',
+    thumbnail: GENERATED_ASSETS.aurelia3dPavilionCover,
+    previewImage: GENERATED_ASSETS.aurelia3dPavilionCover,
+    isPremium: false,
+    isPublished: true,
+    theme: {
+      primary: '#C9A463',
+      secondary: '#8F8577',
+      background: '#12100E',
+      surface: '#1A1714',
+      text: '#F7F3EC',
+      mutedText: '#C5BBAE',
+      accent: '#DFC085',
+      border: '#342E27',
+      isDark: true,
+    },
+    typography: {
+      displayFont: '"Cinzel", "Cormorant Garamond", Georgia, serif',
+      bodyFont: '"Plus Jakarta Sans", sans-serif',
+      accentFont: '"Cormorant Garamond", Georgia, serif',
+      headingScale: 'grand',
+    },
+    background: {
+      pattern: 'none',
+      imageUrl: GENERATED_ASSETS.aurelia3dPavilionCover,
+      overlayOpacity: 0.35,
+    },
+    decorations: {
+      motif: 'gold-filigree',
+      frameStyle: 'minimal',
+      dividerStyle: 'hairline',
+    },
+    layout: {
+      heroVariant: 'spatial-3d-pavilion',
+      cardRadius: '20px',
+      spacing: 'airy',
+      alignment: 'center',
+    },
+    animation: { preset: 'royal-reveal', durationMs: 950 },
+    responsive: { maxContentWidth: '580px', mobilePadding: '20px' },
+  },
+  {
     id: 'tpl-lumina-fullbleed-modern',
     name: 'Lumina — Modern Full-Bleed',
     category: 'Modern',

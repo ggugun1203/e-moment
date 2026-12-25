@@ -81,6 +81,7 @@ import { AiGeneratedThemeRenderer } from './AiGeneratedThemeRenderer';
 import { AiCodeThemeFrame } from './AiCodeThemeFrame';
 import { KoreanRomanceExperience, KoreanRomanceSplash } from './KoreanRomanceTemplate';
 import { FullBleedModernExperience, FullBleedModernSplash } from './FullBleedModernTemplate';
+import { Spatial3DPavilionExperience } from './Spatial3DPavilionTemplate';
 import { WeddingAudioController } from '../../lib/musicLibrary';
 
 interface InvitationRendererProps {
@@ -491,8 +492,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const isCarouselTemplate = isCarouselPhotoVariant(template.layout.heroVariant);
   const isKoreanRomanceTemplate = template.layout.heroVariant === 'korean-romance';
   const isFullBleedModernTemplate = template.layout.heroVariant === 'fullbleed-modern';
+  const isSpatial3DTemplate = template.layout.heroVariant === 'spatial-3d-pavilion';
   const effectiveHeroVariant =
-    isFreshAi && !isCarouselTemplate && !isKoreanRomanceTemplate && !isFullBleedModernTemplate
+    isFreshAi &&
+    !isCarouselTemplate &&
+    !isKoreanRomanceTemplate &&
+    !isFullBleedModernTemplate &&
+    !isSpatial3DTemplate
       ? overrides.ornamentMotif === 'minimal-line' || overrides.ornamentMotif === 'editorial-rule'
         ? 'minimal-monogram'
         : 'framed-arch'
@@ -926,6 +932,26 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const isCarouselTheme = isCarouselPhotoVariant(effectiveHeroVariant);
   const isKoreanRomanceTheme = effectiveHeroVariant === 'korean-romance';
   const isFullBleedModernTheme = effectiveHeroVariant === 'fullbleed-modern';
+  const isSpatial3DTheme = effectiveHeroVariant === 'spatial-3d-pavilion';
+
+  // Keep a single mounted 3D WebGL canvas across splash -> open transition!
+  if (isSpatial3DTheme) {
+    return (
+      <Spatial3DPavilionExperience
+        invitation={invitation}
+        template={template}
+        guestName={guestName}
+        mode={mode}
+        wishes={localWishes}
+        isOpened={isOpened}
+        onOpenInvitation={handleOpenInvitation}
+        audioPlaying={audio.playing}
+        onToggleAudio={audio.toggle}
+        onSubmitRsvp={onSubmitRsvp}
+        onSubmitWish={onSubmitWish}
+      />
+    );
+  }
 
   // ==================== OPENING SPLASH SCREEN ====================
   if (!isOpened && splashEnabled) {
