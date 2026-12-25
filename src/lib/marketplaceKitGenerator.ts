@@ -261,7 +261,7 @@ async function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function hexToRgba(hex: string, alpha: number): string {
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const clean = (hex || '#B8894A').replace('#', '').trim();
   const full =
     clean.length === 3
@@ -270,10 +270,25 @@ function hexToRgba(hex: string, alpha: number): string {
           .map((c) => c + c)
           .join('')
       : clean.padEnd(6, '0').slice(0, 6);
-  const r = parseInt(full.slice(0, 2), 16) || 184;
-  const g = parseInt(full.slice(2, 4), 16) || 137;
-  const b = parseInt(full.slice(4, 6), 16) || 74;
+  return {
+    r: parseInt(full.slice(0, 2), 16) || 184,
+    g: parseInt(full.slice(2, 4), 16) || 137,
+    b: parseInt(full.slice(4, 6), 16) || 74,
+  };
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const { r, g, b } = hexToRgb(hex);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function getRelativeLuminance(hex: string): number {
+  const { r, g, b } = hexToRgb(hex);
+  const norm = [r, g, b].map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * norm[0] + 0.7152 * norm[1] + 0.0722 * norm[2];
 }
 
 export async function renderMarketplaceSlideBlob(params: {
@@ -297,7 +312,19 @@ export async function renderMarketplaceSlideBlob(params: {
   const primary = template.theme.primary || '#9E7339';
   const accent = template.theme.accent || '#DFBA74';
   const textMain = template.theme.text || (isDark ? '#FAF5EC' : '#1E1B18');
-  const textMuted = template.theme.mutedText || (isDark ? '#C8BEB2' : '#6A6056');
+  const textMuted = template.theme.mutedText || (isDark ? '#C8BEB2' : '#5F564D');
+
+  // Ensure kicker/label accent has high contrast against both light and dark backgrounds
+  const readableAccent = isDark
+    ? getRelativeLuminance(accent) < 0.34
+      ? '#DFBA74'
+      : accent
+    : getRelativeLuminance(accent) > 0.36
+      ? getRelativeLuminance(primary) < 0.4
+        ? primary
+        : '#6F5123'
+      : accent;
+
   const marketColor = platform === 'shopee' ? '#EE4D2D' : '#03AC0E';
   const marketLabel = platform === 'shopee' ? 'READY DI SHOPEE' : 'READY DI TOKOPEDIA';
   const catLabel = TEMPLATE_CATEGORY_LABELS[template.category] || template.category;
@@ -316,27 +343,31 @@ export async function renderMarketplaceSlideBlob(params: {
   ctx.fillRect(0, 0, size, size);
 
   // Outer editorial border frame (respecting marketplace safe zone)
-  ctx.strokeStyle = hexToRgba(accent, 0.42);
+  ctx.strokeStyle = hexToRgba(readableAccent, 0.35);
   ctx.lineWidth = 2;
   drawRoundedRectPath(ctx, 44, 44, size - 88, size - 88, 36);
   ctx.stroke();
 
-  // Top Header Strip (inside frame)
-  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(30,27,24,0.06)';
-  drawRoundedRectPath(ctx, 76, 76, 400, 52, 26);
+  // Top-Left Store Strip (auto-sized to store name width)
+  const storeText = (kit.storeName || 'e-Moment Official').trim();
+  ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+  const storePillW = Math.min(480, Math.max(240, Math.ceil(ctx.measureText(storeText).width) + 56));
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(30,27,24,0.07)';
+  drawRoundedRectPath(ctx, 76, 76, storePillW, 52, 26);
   ctx.fill();
   ctx.fillStyle = textMain;
-  ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText(kit.storeName || 'e-Moment Official', 102, 110);
+  ctx.fillText(storeText, 104, 109, storePillW - 52);
 
-  // Marketplace Badge Pill Top-Right
+  // Top-Right Marketplace Badge Pill (auto-sized)
+  ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+  const marketPillW = Math.max(268, Math.ceil(ctx.measureText(marketLabel).width) + 56);
+  const marketPillX = size - 76 - marketPillW;
   ctx.fillStyle = marketColor;
-  drawRoundedRectPath(ctx, size - 356, 76, 280, 52, 26);
+  drawRoundedRectPath(ctx, marketPillX, 76, marketPillW, 52, 26);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 20px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(marketLabel, size - 216, 109);
+  ctx.fillText(marketLabel, marketPillX + marketPillW / 2, 109);
   ctx.textAlign = 'left';
 
   if (kind === 'cover') {
@@ -344,30 +375,30 @@ export async function renderMarketplaceSlideBlob(params: {
     const coverImg = await loadImageSafe(imgSrc);
 
     // Left Column Copy & Price
-    ctx.fillStyle = accent;
+    ctx.fillStyle = readableAccent;
     ctx.font = '700 21px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`UNDANGAN WEBSITE · ${catLabel.toUpperCase()}`, 78, 198);
+    ctx.fillText(`UNDANGAN WEBSITE · ${catLabel.toUpperCase()}`, 78, 198, 480);
 
     const headlineText = kit.headlineOverride?.trim() || template.name;
     ctx.fillStyle = textMain;
-    ctx.font = '700 62px Georgia, serif';
+    ctx.font = '700 60px Georgia, serif';
     const headlineLines = wrapLines(ctx, headlineText, 480, 3);
     headlineLines.forEach((ln, idx) => {
-      ctx.fillText(ln, 78, 268 + idx * 72);
+      ctx.fillText(ln, 78, 266 + idx * 70, 482);
     });
 
-    const afterTitleY = 268 + headlineLines.length * 72 + 12;
+    const afterTitleY = 266 + headlineLines.length * 70 + 12;
 
     ctx.fillStyle = textMuted;
-    ctx.font = '400 24px system-ui, -apple-system, sans-serif';
+    ctx.font = '500 23px system-ui, -apple-system, sans-serif';
     const subLines = wrapLines(
       ctx,
       kit.badgeText || template.description,
-      465,
+      468,
       3
     );
     subLines.forEach((ln, idx) => {
-      ctx.fillText(ln, 78, afterTitleY + idx * 34);
+      ctx.fillText(ln, 78, afterTitleY + idx * 33, 470);
     });
 
     // Feature quick checks
@@ -376,27 +407,30 @@ export async function renderMarketplaceSlideBlob(params: {
       'Gratis Revisi & Aktif Cepat',
       'Musik Auto-Play + RSVP + Maps',
     ];
-    const checksY = Math.max(afterTitleY + subLines.length * 34 + 34, 535);
+    const checksY = Math.min(585, Math.max(afterTitleY + subLines.length * 33 + 32, 535));
     checks.forEach((chk, i) => {
       const cy = checksY + i * 48;
       ctx.fillStyle = hexToRgba(primary, isDark ? 0.35 : 0.14);
       drawRoundedRectPath(ctx, 78, cy - 26, 36, 36, 18);
       ctx.fill();
-      ctx.fillStyle = isDark ? accent : primary;
+      ctx.fillStyle = readableAccent;
       ctx.font = '700 22px system-ui, sans-serif';
       ctx.fillText('✓', 88, cy);
 
       ctx.fillStyle = textMain;
       ctx.font = '600 23px system-ui, -apple-system, sans-serif';
-      ctx.fillText(chk, 128, cy);
+      ctx.fillText(chk, 128, cy, 430);
     });
 
     // Price Card Bottom Left
+    const priceCardX = 78;
     const priceCardY = 740;
+    const priceCardW = 478;
+    const priceCardH = 212;
     ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF';
-    drawRoundedRectPath(ctx, 78, priceCardY, 470, 210, 28);
+    drawRoundedRectPath(ctx, priceCardX, priceCardY, priceCardW, priceCardH, 28);
     ctx.fill();
-    ctx.strokeStyle = hexToRgba(accent, 0.55);
+    ctx.strokeStyle = hexToRgba(readableAccent, 0.38);
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -404,26 +438,36 @@ export async function renderMarketplaceSlideBlob(params: {
       ctx.fillStyle = textMuted;
       ctx.font = '500 24px system-ui, sans-serif';
       const strikeTxt = formatRupiah(kit.originalPriceIdr);
-      ctx.fillText(strikeTxt, 108, priceCardY + 54);
+      ctx.fillText(strikeTxt, priceCardX + 30, priceCardY + 52);
       const sw = ctx.measureText(strikeTxt).width;
       ctx.strokeStyle = marketColor;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(106, priceCardY + 46);
-      ctx.lineTo(110 + sw, priceCardY + 46);
+      ctx.moveTo(priceCardX + 28, priceCardY + 44);
+      ctx.lineTo(priceCardX + 32 + sw, priceCardY + 44);
       ctx.stroke();
     }
 
-    ctx.fillStyle = isDark ? accent : primary;
-    ctx.font = '800 56px system-ui, -apple-system, sans-serif';
-    ctx.fillText(formatRupiah(kit.promoPriceIdr), 108, priceCardY + 124);
+    ctx.fillStyle = readableAccent;
+    ctx.font = '800 54px system-ui, -apple-system, sans-serif';
+    ctx.fillText(formatRupiah(kit.promoPriceIdr), priceCardX + 30, priceCardY + 120, priceCardW - 60);
 
+    // Dynamically sized CTA Pill inside Price Card so text fits cleanly with balanced padding
+    const noShipBadge = 'CHECKOUT LANGSUNG · TANPA ONGKIR';
+    ctx.font = '700 17px system-ui, sans-serif';
+    const badgeTextW = ctx.measureText(noShipBadge).width;
+    const badgePadX = 20;
+    const badgePillW = Math.min(priceCardW - 56, Math.ceil(badgeTextW) + badgePadX * 2);
+    const badgePillX = priceCardX + 30;
+    const badgePillY = priceCardY + 144;
+    const badgePillH = 42;
     ctx.fillStyle = marketColor;
-    drawRoundedRectPath(ctx, 108, priceCardY + 146, 310, 40, 14);
+    drawRoundedRectPath(ctx, badgePillX, badgePillY, badgePillW, badgePillH, 14);
     ctx.fill();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 18px system-ui, sans-serif';
-    ctx.fillText('CHECKOUT LANGSUNG · TANPA ONGKIR', 124, priceCardY + 172);
+    ctx.textAlign = 'center';
+    ctx.fillText(noShipBadge, badgePillX + badgePillW / 2, badgePillY + 27, badgePillW - 20);
+    ctx.textAlign = 'left';
 
     // Right Column Smartphone Mockup
     const phoneX = 592;
@@ -461,9 +505,9 @@ export async function renderMarketplaceSlideBlob(params: {
         dh
       );
       const scrim = ctx.createLinearGradient(0, phoneY, 0, phoneY + phoneH);
-      scrim.addColorStop(0, 'rgba(15,12,10,0.45)');
-      scrim.addColorStop(0.5, 'rgba(15,12,10,0.22)');
-      scrim.addColorStop(1, 'rgba(15,12,10,0.82)');
+      scrim.addColorStop(0, 'rgba(15,12,10,0.52)');
+      scrim.addColorStop(0.5, 'rgba(15,12,10,0.34)');
+      scrim.addColorStop(1, 'rgba(15,12,10,0.84)');
       ctx.fillStyle = scrim;
       ctx.fillRect(phoneX + 14, phoneY + 14, innerW, innerH);
     } else {
@@ -508,13 +552,13 @@ export async function renderMarketplaceSlideBlob(params: {
     drawRoundedRectPath(ctx, phoneX + phoneW / 2 - 58, phoneY + 26, 116, 24, 12);
     ctx.fill();
   } else if (kind === 'features') {
-    ctx.fillStyle = accent;
+    ctx.fillStyle = readableAccent;
     ctx.font = '700 22px system-ui, sans-serif';
     ctx.fillText('FITUR LENGKAP UNDANGAN DIGITAL', 78, 195);
 
     ctx.fillStyle = textMain;
-    ctx.font = '700 48px Georgia, serif';
-    ctx.fillText(`Tema ${template.name}`, 78, 256);
+    ctx.font = '700 46px Georgia, serif';
+    ctx.fillText(`Tema ${template.name}`, 78, 256, size - 156);
 
     const features = [
       {
@@ -565,20 +609,20 @@ export async function renderMarketplaceSlideBlob(params: {
       ctx.fillStyle = isDark ? 'rgba(255,255,255,0.07)' : '#FFFFFF';
       drawRoundedRectPath(ctx, x, y, cardW, cardH, 24);
       ctx.fill();
-      ctx.strokeStyle = hexToRgba(accent, 0.35);
+      ctx.strokeStyle = hexToRgba(readableAccent, 0.3);
       ctx.lineWidth = 2;
       ctx.stroke();
 
       ctx.fillStyle = hexToRgba(primary, isDark ? 0.45 : 0.14);
       drawRoundedRectPath(ctx, x + 24, y + 24, 52, 40, 12);
       ctx.fill();
-      ctx.fillStyle = isDark ? accent : primary;
+      ctx.fillStyle = readableAccent;
       ctx.font = '800 20px system-ui, sans-serif';
       ctx.fillText(feat.num, x + 36, y + 51);
 
       ctx.fillStyle = textMain;
       ctx.font = '700 25px Georgia, serif';
-      ctx.fillText(feat.title, x + 92, y + 53);
+      ctx.fillText(feat.title, x + 92, y + 53, cardW - 114);
 
       ctx.fillStyle = textMuted;
       ctx.font = '400 20px system-ui, sans-serif';
@@ -588,7 +632,7 @@ export async function renderMarketplaceSlideBlob(params: {
       });
     });
   } else if (kind === 'how_to_order') {
-    ctx.fillStyle = accent;
+    ctx.fillStyle = readableAccent;
     ctx.font = '700 22px system-ui, sans-serif';
     ctx.fillText(
       `PANDUAN ORDER ${platform === 'shopee' ? 'SHOPEE' : 'TOKOPEDIA'}`,
@@ -598,7 +642,7 @@ export async function renderMarketplaceSlideBlob(params: {
 
     ctx.fillStyle = textMain;
     ctx.font = '700 48px Georgia, serif';
-    ctx.fillText('4 Langkah Mudah Siap Sebar', 78, 256);
+    ctx.fillText('4 Langkah Mudah Siap Sebar', 78, 256, size - 156);
 
     const steps = [
       {
@@ -628,7 +672,7 @@ export async function renderMarketplaceSlideBlob(params: {
       ctx.fillStyle = isDark ? 'rgba(255,255,255,0.07)' : '#FFFFFF';
       drawRoundedRectPath(ctx, 78, y, size - 156, 132, 24);
       ctx.fill();
-      ctx.strokeStyle = hexToRgba(accent, 0.35);
+      ctx.strokeStyle = hexToRgba(readableAccent, 0.3);
       ctx.lineWidth = 2;
       ctx.stroke();
 
@@ -643,24 +687,24 @@ export async function renderMarketplaceSlideBlob(params: {
 
       ctx.fillStyle = textMain;
       ctx.font = '700 26px Georgia, serif';
-      ctx.fillText(st.title, 198, y + 52);
+      ctx.fillText(st.title, 198, y + 52, size - 304);
 
       ctx.fillStyle = textMuted;
       ctx.font = '400 21px system-ui, sans-serif';
-      const lines = wrapLines(ctx, st.desc, size - 295, 2);
+      const lines = wrapLines(ctx, st.desc, size - 304, 2);
       lines.forEach((ln, li) => {
         ctx.fillText(ln, 198, y + 88 + li * 28);
       });
     });
   } else {
     // variants slide
-    ctx.fillStyle = accent;
+    ctx.fillStyle = readableAccent;
     ctx.font = '700 22px system-ui, sans-serif';
     ctx.fillText('PILIHAN VARIAN CHECKOUT', 78, 195);
 
     ctx.fillStyle = textMain;
     ctx.font = '700 46px Georgia, serif';
-    ctx.fillText(`Paket Tema ${template.name}`, 78, 254);
+    ctx.fillText(`Paket Tema ${template.name}`, 78, 254, size - 156);
 
     const parsedTiers = (kit.packageTiersNote || '')
       .split('\n')
@@ -709,22 +753,25 @@ export async function renderMarketplaceSlideBlob(params: {
           : '#FFFFFF';
       drawRoundedRectPath(ctx, 78, y, size - 156, 174, 26);
       ctx.fill();
-      ctx.strokeStyle = tier.featured ? accent : hexToRgba(accent, 0.32);
+      ctx.strokeStyle = tier.featured ? readableAccent : hexToRgba(readableAccent, 0.3);
       ctx.lineWidth = tier.featured ? 3 : 2;
       ctx.stroke();
 
-      ctx.fillStyle = tier.featured ? marketColor : hexToRgba(primary, 0.22);
-      drawRoundedRectPath(ctx, 108, y + 26, 180, 34, 12);
-      ctx.fill();
-      ctx.fillStyle = tier.featured ? '#FFFFFF' : isDark ? accent : primary;
       ctx.font = '700 16px system-ui, sans-serif';
-      ctx.fillText(tier.tag, 124, y + 49);
+      const tagPillW = Math.max(150, Math.ceil(ctx.measureText(tier.tag).width) + 36);
+      ctx.fillStyle = tier.featured ? marketColor : hexToRgba(primary, isDark ? 0.32 : 0.14);
+      drawRoundedRectPath(ctx, 108, y + 26, tagPillW, 34, 12);
+      ctx.fill();
+      ctx.fillStyle = tier.featured ? '#FFFFFF' : readableAccent;
+      ctx.textAlign = 'center';
+      ctx.fillText(tier.tag, 108 + tagPillW / 2, y + 49);
+      ctx.textAlign = 'left';
 
       ctx.fillStyle = textMain;
       ctx.font = '700 32px Georgia, serif';
       ctx.fillText(tier.name, 108, y + 100);
 
-      ctx.fillStyle = isDark ? accent : primary;
+      ctx.fillStyle = readableAccent;
       ctx.font = '800 36px system-ui, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(tier.price, size - 108, y + 66);
@@ -742,11 +789,11 @@ export async function renderMarketplaceSlideBlob(params: {
   // Bottom Store Footer Strip
   ctx.fillStyle = textMuted;
   ctx.font = '500 19px system-ui, sans-serif';
-  ctx.fillText(`Demo & Katalog Resmi: ${cleanDomain}`, 78, size - 68);
+  ctx.fillText(`Demo & Katalog Resmi: ${cleanDomain}`, 78, size - 68, 520);
   ctx.textAlign = 'right';
-  ctx.fillStyle = accent;
+  ctx.fillStyle = readableAccent;
   ctx.font = '700 19px system-ui, sans-serif';
-  ctx.fillText(`${template.name} · 1080×1080`, size - 78, size - 68);
+  ctx.fillText(`${template.name} · 1080×1080`, size - 78, size - 68, 420);
   ctx.textAlign = 'left';
 
   return new Promise((resolve, reject) => {
