@@ -25,6 +25,7 @@ import {
   isCarouselPhotoVariant,
 } from '../../lib/carouselThemes';
 import { GENERATED_ASSETS } from '../../lib/assets';
+import { findScrollParent } from '../../lib/useElementRevealObserver';
 
 export { isCarouselPhotoVariant };
 
@@ -80,10 +81,40 @@ const RevealSection: React.FC<{
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (typeof IntersectionObserver === 'undefined') {
+
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion || typeof IntersectionObserver === 'undefined') {
       setVisible(true);
       return;
     }
+
+    const scrollRoot = findScrollParent(el);
+
+    const checkPosition = () => {
+      const rect = el.getBoundingClientRect();
+      if (scrollRoot) {
+        const rootRect = scrollRoot.getBoundingClientRect();
+        const triggerLine = rootRect.top + rootRect.height * 0.84;
+        const nearBottom =
+          scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 48;
+        if (rect.top <= triggerLine || nearBottom) {
+          setVisible(true);
+          return true;
+        }
+      } else {
+        const triggerLine = window.innerHeight * 0.84;
+        const nearBottom =
+          window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 48;
+        if (rect.top <= triggerLine || nearBottom) {
+          setVisible(true);
+          return true;
+        }
+      }
+      return false;
+    };
+
     const obs = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -94,10 +125,27 @@ const RevealSection: React.FC<{
           }
         }
       },
-      { threshold: 0.08, rootMargin: '0px 0px -4% 0px' }
+      { root: scrollRoot, threshold: 0.04, rootMargin: '0px 0px -8% 0px' }
     );
     obs.observe(el);
-    return () => obs.disconnect();
+
+    const scrollTarget: HTMLElement | Window = scrollRoot || window;
+    const onScroll = () => {
+      if (checkPosition()) {
+        obs.disconnect();
+        scrollTarget.removeEventListener('scroll', onScroll);
+      }
+    };
+    scrollTarget.addEventListener('scroll', onScroll, { passive: true });
+    const t1 = window.setTimeout(checkPosition, 100);
+    const t2 = window.setTimeout(checkPosition, 400);
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      obs.disconnect();
+      scrollTarget.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   return (
@@ -186,17 +234,17 @@ const RsvpAndWishesBlock: React.FC<{
 
   return (
     <div className="space-y-4">
-      <form onSubmit={onRsvp} className="p-5 space-y-3 text-xs" style={cardStyle}>
+      <form onSubmit={onRsvp} className="p-5 space-y-3 text-xs c-anim-child c-anim-tilt c-anim-stagger-1" style={cardStyle}>
         <input
           type="text"
           required
           value={rsvpName}
           onChange={(e) => setRsvpName(e.target.value)}
           placeholder="Nama lengkap Anda"
-          className="w-full px-3.5 py-2.5 outline-none"
+          className="w-full px-3.5 py-2.5 outline-none c-anim-child c-anim-up c-anim-stagger-2"
           style={inputStyle}
         />
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 c-anim-child c-anim-up c-anim-stagger-3">
           {(
             [
               { id: 'attending', label: 'Hadir' },
@@ -235,13 +283,13 @@ const RsvpAndWishesBlock: React.FC<{
           value={rsvpMsg}
           onChange={(e) => setRsvpMsg(e.target.value)}
           placeholder="Catatan kehadiran (opsional)"
-          className="w-full px-3.5 py-2.5 outline-none"
+          className="w-full px-3.5 py-2.5 outline-none c-anim-child c-anim-up c-anim-stagger-4"
           style={inputStyle}
         />
         <button
           type="submit"
           disabled={rsvpBusy}
-          className="w-full py-2.5 font-semibold inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+          className="w-full py-2.5 font-semibold inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98] c-anim-child c-anim-zoom c-anim-stagger-5"
           style={{
             borderRadius: sharp ? '2px' : '999px',
             backgroundColor: pack.accent,
@@ -253,11 +301,11 @@ const RsvpAndWishesBlock: React.FC<{
         </button>
       </form>
 
-      <form onSubmit={onWish} className="p-5 space-y-3 text-xs" style={cardStyle}>
-        <h3 className="text-base font-semibold" style={{ fontFamily: pack.displayFont, color: pack.text }}>
+      <form onSubmit={onWish} className="p-5 space-y-3 text-xs c-anim-child c-anim-card-deal c-anim-stagger-2" style={cardStyle}>
+        <h3 className="text-base font-semibold c-anim-child c-anim-left c-anim-stagger-3" style={{ fontFamily: pack.displayFont, color: pack.text }}>
           Ucapan &amp; Doa Restu
         </h3>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 c-anim-child c-anim-up c-anim-stagger-3">
           <input
             type="text"
             required
@@ -282,13 +330,13 @@ const RsvpAndWishesBlock: React.FC<{
           value={wishText}
           onChange={(e) => setWishText(e.target.value)}
           placeholder="Tuliskan doa terbaik untuk kedua mempelai..."
-          className="w-full px-3.5 py-2.5 outline-none"
+          className="w-full px-3.5 py-2.5 outline-none c-anim-child c-anim-up c-anim-stagger-4"
           style={inputStyle}
         />
         <button
           type="submit"
           disabled={wishBusy}
-          className="px-5 py-2 font-semibold"
+          className="px-5 py-2 font-semibold c-anim-child c-anim-zoom c-anim-stagger-5"
           style={{
             borderRadius: sharp ? '2px' : '999px',
             backgroundColor: pack.text,
@@ -301,8 +349,14 @@ const RsvpAndWishesBlock: React.FC<{
 
       {wishes.length > 0 && (
         <div className="space-y-2">
-          {wishes.slice(0, 6).map((w) => (
-            <div key={w.id} className="p-3.5 text-xs" style={cardStyle}>
+          {wishes.slice(0, 6).map((w, idx) => (
+            <div
+              key={w.id}
+              className={`p-3.5 text-xs c-anim-child ${
+                idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
+              } c-anim-stagger-${Math.min(idx + 1, 6)}`}
+              style={cardStyle}
+            >
               <p className="font-semibold" style={{ color: pack.text }}>
                 {w.authorName}
                 {w.relation && <span style={{ color: pack.muted }}> · {w.relation}</span>}
@@ -609,20 +663,20 @@ export const CarouselPhotoSplash: React.FC<{
 
       {/* Top zone: Editorial masthead OR slide progress bars */}
       {isEditorial ? (
-        <div className="relative z-10 text-[#141416]">
+        <div className="relative z-10 text-[#141416] em-splash-down em-sd-1">
           <div className="flex items-center justify-between text-[10px] font-mono border-b border-[#141416]/40 pb-1.5">
             <span>THE WEDDING ISSUE</span>
             <span>{String(bgIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}</span>
           </div>
           <p
-            className="text-5xl sm:text-6xl font-bold tracking-tight text-center leading-none mt-2"
+            className="text-5xl sm:text-6xl font-bold tracking-tight text-center leading-none mt-2 em-splash-zoom em-sd-2"
             style={{ fontFamily: resolvedDisplayFont }}
           >
             EMOMENT
           </p>
         </div>
       ) : (
-        <div className="relative z-10 flex gap-1.5 pt-1">
+        <div className="relative z-10 flex gap-1.5 pt-1 em-splash-down em-sd-1">
           {slides.map((_, i) => (
             <div key={i} className="h-[2px] flex-1 bg-white/30 overflow-hidden rounded-full">
               <div
@@ -636,18 +690,21 @@ export const CarouselPhotoSplash: React.FC<{
 
       {/* Bottom zone */}
       <div className={`relative z-10 max-w-sm w-full mx-auto space-y-4 ${isEditorial ? 'text-left' : 'text-center'}`}>
-        <p className="text-xs font-medium tracking-wide" style={{ color: isEditorial ? '#FF9B93' : resolvedAccent }}>
+        <p
+          className={`text-xs font-medium tracking-wide ${isEditorial ? 'em-splash-left' : 'em-splash-down'} em-sd-2`}
+          style={{ color: isEditorial ? '#FF9B93' : resolvedAccent }}
+        >
           {basePack.kicker}
         </p>
         <h1
-          className="text-4xl sm:text-5xl font-medium leading-tight text-white"
+          className="text-4xl sm:text-5xl font-medium leading-tight text-white em-splash-up em-sd-3"
           style={{ fontFamily: resolvedDisplayFont }}
         >
           {groomName} &amp; {brideName}
         </h1>
-        <p className="text-xs text-white/85">{formatDisplayDate(ceremonyDate)}</p>
+        <p className="text-xs text-white/85 em-splash-up em-sd-4">{formatDisplayDate(ceremonyDate)}</p>
 
-        <div className="pt-2 border-t border-white/25">
+        <div className="pt-2 border-t border-white/25 em-splash-zoom em-sd-5">
           <p className="text-[11px] text-white/75">Kepada Yth. Bapak/Ibu/Saudara/i</p>
           <p className="text-sm font-semibold text-white mt-0.5 truncate">
             {guestName || 'Tamu Undangan'}
@@ -657,7 +714,7 @@ export const CarouselPhotoSplash: React.FC<{
         <button
           type="button"
           onClick={onOpenInvitation}
-          className={`w-full py-3 px-6 text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-xl transition-transform hover:scale-[1.02] active:scale-[0.98] ${
+          className={`w-full py-3 px-6 text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-xl transition-transform hover:scale-[1.02] active:scale-[0.98] em-splash-tilt em-sd-6 ${
             isEditorial ? 'rounded-sm' : 'rounded-full'
           }`}
           style={{ backgroundColor: resolvedAccent, color: basePack.accentText }}
@@ -1041,7 +1098,7 @@ export const CarouselPhotoExperience: React.FC<{
             onPointerDown={onSwipeStart}
             onPointerUp={onSwipeEnd}
           >
-            <div className="flex items-center justify-between text-[11px] font-mono text-[#D4AF6A] tracking-widest">
+            <div className="flex items-center justify-between text-[11px] font-mono text-[#D4AF6A] tracking-widest em-splash-down em-sd-1">
               <span>{pack.kicker.toUpperCase()}</span>
               <button
                 type="button"
@@ -1056,18 +1113,18 @@ export const CarouselPhotoExperience: React.FC<{
             <div className="space-y-4">
               <div className="h-[1px] w-16 bg-[#D4AF6A] carousel-rule-draw" />
               <h1
-                className="text-5xl sm:text-6xl font-medium leading-[0.98] text-[#F7F2E8]"
+                className="text-5xl sm:text-6xl font-medium leading-[0.98] text-[#F7F2E8] em-splash-up em-sd-2"
                 style={{ fontFamily: pack.displayFont }}
               >
                 {c.groomName}
                 <span className="block italic text-[#D4AF6A] text-3xl my-1">&amp;</span>
                 {c.brideName}
               </h1>
-              <p className="text-xs text-[#E4D7C0]/90">
+              <p className="text-xs text-[#E4D7C0]/90 em-splash-left em-sd-3">
                 {dateLabel} · {c.ceremonyVenue || 'Grand Ballroom'}
               </p>
               {/* Floating filmstrip switcher */}
-              <div className="flex gap-2 pt-2 overflow-x-auto no-scrollbar">
+              <div className="flex gap-2 pt-2 overflow-x-auto no-scrollbar em-splash-zoom em-sd-4">
                 {slides.map((src, i) => (
                   <button
                     key={`noir-thumb-${i}`}
@@ -1083,23 +1140,23 @@ export const CarouselPhotoExperience: React.FC<{
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-white/55 pt-1">Gulir ke bawah — latar film tetap berjalan</p>
+              <p className="text-[11px] text-white/55 pt-1 em-splash-up em-sd-5">Gulir ke bawah — latar film tetap berjalan</p>
             </div>
           </div>
 
           <div className="px-5 space-y-12">
             {/* Floating transparent Timecode Countdown directly over moving photo */}
             <RevealSection animClass={pack.sectionAnimClass} className="py-6 text-center space-y-4">
-              <p className="text-[11px] font-mono tracking-[0.22em] text-[#D4AF6A]">COUNTDOWN · HARI H</p>
+              <p className="text-[11px] font-mono tracking-[0.22em] text-[#D4AF6A] c-anim-child c-anim-down c-anim-stagger-1">COUNTDOWN · HARI H</p>
               <div className="flex items-center justify-center gap-3 font-mono tabular-nums text-[#F7F2E8]">
                 {[
-                  { label: 'HR', val: countdown.days },
-                  { label: 'JM', val: countdown.hours },
-                  { label: 'MN', val: countdown.minutes },
-                  { label: 'DT', val: countdown.seconds },
+                  { label: 'HR', val: countdown.days, motion: 'c-anim-up c-anim-stagger-1' },
+                  { label: 'JM', val: countdown.hours, motion: 'c-anim-down c-anim-stagger-2' },
+                  { label: 'MN', val: countdown.minutes, motion: 'c-anim-up c-anim-stagger-3' },
+                  { label: 'DT', val: countdown.seconds, motion: 'c-anim-zoom c-anim-stagger-4' },
                 ].map((t, i) => (
                   <React.Fragment key={t.label}>
-                    <div className="text-center">
+                    <div className={`text-center c-anim-child ${t.motion}`}>
                       <p className="text-3xl sm:text-4xl font-light">{String(t.val).padStart(2, '0')}</p>
                       <p className="text-[9px] text-[#D4AF6A]/85 tracking-widest mt-0.5">{t.label}</p>
                     </div>
@@ -1107,11 +1164,11 @@ export const CarouselPhotoExperience: React.FC<{
                   </React.Fragment>
                 ))}
               </div>
-              <p className="text-xs italic text-white/80 max-w-xs mx-auto leading-relaxed">
+              <p className="text-xs italic text-white/80 max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-4">
                 &ldquo;{quoteText}&rdquo;
               </p>
               {quoteSource && (
-                <p className="text-[10px] font-mono tracking-[0.18em] text-[#D4AF6A] uppercase">
+                <p className="text-[10px] font-mono tracking-[0.18em] text-[#D4AF6A] uppercase c-anim-child c-anim-zoom c-anim-stagger-5">
                   — {quoteSource}
                 </p>
               )}
@@ -1119,7 +1176,7 @@ export const CarouselPhotoExperience: React.FC<{
 
             {/* Starring Credits — asymmetric staggered portraits over dimmed backdrop */}
             <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-6">
-              <div className="border-t border-[#D4AF6A]/35 pt-4">
+              <div className="border-t border-[#D4AF6A]/35 pt-4 c-anim-child c-anim-left c-anim-stagger-1">
                 <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STARRING</p>
                 <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Pemeran Utama</h2>
               </div>
@@ -1129,9 +1186,9 @@ export const CarouselPhotoExperience: React.FC<{
                   src={groomPhoto}
                   alt={c.groomName}
                   referrerPolicy="no-referrer"
-                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
+                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0 c-anim-child c-anim-left c-anim-stagger-2"
                 />
-                <div className="pb-1 min-w-0">
+                <div className="pb-1 min-w-0 c-anim-child c-anim-right c-anim-stagger-3">
                   <p className="text-[10px] font-mono text-[#D4AF6A]">THE GROOM</p>
                   <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
                     {c.groomFullName || c.groomName}
@@ -1156,9 +1213,9 @@ export const CarouselPhotoExperience: React.FC<{
                   src={bridePhoto}
                   alt={c.brideName}
                   referrerPolicy="no-referrer"
-                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
+                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0 c-anim-child c-anim-right c-anim-stagger-2"
                 />
-                <div className="pb-1 min-w-0">
+                <div className="pb-1 min-w-0 c-anim-child c-anim-left c-anim-stagger-3">
                   <p className="text-[10px] font-mono text-[#D4AF6A]">THE BRIDE</p>
                   <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
                     {c.brideFullName || c.brideName}
@@ -1181,17 +1238,19 @@ export const CarouselPhotoExperience: React.FC<{
 
             {/* Double-Feature Screening Plates (Smoked Glass) */}
             <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="space-y-4">
-              <div className="border-t border-[#D4AF6A]/35 pt-4">
+              <div className="border-t border-[#D4AF6A]/35 pt-4 c-anim-child c-anim-down c-anim-stagger-1">
                 <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">SCREENING SCHEDULE</p>
                 <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Jadwal Acara</h2>
               </div>
               {[
                 { reel: 'REEL 01', title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 WIB', venue: c.ceremonyVenue || 'Masjid Utama', addr: c.ceremonyAddress },
                 { reel: 'REEL 02', title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '19.00 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Grand Ballroom', addr: c.receptionAddress },
-              ].map((ev) => (
+              ].map((ev, idx) => (
                 <div
                   key={ev.reel}
-                  className="p-5 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md space-y-1.5"
+                  className={`p-5 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md space-y-1.5 c-anim-child ${
+                    idx % 2 === 0 ? 'c-anim-left c-anim-stagger-2' : 'c-anim-right c-anim-stagger-3'
+                  }`}
                 >
                   <p className="text-[10px] font-mono text-[#D4AF6A] tracking-widest">{ev.reel}</p>
                   <h3 className="text-2xl" style={{ fontFamily: pack.displayFont }}>{ev.title}</h3>
@@ -1205,7 +1264,7 @@ export const CarouselPhotoExperience: React.FC<{
                 </div>
               ))}
               {mapsUrl && (
-                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A] underline underline-offset-4">
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A] underline underline-offset-4 c-anim-child c-anim-zoom c-anim-stagger-4">
                   <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi <ArrowUpRight className="w-3.5 h-3.5" />
                 </a>
               )}
@@ -1213,13 +1272,18 @@ export const CarouselPhotoExperience: React.FC<{
 
             {/* Scene-by-Scene Script */}
             <RevealSection animClass={pack.sectionAnimClass} className="space-y-4">
-              <div className="border-t border-[#D4AF6A]/35 pt-4">
+              <div className="border-t border-[#D4AF6A]/35 pt-4 c-anim-child c-anim-left c-anim-stagger-1">
                 <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STORYBOARD</p>
                 <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Alur Kisah</h2>
               </div>
               <div className="space-y-3 border-l border-[#D4AF6A]/40 pl-4">
                 {storyItems.map((s, idx) => (
-                  <div key={s.id || idx} className="bg-black/45 backdrop-blur-sm p-3.5 border border-white/10">
+                  <div
+                    key={s.id || idx}
+                    className={`bg-black/45 backdrop-blur-sm p-3.5 border border-white/10 c-anim-child ${
+                      idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
+                    } c-anim-stagger-${Math.min(idx + 2, 6)}`}
+                  >
                     <p className="text-[10px] font-mono text-[#D4AF6A]">SCENE 0{idx + 1} · {s.year}</p>
                     <h3 className="text-lg mt-0.5" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
                     <p className="text-xs text-white/75 mt-1 leading-relaxed">{s.description}</p>
@@ -1230,7 +1294,7 @@ export const CarouselPhotoExperience: React.FC<{
 
             {/* Contact Sheet Horizontal Gallery */}
             <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-3">
-              <div className="border-t border-[#D4AF6A]/35 pt-4 flex items-center justify-between">
+              <div className="border-t border-[#D4AF6A]/35 pt-4 flex items-center justify-between c-anim-child c-anim-down c-anim-stagger-1">
                 <div>
                   <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">CONTACT SHEET</p>
                   <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Galeri Film</h2>
@@ -1243,7 +1307,9 @@ export const CarouselPhotoExperience: React.FC<{
                     key={`cs-${i}`}
                     type="button"
                     onClick={() => setLightboxIdx(i)}
-                    className="shrink-0 w-52 space-y-1.5 text-left"
+                    className={`shrink-0 w-52 space-y-1.5 text-left c-anim-child ${
+                      i % 2 === 0 ? 'c-anim-clip' : 'c-anim-zoom'
+                    } c-anim-stagger-${Math.min(i + 1, 6)}`}
                   >
                     <div className="w-52 h-64 overflow-hidden border border-[#D4AF6A]/35 bg-black">
                       <img src={src} alt={`Frame ${i + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
@@ -1257,10 +1323,15 @@ export const CarouselPhotoExperience: React.FC<{
             {/* Digital Gift */}
             {giftList.length > 0 && (
               <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">TANDA KASIH</p>
-                {giftNote && <p className="text-xs text-white/75 leading-relaxed">{giftNote}</p>}
+                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A] c-anim-child c-anim-down c-anim-stagger-1">TANDA KASIH</p>
+                {giftNote && <p className="text-xs text-white/75 leading-relaxed c-anim-child c-anim-up c-anim-stagger-2">{giftNote}</p>}
                 {giftList.map((acc, i) => (
-                  <div key={i} className="p-4 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md flex items-center justify-between gap-2">
+                  <div
+                    key={i}
+                    className={`p-4 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md flex items-center justify-between gap-2 c-anim-child ${
+                      i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'
+                    } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                  >
                     <div>
                       <p className="text-xs text-[#D4AF6A] font-semibold">{acc.bankName}</p>
                       <p className="font-mono text-sm tabular-nums">{acc.accountNumber}</p>
@@ -1275,7 +1346,7 @@ export const CarouselPhotoExperience: React.FC<{
             )}
 
             <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="space-y-4">
-              <div className="border-t border-[#D4AF6A]/35 pt-4">
+              <div className="border-t border-[#D4AF6A]/35 pt-4 c-anim-child c-anim-left c-anim-stagger-1">
                 <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">GUEST LIST</p>
                 <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>RSVP &amp; Doa</h2>
               </div>
@@ -1283,10 +1354,10 @@ export const CarouselPhotoExperience: React.FC<{
             </RevealSection>
 
             <RevealSection animClass={pack.sectionAnimClass} className="text-center py-8 space-y-3">
-              <p className="text-xs text-white/75 max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
-              <p className="text-[10px] font-mono tracking-[0.24em] text-[#D4AF6A] uppercase">{closingSignature}</p>
-              <p className="text-4xl" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-              <p className="text-[10px] font-mono tracking-[0.3em] text-white/45">FIN · THE END</p>
+              <p className="text-xs text-white/75 max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+              <p className="text-[10px] font-mono tracking-[0.24em] text-[#D4AF6A] uppercase c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
+              <p className="text-4xl c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+              <p className="text-[10px] font-mono tracking-[0.3em] text-white/45 c-anim-child c-anim-up c-anim-stagger-4">FIN · THE END</p>
             </RevealSection>
           </div>
         </div>
@@ -1313,12 +1384,12 @@ export const CarouselPhotoExperience: React.FC<{
           <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(250,250,250,0.92) 0%, rgba(250,250,250,0.04) 34%, rgba(20,20,22,0.86) 100%)' }} />
 
           <div className="relative z-10 px-5 pt-5">
-            <div className="flex items-center justify-between text-[10px] font-mono border-y border-[#141416]/50 py-1.5">
+            <div className="flex items-center justify-between text-[10px] font-mono border-y border-[#141416]/50 py-1.5 em-splash-down em-sd-1">
               <span>THE WEDDING ISSUE</span>
               <span>VOL. 01 · 2025</span>
             </div>
             <h2
-              className="text-[54px] sm:text-[66px] font-bold tracking-tight leading-[0.88] text-center mt-2 text-[#141416]"
+              className="text-[54px] sm:text-[66px] font-bold tracking-tight leading-[0.88] text-center mt-2 text-[#141416] em-splash-zoom em-sd-2"
               style={{ fontFamily: pack.displayFont }}
             >
               EMOMENT
@@ -1326,12 +1397,12 @@ export const CarouselPhotoExperience: React.FC<{
           </div>
 
           <div className="relative z-10 px-5 pb-8 text-white space-y-3">
-            <p className="text-[11px] font-medium tracking-wider text-[#FF9B93]">COVER STORY · {dateLabel}</p>
-            <h1 className="text-4xl font-medium leading-tight" style={{ fontFamily: pack.displayFont }}>
+            <p className="text-[11px] font-medium tracking-wider text-[#FF9B93] em-splash-down em-sd-3">COVER STORY · {dateLabel}</p>
+            <h1 className="text-4xl font-medium leading-tight em-splash-up em-sd-4" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
-            <p className="text-xs text-white/80 max-w-xs">{c.ceremonyVenue || 'Modern Gallery Studio'}</p>
-            <div className="flex items-center gap-3 pt-2">
+            <p className="text-xs text-white/80 max-w-xs em-splash-up em-sd-5">{c.ceremonyVenue || 'Modern Gallery Studio'}</p>
+            <div className="flex items-center gap-3 pt-2 em-splash-up em-sd-6">
               <button
                 type="button"
                 onClick={() => setActiveIdx((activeIdx + 1) % slides.length)}
@@ -1362,26 +1433,26 @@ export const CarouselPhotoExperience: React.FC<{
         {/* Pull-Quote Spread (Zero card box) */}
         <RevealSection animClass={pack.sectionAnimClass} className="px-6 py-10">
           <div className="border-y border-[#141416] py-7 space-y-3">
-            <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em]">EDITOR&apos;S NOTE</p>
-            <p className="text-2xl italic leading-snug" style={{ fontFamily: pack.displayFont }}>
+            <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em] c-anim-child c-anim-down c-anim-stagger-1">EDITOR&apos;S NOTE</p>
+            <p className="text-2xl italic leading-snug c-anim-child c-anim-clip c-anim-stagger-2" style={{ fontFamily: pack.displayFont }}>
               &ldquo;{quoteText}&rdquo;
             </p>
             {quoteSource && (
-              <p className="text-[10px] font-mono tracking-[0.18em] text-[#606068] uppercase">— {quoteSource}</p>
+              <p className="text-[10px] font-mono tracking-[0.18em] text-[#606068] uppercase c-anim-child c-anim-up c-anim-stagger-3">— {quoteSource}</p>
             )}
           </div>
         </RevealSection>
 
         {/* Minimalist Ticker Countdown */}
         <RevealSection animClass={pack.sectionAnimClass} className="px-5 pb-10">
-          <div className="grid grid-cols-4 border border-[#DEDEE2] bg-white divide-x divide-[#DEDEE2] text-center">
+          <div className="grid grid-cols-4 border border-[#DEDEE2] bg-white divide-x divide-[#DEDEE2] text-center c-anim-child c-anim-tilt c-anim-stagger-1">
             {[
               { label: 'Hari', val: countdown.days },
               { label: 'Jam', val: countdown.hours },
               { label: 'Menit', val: countdown.minutes },
               { label: 'Detik', val: countdown.seconds },
-            ].map((t) => (
-              <div key={t.label} className="py-4">
+            ].map((t, idx) => (
+              <div key={t.label} className={`py-4 c-anim-child c-anim-up c-anim-stagger-${idx + 2}`}>
                 <p className="text-2xl font-mono tabular-nums font-medium">{String(t.val).padStart(2, '0')}</p>
                 <p className="text-[10px] text-[#606068] mt-0.5">{t.label}</p>
               </div>
@@ -1391,16 +1462,16 @@ export const CarouselPhotoExperience: React.FC<{
 
         {/* Asymmetric 7/5 Magazine Split Profiles */}
         <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="px-5 space-y-10 pb-10">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
             <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Feature Couple</h2>
             <span className="text-xs font-mono text-[#C23B32]">01</span>
           </div>
 
           <div className="grid grid-cols-12 gap-4 items-end">
-            <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
+            <div className="col-span-7 overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-clip c-anim-stagger-2">
               <img src={groomPhoto} alt={c.groomName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
             </div>
-            <div className="col-span-5 space-y-1.5">
+            <div className="col-span-5 space-y-1.5 c-anim-child c-anim-right c-anim-stagger-3">
               <p className="text-[10px] font-mono text-[#C23B32]">GROOM</p>
               <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomFullName || c.groomName}</h3>
               {groomBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{groomBio}</p>}
@@ -1414,7 +1485,7 @@ export const CarouselPhotoExperience: React.FC<{
           </div>
 
           <div className="grid grid-cols-12 gap-4 items-end">
-            <div className="col-span-5 space-y-1.5 text-right">
+            <div className="col-span-5 space-y-1.5 text-right c-anim-child c-anim-left c-anim-stagger-2">
               <p className="text-[10px] font-mono text-[#C23B32]">BRIDE</p>
               <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.brideFullName || c.brideName}</h3>
               {brideBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{brideBio}</p>}
@@ -1425,7 +1496,7 @@ export const CarouselPhotoExperience: React.FC<{
                 </a>
               )}
             </div>
-            <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
+            <div className="col-span-7 overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-clip c-anim-stagger-3">
               <img src={bridePhoto} alt={c.brideName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
             </div>
           </div>
@@ -1447,14 +1518,14 @@ export const CarouselPhotoExperience: React.FC<{
               <span>Photo Essay · Locked Frame</span>
               <span>Plate 0{nextIdx + 1}</span>
             </div>
-            <div className="space-y-4 my-auto py-16">
-              <p className="text-[11px] font-mono tracking-[0.24em] uppercase text-[#F5C6C2]">
+            <RevealSection animClass={pack.sectionAnimClass} className="space-y-4 my-auto py-16">
+              <p className="text-[11px] font-mono tracking-[0.24em] uppercase text-[#F5C6C2] c-anim-child c-anim-down c-anim-stagger-1">
                 Editorial Interlude
               </p>
-              <p className="text-4xl italic leading-[1.08] max-w-sm drop-shadow" style={{ fontFamily: pack.displayFont }}>
+              <p className="text-4xl italic leading-[1.08] max-w-sm drop-shadow c-anim-child c-anim-up c-anim-stagger-2" style={{ fontFamily: pack.displayFont }}>
                 Two stories framed in one timeless issue.
               </p>
-            </div>
+            </RevealSection>
             <div className="flex items-center justify-between text-[10px] font-mono tracking-[0.2em] uppercase text-white/75 border-t border-white/25 pt-3">
               <span>{c.groomName} &amp; {c.brideName}</span>
               <span>Scroll untuk lanjut ↓</span>
@@ -1464,7 +1535,7 @@ export const CarouselPhotoExperience: React.FC<{
 
         {/* Numbered Ledger Schedule (No card boxes!) */}
         <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="px-5 py-8 space-y-5">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
             <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>The Itinerary</h2>
             <span className="text-xs font-mono text-[#C23B32]">02</span>
           </div>
@@ -1472,8 +1543,13 @@ export const CarouselPhotoExperience: React.FC<{
             {[
               { no: '01', title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 – 10.00 WIB', venue: c.ceremonyVenue || 'Kediaman Mempelai', addr: c.ceremonyAddress },
               { no: '02', title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '11.00 – 14.00 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Main Hall', addr: c.receptionAddress },
-            ].map((ev) => (
-              <div key={ev.no} className="py-5 grid grid-cols-12 gap-3 items-start">
+            ].map((ev, idx) => (
+              <div
+                key={ev.no}
+                className={`py-5 grid grid-cols-12 gap-3 items-start c-anim-child ${
+                  idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
+                } c-anim-stagger-${idx + 2}`}
+              >
                 <span className="col-span-2 text-2xl font-mono text-[#C23B32]">{ev.no}</span>
                 <div className="col-span-10 space-y-1">
                   <h3 className="text-2xl font-medium" style={{ fontFamily: pack.displayFont }}>{ev.title}</h3>
@@ -1485,7 +1561,7 @@ export const CarouselPhotoExperience: React.FC<{
             ))}
           </div>
           {mapsUrl && (
-            <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C23B32] border-b border-[#C23B32] pb-0.5">
+            <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C23B32] border-b border-[#C23B32] pb-0.5 c-anim-child c-anim-up c-anim-stagger-4">
               Buka Google Maps <ArrowUpRight className="w-3.5 h-3.5" />
             </a>
           )}
@@ -1493,13 +1569,18 @@ export const CarouselPhotoExperience: React.FC<{
 
         {/* Love Story Magazine Ledger */}
         <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-6 space-y-4">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
             <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Our Story</h2>
             <span className="text-xs font-mono text-[#C23B32]">02B</span>
           </div>
           <div className="divide-y divide-[#DEDEE2]">
             {storyItems.map((s, idx) => (
-              <div key={s.id || idx} className="py-4 grid grid-cols-12 gap-3 items-baseline">
+              <div
+                key={s.id || idx}
+                className={`py-4 grid grid-cols-12 gap-3 items-baseline c-anim-child ${
+                  idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
+                } c-anim-stagger-${Math.min(idx + 2, 5)}`}
+              >
                 <span className="col-span-3 text-xs font-mono text-[#C23B32]">{s.year}</span>
                 <div className="col-span-9 space-y-1">
                   <h3 className="text-xl font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
@@ -1512,22 +1593,22 @@ export const CarouselPhotoExperience: React.FC<{
 
         {/* Lookbook Peek Spread Gallery */}
         <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="px-5 py-6 space-y-4">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
             <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Lookbook</h2>
             <span className="text-xs font-mono text-[#C23B32]">03</span>
           </div>
           <div className="grid grid-cols-12 gap-2">
-            <button type="button" onClick={() => setLightboxIdx(0)} className="col-span-8 row-span-2 overflow-hidden bg-[#EAEAEF]">
+            <button type="button" onClick={() => setLightboxIdx(0)} className="col-span-8 row-span-2 overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-clip c-anim-stagger-2">
               <img src={slides[0]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
             </button>
-            <button type="button" onClick={() => setLightboxIdx(1)} className="col-span-4 aspect-[3/4] overflow-hidden bg-[#EAEAEF]">
+            <button type="button" onClick={() => setLightboxIdx(1)} className="col-span-4 aspect-[3/4] overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-right c-anim-stagger-3">
               <img src={slides[1 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
             </button>
-            <button type="button" onClick={() => setLightboxIdx(2)} className="col-span-4 aspect-[3/4] overflow-hidden bg-[#EAEAEF]">
+            <button type="button" onClick={() => setLightboxIdx(2)} className="col-span-4 aspect-[3/4] overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-up c-anim-stagger-4">
               <img src={slides[2 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
             </button>
             {slides[3] && (
-              <button type="button" onClick={() => setLightboxIdx(3)} className="col-span-12 aspect-[16/10] overflow-hidden bg-[#EAEAEF]">
+              <button type="button" onClick={() => setLightboxIdx(3)} className="col-span-12 aspect-[16/10] overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-zoom c-anim-stagger-5">
                 <img src={slides[3]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-center" />
               </button>
             )}
@@ -1536,10 +1617,15 @@ export const CarouselPhotoExperience: React.FC<{
 
         {giftList.length > 0 && (
           <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-4 space-y-3">
-            <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em]">WEDDING GIFT</p>
-            {giftNote && <p className="text-xs text-[#606068] leading-relaxed">{giftNote}</p>}
+            <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em] c-anim-child c-anim-down c-anim-stagger-1">WEDDING GIFT</p>
+            {giftNote && <p className="text-xs text-[#606068] leading-relaxed c-anim-child c-anim-up c-anim-stagger-2">{giftNote}</p>}
             {giftList.map((acc, i) => (
-              <div key={i} className="border-y border-[#DEDEE2] py-3.5 flex items-center justify-between">
+              <div
+                key={i}
+                className={`border-y border-[#DEDEE2] py-3.5 flex items-center justify-between c-anim-child ${
+                  i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'
+                } c-anim-stagger-${Math.min(i + 2, 5)}`}
+              >
                 <div>
                   <p className="text-xs font-semibold">{acc.bankName} · {acc.accountHolder}</p>
                   <p className="font-mono text-sm tabular-nums">{acc.accountNumber}</p>
@@ -1553,19 +1639,19 @@ export const CarouselPhotoExperience: React.FC<{
         )}
 
         <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="px-5 py-8 space-y-4">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2">
+          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
             <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>RSVP</h2>
             <span className="text-xs font-mono text-[#C23B32]">04</span>
           </div>
           <RsvpAndWishesBlock {...rsvpProps} sharp />
         </RevealSection>
 
-        <div className="px-5 py-8 text-center border-t border-[#141416] space-y-2">
-          <p className="text-xs text-[#606068] max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
-          <p className="text-[10px] font-mono text-[#C23B32] uppercase tracking-[0.18em]">{closingSignature}</p>
-          <p className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-          <p className="text-[10px] font-mono text-[#606068] mt-1">THE WEDDING ISSUE · END</p>
-        </div>
+        <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-8 text-center border-t border-[#141416] space-y-2">
+          <p className="text-xs text-[#606068] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+          <p className="text-[10px] font-mono text-[#C23B32] uppercase tracking-[0.18em] c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
+          <p className="text-3xl font-medium c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+          <p className="text-[10px] font-mono text-[#606068] mt-1 c-anim-child c-anim-up c-anim-stagger-4">THE WEDDING ISSUE · END</p>
+        </RevealSection>
         {chrome}
       </div>
     );
@@ -1598,13 +1684,13 @@ export const CarouselPhotoExperience: React.FC<{
         <div className="relative z-10 -mt-[100dvh] pb-24 px-5 space-y-10">
           {/* Interactive Stacked Polaroid Hero */}
           <div id="sec-top" className="pt-8 text-center space-y-4">
-            <p className="text-xs font-medium text-[#A65E46]">{pack.kicker}</p>
-            <h1 className="text-4xl font-semibold leading-tight" style={{ fontFamily: pack.displayFont }}>
+            <p className="text-xs font-medium text-[#A65E46] em-splash-down em-sd-1">{pack.kicker}</p>
+            <h1 className="text-4xl font-semibold leading-tight em-splash-up em-sd-2" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
-            <p className="text-xs text-[#6E6155]">{dateLabel}</p>
+            <p className="text-xs text-[#6E6155] em-splash-up em-sd-3">{dateLabel}</p>
 
-            <div className="relative mx-auto w-full max-w-[320px] h-[360px] flex items-center justify-center touch-pan-y" onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd}>
+            <div className="relative mx-auto w-full max-w-[320px] h-[360px] flex items-center justify-center touch-pan-y em-splash-zoom em-sd-4" onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd}>
               {deck.map((d) => (
                 <button
                   key={`pd-${d.idx}-${d.pos}`}
@@ -1627,7 +1713,7 @@ export const CarouselPhotoExperience: React.FC<{
                 </button>
               ))}
             </div>
-            <div className="flex justify-center gap-2">
+            <div className="flex justify-center gap-2 em-splash-up em-sd-5">
               <button type="button" onClick={() => setActiveIdx(prevIdx)} className="w-9 h-9 rounded-full bg-white border border-[#DDD3C2] flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
               <button type="button" onClick={() => setPaused((p) => !p)} className="w-9 h-9 rounded-full bg-white border border-[#DDD3C2] flex items-center justify-center">{paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}</button>
               <button type="button" onClick={() => setActiveIdx(nextIdx)} className="w-9 h-9 rounded-full bg-[#A65E46] text-white flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
@@ -1641,32 +1727,39 @@ export const CarouselPhotoExperience: React.FC<{
               { label: 'Jam', val: countdown.hours, rot: '2deg' },
               { label: 'Menit', val: countdown.minutes, rot: '-1.5deg' },
               { label: 'Detik', val: countdown.seconds, rot: '2.5deg' },
-            ].map((t) => (
-              <div key={t.label} className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] py-3.5 text-center shadow-sm" style={{ transform: `rotate(${t.rot})` }}>
-                <p className="text-2xl font-semibold tabular-nums" style={{ fontFamily: pack.displayFont }}>{String(t.val).padStart(2, '0')}</p>
-                <p className="text-[10px] text-[#A65E46]">{t.label}</p>
+            ].map((t, idx) => (
+              <div
+                key={t.label}
+                className={`c-anim-child ${idx % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'} c-anim-stagger-${idx + 1}`}
+              >
+                <div className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] py-3.5 text-center shadow-sm" style={{ transform: `rotate(${t.rot})` }}>
+                  <p className="text-2xl font-semibold tabular-nums" style={{ fontFamily: pack.displayFont }}>{String(t.val).padStart(2, '0')}</p>
+                  <p className="text-[10px] text-[#A65E46]">{t.label}</p>
+                </div>
               </div>
             ))}
           </RevealSection>
 
           {/* Opening Quote Note */}
           <RevealSection animClass={pack.sectionAnimClass} className="text-center px-2 space-y-1.5">
-            <p className="text-xs italic text-[#4E4237] leading-relaxed">&ldquo;{quoteText}&rdquo;</p>
-            {quoteSource && <p className="text-[10px] font-mono text-[#A65E46] uppercase">— {quoteSource}</p>}
+            <p className="text-xs italic text-[#4E4237] leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">&ldquo;{quoteText}&rdquo;</p>
+            {quoteSource && <p className="text-[10px] font-mono text-[#A65E46] uppercase c-anim-child c-anim-down c-anim-stagger-2">— {quoteSource}</p>}
           </RevealSection>
 
           {/* Open Journal Couple Spread */}
           <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-6">
-            <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Cerita Berdua</h2>
+            <h2 className="text-center text-3xl font-semibold c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Cerita Berdua</h2>
             {[
               { role: 'Mempelai Pria', photo: groomPhoto, name: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg, rot: '-2.5deg' },
               { role: 'Mempelai Wanita', photo: bridePhoto, name: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg, rot: '2.5deg' },
             ].map((p, i) => (
               <div key={i} className={`flex items-center gap-4 ${i === 1 ? 'flex-row-reverse text-right' : ''}`}>
-                <div className="w-32 bg-[#FFFDF8] p-2 pb-5 shadow-md border border-[#E5DCCD] shrink-0" style={{ transform: `rotate(${p.rot})` }}>
-                  <img src={p.photo} alt={p.name} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+                <div className={`c-anim-child ${i === 0 ? 'c-anim-left' : 'c-anim-right'} c-anim-stagger-2 shrink-0`}>
+                  <div className="w-32 bg-[#FFFDF8] p-2 pb-5 shadow-md border border-[#E5DCCD]" style={{ transform: `rotate(${p.rot})` }}>
+                    <img src={p.photo} alt={p.name} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+                  </div>
                 </div>
-                <div className="min-w-0 space-y-1">
+                <div className={`min-w-0 space-y-1 c-anim-child ${i === 0 ? 'c-anim-right' : 'c-anim-left'} c-anim-stagger-3`}>
                   <p className="text-[10px] font-mono uppercase text-[#A65E46]">{p.role}</p>
                   <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: pack.displayFont }}>{p.name}</h3>
                   {p.bio && <p className="text-xs text-[#4E4237] leading-relaxed">{p.bio}</p>}
@@ -1683,27 +1776,27 @@ export const CarouselPhotoExperience: React.FC<{
 
           {/* Boarding-Pass Event Ticket */}
           <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="space-y-4">
-            <div className="bg-[#FFFDF8] border border-[#DDD3C2] rounded-2xl shadow-md overflow-hidden">
+            <div className="bg-[#FFFDF8] border border-[#DDD3C2] rounded-2xl shadow-md overflow-hidden c-anim-child c-anim-tilt c-anim-stagger-1">
               <div className="bg-[#A65E46] text-white px-5 py-3 flex items-center justify-between text-xs font-semibold">
                 <span>UNDANGAN PERJALANAN BARU</span>
                 <span className="font-mono">RSVP</span>
               </div>
               <div className="p-5 space-y-4">
-                <div>
+                <div className="c-anim-child c-anim-left c-anim-stagger-2">
                   <p className="text-[10px] font-mono text-[#A65E46] uppercase">{ceremonyTitle}</p>
                   <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.ceremonyDate)} · {c.ceremonyTime || '08.00 WIB'}</p>
                   <p className="text-xs text-[#6E6155] font-medium">{c.ceremonyVenue || 'Taman Utama'}</p>
                   {c.ceremonyAddress && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.ceremonyAddress}</p>}
                 </div>
-                <div className="border-t border-dashed border-[#CBBBA3]" />
-                <div>
+                <div className="border-t border-dashed border-[#CBBBA3] c-anim-child c-anim-draw-x c-anim-stagger-3" />
+                <div className="c-anim-child c-anim-right c-anim-stagger-3">
                   <p className="text-[10px] font-mono text-[#A65E46] uppercase">{receptionTitle}</p>
                   <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.receptionDate || c.ceremonyDate)} · {c.receptionTime || '11.00 WIB'}</p>
                   <p className="text-xs text-[#6E6155] font-medium">{c.receptionVenue || c.ceremonyVenue || 'Pendopo Garden'}</p>
                   {c.receptionAddress && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.receptionAddress}</p>}
                 </div>
                 {mapsUrl && (
-                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-xl bg-[#2C241E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-xl bg-[#2C241E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 c-anim-child c-anim-up c-anim-stagger-4">
                     <MapPin className="w-3.5 h-3.5" /> Lihat Lokasi di Peta
                   </a>
                 )}
@@ -1713,13 +1806,18 @@ export const CarouselPhotoExperience: React.FC<{
 
           {/* Travel Journal Love Story */}
           <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-            <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Catatan Perjalanan</h2>
+            <h2 className="text-center text-3xl font-semibold c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Catatan Perjalanan</h2>
             <div className="space-y-3">
               {storyItems.map((s, i) => (
-                <div key={s.id || i} className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] p-4 rounded-xl" style={{ transform: `rotate(${i % 2 === 0 ? '-0.8deg' : '0.8deg'})` }}>
-                  <p className="text-[10px] font-mono text-[#A65E46]">{s.year}</p>
-                  <h3 className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
-                  <p className="text-xs text-[#6E6155] mt-1 leading-relaxed">{s.description}</p>
+                <div
+                  key={s.id || i}
+                  className={`c-anim-child ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-right'} c-anim-stagger-${Math.min(i + 2, 5)}`}
+                >
+                  <div className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] p-4 rounded-xl" style={{ transform: `rotate(${i % 2 === 0 ? '-0.8deg' : '0.8deg'})` }}>
+                    <p className="text-[10px] font-mono text-[#A65E46]">{s.year}</p>
+                    <h3 className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                    <p className="text-xs text-[#6E6155] mt-1 leading-relaxed">{s.description}</p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1727,27 +1825,36 @@ export const CarouselPhotoExperience: React.FC<{
 
           {/* Corkboard Polaroid Gallery */}
           <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-4">
-            <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Papan Kenangan</h2>
+            <h2 className="text-center text-3xl font-semibold c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Papan Kenangan</h2>
             <div className="grid grid-cols-2 gap-3.5">
               {slides.map((src, i) => (
-                <button
+                <div
                   key={i}
-                  type="button"
-                  onClick={() => setLightboxIdx(i)}
-                  className="bg-[#FFFDF8] p-2 pb-6 shadow-md border border-[#E6DDD0] transition-transform hover:rotate-0 hover:scale-[1.03]"
-                  style={{ transform: `rotate(${i % 2 === 0 ? '-2.2deg' : '2.2deg'})` }}
+                  className={`c-anim-child ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-zoom'} c-anim-stagger-${Math.min((i % 4) + 1, 5)}`}
                 >
-                  <img src={src} alt="" referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIdx(i)}
+                    className="w-full bg-[#FFFDF8] p-2 pb-6 shadow-md border border-[#E6DDD0] transition-transform hover:rotate-0 hover:scale-[1.03]"
+                    style={{ transform: `rotate(${i % 2 === 0 ? '-2.2deg' : '2.2deg'})` }}
+                  >
+                    <img src={src} alt="" referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+                  </button>
+                </div>
               ))}
             </div>
           </RevealSection>
 
           {giftList.length > 0 && (
             <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-              {giftNote && <p className="text-xs text-center text-[#6E6155] leading-relaxed">{giftNote}</p>}
+              {giftNote && <p className="text-xs text-center text-[#6E6155] leading-relaxed c-anim-child c-anim-down c-anim-stagger-1">{giftNote}</p>}
               {giftList.map((acc, i) => (
-                <div key={i} className="p-4 bg-[#FFFDF8] border border-dashed border-[#CBBBA3] rounded-xl flex items-center justify-between">
+                <div
+                  key={i}
+                  className={`p-4 bg-[#FFFDF8] border border-dashed border-[#CBBBA3] rounded-xl flex items-center justify-between c-anim-child ${
+                    i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'
+                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                >
                   <div>
                     <p className="text-xs font-semibold text-[#A65E46]">{acc.bankName}</p>
                     <p className="font-mono text-sm">{acc.accountNumber}</p>
@@ -1765,11 +1872,11 @@ export const CarouselPhotoExperience: React.FC<{
             <RsvpAndWishesBlock {...rsvpProps} glass />
           </RevealSection>
 
-          <div className="text-center space-y-2 py-4">
-            <p className="text-xs text-[#6E6155] max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
-            <p className="text-[10px] font-mono text-[#A65E46] uppercase tracking-wider">{closingSignature}</p>
-            <p className="text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-          </div>
+          <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 py-4">
+            <p className="text-xs text-[#6E6155] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+            <p className="text-[10px] font-mono text-[#A65E46] uppercase tracking-wider c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
+            <p className="text-3xl font-semibold c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+          </RevealSection>
         </div>
         {chrome}
       </div>
@@ -1808,13 +1915,13 @@ export const CarouselPhotoExperience: React.FC<{
         <div className="relative z-10 -mt-[100dvh] pb-24 px-5 space-y-10">
           {/* 3D Coverflow Hero */}
           <div id="sec-top" className="pt-8 text-center space-y-4">
-            <p className="text-xs font-medium text-[#8FD0C7] tracking-wide">{pack.kicker}</p>
-            <h1 className="text-4xl font-normal tracking-wide" style={{ fontFamily: pack.displayFont }}>
+            <p className="text-xs font-medium text-[#8FD0C7] tracking-wide em-splash-down em-sd-1">{pack.kicker}</p>
+            <h1 className="text-4xl font-normal tracking-wide em-splash-up em-sd-2" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
-            <p className="text-xs text-[#9FC0C6]">{dateLabel}</p>
+            <p className="text-xs text-[#9FC0C6] em-splash-up em-sd-3">{dateLabel}</p>
 
-            <div className="relative w-full h-[360px] flex items-center justify-center overflow-hidden touch-pan-y" style={{ perspective: '1100px' }} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd}>
+            <div className="relative w-full h-[360px] flex items-center justify-center overflow-hidden touch-pan-y em-splash-zoom em-sd-4" style={{ perspective: '1100px' }} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd}>
               {stageItems.map(({ idx, offset }) => (
                 <button
                   key={`cf3d-${idx}-${offset}`}
@@ -1834,7 +1941,7 @@ export const CarouselPhotoExperience: React.FC<{
               ))}
             </div>
 
-            <div className="flex justify-center gap-2">
+            <div className="flex justify-center gap-2 em-splash-up em-sd-5">
               <button type="button" onClick={() => setActiveIdx(prevIdx)} className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
               <button type="button" onClick={() => setPaused((p) => !p)} className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center">{paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}</button>
               <button type="button" onClick={() => setActiveIdx(nextIdx)} className="w-9 h-9 rounded-full bg-[#8FD0C7] text-[#0D1B20] flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
@@ -1848,8 +1955,13 @@ export const CarouselPhotoExperience: React.FC<{
               { label: 'Jam', val: countdown.hours },
               { label: 'Menit', val: countdown.minutes },
               { label: 'Detik', val: countdown.seconds },
-            ].map((t) => (
-              <div key={t.label} className="py-3.5 text-center rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/25">
+            ].map((t, idx) => (
+              <div
+                key={t.label}
+                className={`py-3.5 text-center rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/25 c-anim-child ${
+                  idx % 2 === 0 ? 'c-anim-tilt' : 'c-anim-zoom'
+                } c-anim-stagger-${idx + 1}`}
+              >
                 <p className="text-2xl font-mono tabular-nums text-[#8FD0C7]">{String(t.val).padStart(2, '0')}</p>
                 <p className="text-[10px] text-white/75">{t.label}</p>
               </div>
@@ -1859,16 +1971,21 @@ export const CarouselPhotoExperience: React.FC<{
           {/* Overlapping 3D Glass Couple Cards */}
           <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-8 pt-4">
             <div className="text-center space-y-2">
-              <h2 className="text-3xl" style={{ fontFamily: pack.displayFont }}>The Couple</h2>
-              <p className="text-xs italic text-[#C5DDE1] max-w-xs mx-auto leading-relaxed">&ldquo;{quoteText}&rdquo;</p>
-              {quoteSource && <p className="text-[10px] font-mono text-[#8FD0C7] uppercase">— {quoteSource}</p>}
+              <h2 className="text-3xl c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>The Couple</h2>
+              <p className="text-xs italic text-[#C5DDE1] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-2">&ldquo;{quoteText}&rdquo;</p>
+              {quoteSource && <p className="text-[10px] font-mono text-[#8FD0C7] uppercase c-anim-child c-anim-up c-anim-stagger-3">— {quoteSource}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-12 sm:gap-3.5 pt-8">
               {[
                 { role: 'The Groom', photo: groomPhoto, name: c.groomName, full: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg },
                 { role: 'The Bride', photo: bridePhoto, name: c.brideName, full: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg },
-              ].map((p) => (
-                <div key={p.role} className="relative pt-14 pb-5 px-4 text-center rounded-2xl bg-[#14272E]/75 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5">
+              ].map((p, idx) => (
+                <div
+                  key={p.role}
+                  className={`relative pt-14 pb-5 px-4 text-center rounded-2xl bg-[#14272E]/75 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5 c-anim-child ${
+                    idx === 0 ? 'c-anim-left' : 'c-anim-right'
+                  } c-anim-stagger-${idx + 2}`}
+                >
                   <img
                     src={p.photo}
                     alt={p.name}
@@ -1894,8 +2011,13 @@ export const CarouselPhotoExperience: React.FC<{
             {[
               { title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 WIB', venue: c.ceremonyVenue || 'Glasshouse Hall', addr: c.ceremonyAddress },
               { title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '18.30 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Sky Pavilion', addr: c.receptionAddress },
-            ].map((ev) => (
-              <div key={ev.title} className="p-5 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5">
+            ].map((ev, idx) => (
+              <div
+                key={ev.title}
+                className={`p-5 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5 c-anim-child ${
+                  idx === 0 ? 'c-anim-left' : 'c-anim-right'
+                } c-anim-stagger-${idx + 1}`}
+              >
                 <p className="text-[11px] font-medium text-[#8FD0C7]">{ev.title}</p>
                 <p className="text-xl" style={{ fontFamily: pack.displayFont }}>{ev.date}</p>
                 <p className="text-xs text-[#EBF5F7]/85">{ev.time} · {ev.venue}</p>
@@ -1903,7 +2025,7 @@ export const CarouselPhotoExperience: React.FC<{
               </div>
             ))}
             {mapsUrl && (
-              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="py-2.5 rounded-full bg-[#8FD0C7] text-[#0D1B20] text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5">
+              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="py-2.5 rounded-full bg-[#8FD0C7] text-[#0D1B20] text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5 c-anim-child c-anim-up c-anim-stagger-3">
                 <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi
               </a>
             )}
@@ -1911,10 +2033,15 @@ export const CarouselPhotoExperience: React.FC<{
 
           {/* Glass Timeline Love Story */}
           <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-            <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Our Timeline</h2>
+            <h2 className="text-center text-3xl c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Our Timeline</h2>
             <div className="space-y-2.5">
               {storyItems.map((s, i) => (
-                <div key={s.id || i} className="p-4 rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/24 flex gap-3 items-start">
+                <div
+                  key={s.id || i}
+                  className={`p-4 rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/24 flex gap-3 items-start c-anim-child ${
+                    i % 2 === 0 ? 'c-anim-tilt' : 'c-anim-right'
+                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                >
                   <span className="text-xs font-mono text-[#8FD0C7] shrink-0 pt-0.5">{s.year}</span>
                   <div>
                     <h3 className="text-base font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
@@ -1927,10 +2054,15 @@ export const CarouselPhotoExperience: React.FC<{
 
           {/* Gallery Strip */}
           <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-3">
-            <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Gallery</h2>
+            <h2 className="text-center text-3xl c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Gallery</h2>
             <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
               {slides.map((src, i) => (
-                <button key={i} type="button" onClick={() => setLightboxIdx(i)} className="shrink-0 w-44 h-56 rounded-2xl overflow-hidden border border-[#8FD0C7]/35">
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setLightboxIdx(i)}
+                  className={`shrink-0 w-44 h-56 rounded-2xl overflow-hidden border border-[#8FD0C7]/35 c-anim-child c-anim-clip c-anim-stagger-${Math.min((i % 4) + 2, 5)}`}
+                >
                   <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
                 </button>
               ))}
@@ -1939,9 +2071,14 @@ export const CarouselPhotoExperience: React.FC<{
 
           {giftList.length > 0 && (
             <RevealSection animClass={pack.sectionAnimClass} className="space-y-2.5">
-              {giftNote && <p className="text-xs text-center text-[#9FC0C6] leading-relaxed">{giftNote}</p>}
+              {giftNote && <p className="text-xs text-center text-[#9FC0C6] leading-relaxed c-anim-child c-anim-down c-anim-stagger-1">{giftNote}</p>}
               {giftList.map((acc, i) => (
-                <div key={i} className="p-4 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 flex items-center justify-between">
+                <div
+                  key={i}
+                  className={`p-4 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 flex items-center justify-between c-anim-child ${
+                    i % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
+                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                >
                   <div>
                     <p className="text-xs text-[#8FD0C7] font-semibold">{acc.bankName}</p>
                     <p className="font-mono text-sm">{acc.accountNumber}</p>
@@ -1959,11 +2096,11 @@ export const CarouselPhotoExperience: React.FC<{
             <RsvpAndWishesBlock {...rsvpProps} glass />
           </RevealSection>
 
-          <div className="text-center space-y-2 py-4">
-            <p className="text-xs text-[#C5DDE1] max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
-            <p className="text-[10px] font-mono text-[#8FD0C7] uppercase tracking-wider">{closingSignature}</p>
-            <p className="text-3xl" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-          </div>
+          <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 py-4">
+            <p className="text-xs text-[#C5DDE1] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+            <p className="text-[10px] font-mono text-[#8FD0C7] uppercase tracking-wider c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
+            <p className="text-3xl c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+          </RevealSection>
         </div>
         {chrome}
       </div>
@@ -1995,14 +2132,14 @@ export const CarouselPhotoExperience: React.FC<{
       <div className="relative z-10 -mt-[100dvh] pb-24">
         {/* Transparent Window Arch Hero revealing the pinned background */}
         <div id="sec-top" className="min-h-[96dvh] flex flex-col justify-between items-center px-6 py-8 text-white text-center">
-          <p className="text-xs italic tracking-wide" style={{ fontFamily: pack.displayFont }}>{pack.kicker}</p>
-          <div className="w-full max-w-[300px] border border-white/75 rounded-t-full rounded-b-2xl px-6 pt-16 pb-10 bg-white/10 backdrop-blur-[1.5px] space-y-2">
-            <h1 className="text-4xl font-medium leading-tight" style={{ fontFamily: pack.displayFont }}>
+          <p className="text-xs italic tracking-wide em-splash-down em-sd-1" style={{ fontFamily: pack.displayFont }}>{pack.kicker}</p>
+          <div className="w-full max-w-[300px] border border-white/75 rounded-t-full rounded-b-2xl px-6 pt-16 pb-10 bg-white/10 backdrop-blur-[1.5px] space-y-2 em-splash-clip em-sd-2">
+            <h1 className="text-4xl font-medium leading-tight em-splash-up em-sd-3" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
-            <p className="text-xs text-white/90">{dateLabel}</p>
+            <p className="text-xs text-white/90 em-splash-up em-sd-4">{dateLabel}</p>
           </div>
-          <div className="flex justify-center gap-2">
+          <div className="flex justify-center gap-2 em-splash-up em-sd-5">
             {slides.map((src, i) => (
               <button
                 key={i}
@@ -2024,17 +2161,17 @@ export const CarouselPhotoExperience: React.FC<{
         {/* Floating Alabaster Folio Sheet rising smoothly over locked photo */}
         <div className="mx-3 bg-[#F6F5F1]/96 backdrop-blur-md rounded-t-[180px] rounded-b-3xl px-5 pt-16 pb-12 space-y-12 shadow-2xl border border-white/70">
           <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-4">
-            <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>Menghitung Hari</p>
-            <p className="text-xs leading-relaxed text-[#626C63] max-w-xs mx-auto">&ldquo;{quoteText}&rdquo;</p>
-            {quoteSource && <p className="text-[10px] font-mono text-[#8B7349] uppercase">— {quoteSource}</p>}
+            <p className="text-xs italic text-[#8B7349] c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Menghitung Hari</p>
+            <p className="text-xs leading-relaxed text-[#626C63] max-w-xs mx-auto c-anim-child c-anim-up c-anim-stagger-2">&ldquo;{quoteText}&rdquo;</p>
+            {quoteSource && <p className="text-[10px] font-mono text-[#8B7349] uppercase c-anim-child c-anim-up c-anim-stagger-2">— {quoteSource}</p>}
             <div className="grid grid-cols-4 border-y border-[#D7D2C6] py-4 divide-x divide-[#D7D2C6]">
               {[
                 { label: 'Hari', val: countdown.days },
                 { label: 'Jam', val: countdown.hours },
                 { label: 'Menit', val: countdown.minutes },
                 { label: 'Detik', val: countdown.seconds },
-              ].map((t) => (
-                <div key={t.label}>
+              ].map((t, idx) => (
+                <div key={t.label} className={`c-anim-child c-anim-up c-anim-stagger-${idx + 2}`}>
                   <p className="text-2xl font-medium tabular-nums" style={{ fontFamily: pack.displayFont }}>{String(t.val).padStart(2, '0')}</p>
                   <p className="text-[10px] text-[#626C63]">{t.label}</p>
                 </div>
@@ -2044,13 +2181,18 @@ export const CarouselPhotoExperience: React.FC<{
 
           {/* Symmetrical Side-by-Side Twin Cathedral Arches */}
           <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-5">
-            <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Mempelai Bahagia</h2>
+            <h2 className="text-center text-3xl font-medium c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Mempelai Bahagia</h2>
             <div className="grid grid-cols-2 gap-3.5">
               {[
                 { role: 'Mempelai Pria', photo: groomPhoto, full: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg },
                 { role: 'Mempelai Wanita', photo: bridePhoto, full: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg },
               ].map((p, i) => (
-                <div key={i} className="text-center space-y-2">
+                <div
+                  key={i}
+                  className={`text-center space-y-2 c-anim-child ${
+                    i === 0 ? 'c-anim-left' : 'c-anim-right'
+                  } c-anim-stagger-${i + 2}`}
+                >
                   <div className="p-1.5 border border-[#D7D2C6] rounded-t-full rounded-b-xl bg-white">
                     <img src={p.photo} alt={p.full} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top rounded-t-full rounded-b-lg" />
                   </div>
@@ -2070,23 +2212,23 @@ export const CarouselPhotoExperience: React.FC<{
 
           {/* Double-Framed Fine-Art Event Plaque */}
           <RevealSection id="sec-events" animClass={pack.sectionAnimClass}>
-            <div className="p-1.5 border border-[#D7D2C6] bg-white">
+            <div className="p-1.5 border border-[#D7D2C6] bg-white c-anim-child c-anim-tilt c-anim-stagger-1">
               <div className="border border-[#D7D2C6] px-5 py-7 text-center space-y-5">
-                <div>
+                <div className="c-anim-child c-anim-up c-anim-stagger-2">
                   <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{ceremonyTitle}</p>
                   <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.ceremonyDate)}</p>
                   <p className="text-xs text-[#626C63]">{c.ceremonyTime || '08.00 – 10.00 WIB'} · {c.ceremonyVenue || 'Villa Garden'}</p>
                   {c.ceremonyAddress && <p className="text-[11px] text-[#7A837B] mt-1">{c.ceremonyAddress}</p>}
                 </div>
-                <div className="h-[1px] w-16 mx-auto bg-[#D7D2C6]" />
-                <div>
+                <div className="h-[1px] w-16 mx-auto bg-[#D7D2C6] c-anim-child c-anim-draw-x c-anim-stagger-3" />
+                <div className="c-anim-child c-anim-up c-anim-stagger-4">
                   <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{receptionTitle}</p>
                   <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.receptionDate || c.ceremonyDate)}</p>
                   <p className="text-xs text-[#626C63]">{c.receptionTime || '11.00 – 14.00 WIB'} · {c.receptionVenue || c.ceremonyVenue || 'Limestone Courtyard'}</p>
                   {c.receptionAddress && <p className="text-[11px] text-[#7A837B] mt-1">{c.receptionAddress}</p>}
                 </div>
                 {mapsUrl && (
-                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2B352D] text-[#F6F5F1] text-xs font-semibold">
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2B352D] text-[#F6F5F1] text-xs font-semibold c-anim-child c-anim-zoom c-anim-stagger-5">
                     <MapPin className="w-3.5 h-3.5" /> Petunjuk Lokasi
                   </a>
                 )}
@@ -2096,10 +2238,15 @@ export const CarouselPhotoExperience: React.FC<{
 
           {/* Double-Line Minimalist Chronology */}
           <RevealSection animClass={pack.sectionAnimClass} className="space-y-4">
-            <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Kisah Kami</h2>
+            <h2 className="text-center text-3xl font-medium c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Kisah Kami</h2>
             <div className="divide-y divide-[#D7D2C6] border-y border-[#D7D2C6]">
               {storyItems.map((s, i) => (
-                <div key={s.id || i} className="py-4 text-center space-y-1">
+                <div
+                  key={s.id || i}
+                  className={`py-4 text-center space-y-1 c-anim-child ${
+                    i % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
+                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                >
                   <p className="text-[10px] font-mono text-[#8B7349]">{s.year}</p>
                   <h3 className="text-lg font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
                   <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed">{s.description}</p>
@@ -2110,8 +2257,8 @@ export const CarouselPhotoExperience: React.FC<{
 
           {/* Continuous Auto-Scrolling Photo Ribbon Marquee */}
           <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-4 -mx-5 overflow-hidden">
-            <h2 className="text-center text-3xl font-medium px-5" style={{ fontFamily: pack.displayFont }}>Galeri Atelier</h2>
-            <div className="carousel-marquee-track gap-3 px-3">
+            <h2 className="text-center text-3xl font-medium px-5 c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Galeri Atelier</h2>
+            <div className="carousel-marquee-track gap-3 px-3 c-anim-child c-anim-zoom c-anim-stagger-2">
               {[...slides, ...slides].map((src, i) => (
                 <button
                   key={i}
@@ -2127,12 +2274,17 @@ export const CarouselPhotoExperience: React.FC<{
 
           {giftList.length > 0 && (
             <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-              <p className="text-center text-xs italic text-[#8B7349] inline-flex items-center justify-center gap-1.5 w-full">
+              <p className="text-center text-xs italic text-[#8B7349] inline-flex items-center justify-center gap-1.5 w-full c-anim-child c-anim-down c-anim-stagger-1">
                 <Gift className="w-4 h-4" /> Tanda Kasih
               </p>
-              {giftNote && <p className="text-xs text-center text-[#626C63] leading-relaxed">{giftNote}</p>}
+              {giftNote && <p className="text-xs text-center text-[#626C63] leading-relaxed c-anim-child c-anim-up c-anim-stagger-2">{giftNote}</p>}
               {giftList.map((acc, i) => (
-                <div key={i} className="p-4 border border-[#D7D2C6] bg-white rounded-2xl flex items-center justify-between">
+                <div
+                  key={i}
+                  className={`p-4 border border-[#D7D2C6] bg-white rounded-2xl flex items-center justify-between c-anim-child ${
+                    i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'
+                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                >
                   <div>
                     <p className="text-xs font-semibold text-[#8B7349]">{acc.bankName}</p>
                     <p className="font-mono text-sm">{acc.accountNumber}</p>
@@ -2150,12 +2302,12 @@ export const CarouselPhotoExperience: React.FC<{
             <RsvpAndWishesBlock {...rsvpProps} />
           </RevealSection>
 
-          <div className="text-center space-y-2 pt-2">
-            <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed">{closingMessage}</p>
-            <Heart className="w-4 h-4 mx-auto text-[#8B7349]" />
-            <p className="text-[10px] italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{closingSignature}</p>
-            <p className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-          </div>
+          <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 pt-2">
+            <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+            <Heart className="w-4 h-4 mx-auto text-[#8B7349] c-anim-child c-anim-zoom c-anim-stagger-2" />
+            <p className="text-[10px] italic text-[#8B7349] c-anim-child c-anim-down c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{closingSignature}</p>
+            <p className="text-3xl font-medium c-anim-child c-anim-zoom c-anim-stagger-4" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+          </RevealSection>
         </div>
       </div>
       {chrome}

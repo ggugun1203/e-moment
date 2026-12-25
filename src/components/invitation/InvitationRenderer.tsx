@@ -348,14 +348,19 @@ const ScrollRevealSection: React.FC<{
       return;
     }
 
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setVisible(true);
+      return;
+    }
+
     const scrollRoot = findScrollParent(el);
 
     const checkPosition = () => {
       const rect = el.getBoundingClientRect();
       if (scrollRoot) {
         const rootRect = scrollRoot.getBoundingClientRect();
-        // Activate only once section top reaches the middle band of the scroll viewport
-        const triggerLine = rootRect.top + rootRect.height * 0.56;
+        // Trigger smoothly as section enters the lower 80% of the scroll viewport
+        const triggerLine = rootRect.top + rootRect.height * 0.8;
         const nearBottom =
           scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 48;
         if (rect.top <= triggerLine || nearBottom) {
@@ -363,7 +368,7 @@ const ScrollRevealSection: React.FC<{
           return true;
         }
       } else {
-        const triggerLine = window.innerHeight * 0.56;
+        const triggerLine = window.innerHeight * 0.8;
         const nearBottom =
           window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 48;
         if (rect.top <= triggerLine || nearBottom) {
@@ -374,7 +379,7 @@ const ScrollRevealSection: React.FC<{
       return false;
     };
 
-    // Viewport observer triggers per-element entrances once the section enters the middle of the screen
+    // Viewport observer triggers per-element entrances smoothly as the section scrolls into view
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -386,7 +391,7 @@ const ScrollRevealSection: React.FC<{
       },
       {
         root: scrollRoot,
-        rootMargin: '0px 0px -44% 0px',
+        rootMargin: '0px 0px -18% 0px',
         threshold: 0.01,
       }
     );
@@ -1697,19 +1702,19 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               {isEditorialHero ? (
                 <div className="space-y-4">
                   <div
-                    className="flex items-center justify-between text-[10px] tracking-[0.24em] pb-2 border-b"
+                    className="flex items-center justify-between text-[10px] tracking-[0.24em] pb-2 border-b open-stagger-1"
                     style={{ borderColor: mergedTheme.border, color: mergedTheme.mutedText }}
                   >
                     <span>{c.coverTagline || 'UNDANGAN PERNIKAHAN'}</span>
                     <span>{blockDesign.sectionKicker}</span>
                   </div>
                   <h1
-                    className="text-4xl sm:text-5xl font-semibold leading-[1.06]"
+                    className="text-4xl sm:text-5xl font-semibold leading-[1.06] open-stagger-2"
                     style={{ fontFamily: displayFont, color: mergedTheme.primary }}
                   >
                     {c.groomName} <span className="italic font-normal">&amp;</span> {c.brideName}
                   </h1>
-                  <div className="aspect-[16/11] w-full overflow-hidden border" style={{ borderColor: mergedTheme.border }}>
+                  <div className="aspect-[16/11] w-full overflow-hidden border open-stagger-photo" style={{ borderColor: mergedTheme.border }}>
                     <SafeImage
                       src={c.coverPhoto}
                       alt={`${c.groomName} dan ${c.brideName}`}
@@ -1717,7 +1722,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     />
                   </div>
                   <div
-                    className="flex items-center justify-between gap-3 pt-2 border-t text-xs"
+                    className="flex items-center justify-between gap-3 pt-2 border-t text-xs open-stagger-4"
                     style={{ borderColor: mergedTheme.border }}
                   >
                     <div>
@@ -1740,7 +1745,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 </div>
               ) : isRoyalHero ? (
                 <div
-                  className="p-5 border"
+                  className="p-5 border open-stagger-1"
                   style={{
                     borderColor: mergedTheme.primary,
                     backgroundColor: mergedTheme.isDark ? 'rgba(18,15,12,0.52)' : 'rgba(255,253,249,0.72)',
@@ -1754,23 +1759,25 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                       borderRadius: '10px',
                     }}
                   >
-                    <MonogramWreathCrest
-                      initials={coupleMonogram}
-                      color={mergedTheme.primary}
-                      displayFont={displayFont}
-                      compact
-                    />
-                    <p className="text-[10px] tracking-[0.26em] mt-3 mb-1.5" style={{ color: mergedTheme.mutedText }}>
+                    <div className="open-stagger-2">
+                      <MonogramWreathCrest
+                        initials={coupleMonogram}
+                        color={mergedTheme.primary}
+                        displayFont={displayFont}
+                        compact
+                      />
+                    </div>
+                    <p className="text-[10px] tracking-[0.26em] mt-3 mb-1.5 open-stagger-3" style={{ color: mergedTheme.mutedText }}>
                       {c.coverTagline}
                     </p>
                     <h1
-                      className="text-4xl font-semibold leading-tight mb-3"
+                      className="text-4xl font-semibold leading-tight mb-3 open-stagger-3"
                       style={{ fontFamily: displayFont, color: mergedTheme.primary }}
                     >
                       {c.groomName} &amp; {c.brideName}
                     </h1>
                     <div
-                      className="mx-auto max-w-[230px] aspect-[4/5] overflow-hidden border-2 my-4 shadow-md"
+                      className="mx-auto max-w-[230px] aspect-[4/5] overflow-hidden border-2 my-4 shadow-md open-stagger-photo"
                       style={{ borderColor: mergedTheme.primary, borderRadius: '12px' }}
                     >
                       <SafeImage
@@ -1779,33 +1786,35 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
                       />
                     </div>
-                    <p className="text-sm font-medium" style={{ color: mergedTheme.text }}>
+                    <p className="text-sm font-medium open-stagger-4" style={{ color: mergedTheme.text }}>
                       {c.ceremonyDate}
                     </p>
-                    <p className="text-xs mt-1" style={{ color: mergedTheme.mutedText }}>
+                    <p className="text-xs mt-1 open-stagger-5" style={{ color: mergedTheme.mutedText }}>
                       {c.ceremonyVenue}
                     </p>
                   </div>
                 </div>
               ) : (
                 <>
-                  <BotanicalHeaderCrown motif={ornamentMotif} color={mergedTheme.primary} />
-                  <p className="text-[11px] tracking-[0.24em] mb-2" style={{ color: mergedTheme.mutedText }}>
+                  <div className="open-stagger-floral">
+                    <BotanicalHeaderCrown motif={ornamentMotif} color={mergedTheme.primary} />
+                  </div>
+                  <p className="text-[11px] tracking-[0.24em] mb-2 open-stagger-1" style={{ color: mergedTheme.mutedText }}>
                     {c.coverTagline}
                   </p>
                   <h1
-                    className="text-4xl sm:text-5xl font-semibold leading-tight mb-3"
+                    className="text-4xl sm:text-5xl font-semibold leading-tight mb-3 open-stagger-2"
                     style={{ fontFamily: displayFont, color: mergedTheme.primary }}
                   >
                     {c.groomName} &amp; {c.brideName}
                   </h1>
                   {guestName && (
-                    <p className="text-xs mb-4" style={{ color: mergedTheme.mutedText }}>
+                    <p className="text-xs mb-4 open-stagger-3" style={{ color: mergedTheme.mutedText }}>
                       Undangan Khusus untuk <strong style={{ color: mergedTheme.text }}>{guestName}</strong>
                     </p>
                   )}
                   <div
-                    className={`mx-auto max-w-[240px] overflow-hidden shadow-sm my-4 ${
+                    className={`mx-auto max-w-[240px] overflow-hidden shadow-sm my-4 open-stagger-photo ${
                       isPostcardHero ? 'p-2.5 bg-white border border-dashed' : 'border-2'
                     }`}
                     style={{
@@ -1834,10 +1843,10 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                       />
                     </div>
                   </div>
-                  <p className="text-sm font-medium mt-3" style={{ color: mergedTheme.text }}>
+                  <p className="text-sm font-medium mt-3 open-stagger-4" style={{ color: mergedTheme.text }}>
                     {c.ceremonyDate}
                   </p>
-                  <p className="text-xs mt-1" style={{ color: mergedTheme.mutedText }}>
+                  <p className="text-xs mt-1 open-stagger-5" style={{ color: mergedTheme.mutedText }}>
                     {c.ceremonyVenue}
                   </p>
                 </>
@@ -3822,7 +3831,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             style={{ color: st.text }}
           >
             {isSandBotanicalRsvp && !bg && (
-              <div className="mb-5">
+              <div className="mb-5 reveal-child reveal-child-clip">
                 <div
                   className="w-full aspect-[16/10] overflow-hidden border shadow-sm"
                   style={{
@@ -3841,14 +3850,14 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             <div
               className={`${
                 isSandBotanicalRsvp && !bg ? 'p-5 border' : 'p-6 border backdrop-blur-sm'
-              } reveal-child reveal-child-left`}
+              } reveal-child reveal-child-tilt`}
               style={{
                 backgroundColor: isSandBotanicalRsvp && !bg ? '#F6F1EA' : st.surface,
                 borderColor: st.border,
                 borderRadius: isSandBotanicalRsvp ? '18px' : template.layout.cardRadius,
               }}
             >
-              <div className="text-center mb-5 reveal-child reveal-child-up reveal-delay-1">
+              <div className="text-center mb-5 reveal-child reveal-child-down reveal-delay-1">
                 {!isSandBotanicalRsvp && (
                   <p className="text-xs tracking-widest mb-1" style={{ color: st.primary }}>
                     Konfirmasi Kehadiran
@@ -3863,7 +3872,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               </div>
 
               <form onSubmit={handleRsvpSubmit} className="space-y-3.5">
-                <div>
+                <div className="reveal-child reveal-child-left reveal-delay-1">
                   <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
                     Nama Lengkap
                   </label>
@@ -3880,7 +3889,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     style={{ borderColor: st.border }}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 reveal-child reveal-child-right reveal-delay-2">
                   <div>
                     <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
                       Kehadiran
@@ -3919,7 +3928,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 reveal-child reveal-child-left reveal-delay-3">
                   <div>
                     <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
                       WhatsApp / Telepon
@@ -3956,7 +3965,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     </select>
                   </div>
                 </div>
-                <div>
+                <div className="reveal-child reveal-child-up reveal-delay-4">
                   <label className="block text-xs mb-1" style={{ color: st.mutedText }}>
                     Catatan untuk Mempelai (Opsional)
                   </label>
@@ -3975,7 +3984,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 <button
                   type="submit"
                   disabled={rsvpBusy}
-                  className={`w-full py-2.5 px-5 text-sm font-medium inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 ${
+                  className={`w-full py-2.5 px-5 text-sm font-medium inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 reveal-child reveal-child-zoom reveal-delay-5 ${
                     isSandBotanicalRsvp ? 'rounded-xl' : 'rounded-full'
                   }`}
                   style={{
@@ -4017,14 +4026,14 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             style={{ color: st.text }}
           >
             <div
-              className="p-6 border backdrop-blur-sm reveal-child reveal-child-right"
+              className="p-6 border backdrop-blur-sm reveal-child reveal-child-tilt"
               style={{
                 backgroundColor: st.surface,
                 borderColor: st.border,
                 borderRadius: template.layout.cardRadius,
               }}
             >
-              <div className="text-center mb-4 reveal-child reveal-child-up reveal-delay-1">
+              <div className="text-center mb-4 reveal-child reveal-child-down reveal-delay-1">
                 <p className="text-xs tracking-widest mb-1" style={{ color: st.primary }}>
                   Buku Tamu Digital
                 </p>
@@ -4033,7 +4042,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 </h2>
               </div>
               <form onSubmit={handleWishSubmit} className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 reveal-child reveal-child-left reveal-delay-2">
                   <input
                     type="text"
                     required
@@ -4061,13 +4070,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   value={wishText}
                   onChange={(e) => setWishText(e.target.value)}
                   placeholder="Tuliskan ucapan hangat dan doa terbaik untuk kedua mempelai..."
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border bg-transparent focus:outline-none"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border bg-transparent focus:outline-none reveal-child reveal-child-right reveal-delay-3"
                   style={{ borderColor: mergedTheme.border }}
                 />
                 <button
                   type="submit"
                   disabled={wishBusy}
-                  className="w-full py-2.5 px-5 rounded-full text-sm font-medium inline-flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-5 rounded-full text-sm font-medium inline-flex items-center justify-center gap-2 reveal-child reveal-child-zoom reveal-delay-4"
                   style={{
                     backgroundColor: mergedTheme.secondary,
                     color: '#FFFFFF',

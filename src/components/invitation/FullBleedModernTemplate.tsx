@@ -157,31 +157,7 @@ function useLuminaScroll(
     const root = rootRef.current;
     if (!root) return;
 
-    const animEls = Array.from(root.querySelectorAll<HTMLElement>('.lm-reveal'));
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('lm-in');
-          }
-        });
-      },
-      { threshold: 0.1, rootMargin: '0px 0px -20px 0px' }
-    );
-    animEls.forEach((el) => io.observe(el));
-
-    const revealVisible = () => {
-      const vh = window.innerHeight || 800;
-      animEls.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top < vh * 0.96 && rect.bottom > 0) {
-          el.classList.add('lm-in');
-        }
-      });
-    };
-
-    const t1 = window.setTimeout(revealVisible, 100);
-    const t2 = window.setTimeout(revealVisible, 550);
+    const queryAnimEls = () => Array.from(root.querySelectorAll<HTMLElement>('.lm-reveal'));
 
     const getScrollHost = (): HTMLElement | Window => {
       let cur: HTMLElement | null = root.parentElement;
@@ -199,6 +175,76 @@ function useLuminaScroll(
     };
 
     const host = getScrollHost();
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduceMotion) {
+      queryAnimEls().forEach((el) => el.classList.add('lm-in'));
+    }
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('lm-in');
+          }
+        });
+      },
+      {
+        root: host instanceof HTMLElement ? host : null,
+        threshold: 0.08,
+        rootMargin: '0px 0px -10% 0px',
+      }
+    );
+
+    const observeAll = () => {
+      const els = queryAnimEls();
+      els.forEach((el) => {
+        if (reduceMotion) {
+          el.classList.add('lm-in');
+        } else if (!el.classList.contains('lm-in')) {
+          io.observe(el);
+        }
+      });
+    };
+    observeAll();
+
+    const revealVisible = () => {
+      const els = queryAnimEls();
+      if (reduceMotion) {
+        els.forEach((el) => el.classList.add('lm-in'));
+        return;
+      }
+      const triggerLine =
+        host instanceof HTMLElement
+          ? host.getBoundingClientRect().top + host.clientHeight * 0.88
+          : (window.innerHeight || 800) * 0.88;
+      const nearBottom =
+        host instanceof HTMLElement
+          ? host.scrollTop + host.clientHeight >= host.scrollHeight - 48
+          : window.scrollY + (window.innerHeight || 800) >=
+            document.documentElement.scrollHeight - 48;
+
+      els.forEach((el) => {
+        if (el.classList.contains('lm-in')) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= triggerLine || nearBottom) {
+          el.classList.add('lm-in');
+        }
+      });
+    };
+
+    const t1 = window.setTimeout(revealVisible, 100);
+    const t2 = window.setTimeout(revealVisible, 420);
+    const t3 = window.setTimeout(revealVisible, 920);
+
+    const mo = new MutationObserver(() => {
+      observeAll();
+      window.requestAnimationFrame(revealVisible);
+    });
+    mo.observe(root, { childList: true, subtree: true });
+
     const secIds = ['home', 'couple', 'events', 'gallery', 'rsvp', 'wishes'];
 
     const onScroll = () => {
@@ -230,8 +276,10 @@ function useLuminaScroll(
 
     return () => {
       io.disconnect();
+      mo.disconnect();
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(t3);
       host.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
@@ -633,7 +681,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
             }}
           />
 
-          <div className="relative z-10 px-6 pt-8 flex items-center justify-between text-[11px] tracking-[0.2em] text-white/85">
+          <div className="relative z-10 px-6 pt-8 flex items-center justify-between text-[11px] tracking-[0.2em] text-white/85 lm-splash-1">
             <span>{c.coverTagline || 'The Wedding'}</span>
             <span className="tabular-nums" style={{ color: accent }}>
               {formatDotDate(weddingDate)}
@@ -641,7 +689,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
           </div>
 
           <div className="relative z-10 px-6 pb-10 space-y-5">
-            <div className="space-y-2 lm-reveal lm-reveal-up">
+            <div className="space-y-2 lm-splash-2">
               <h1
                 className="text-5xl sm:text-[56px] font-medium leading-[0.98] tracking-tight text-white"
                 style={{ fontFamily: displayFont, textWrap: 'balance' }}
@@ -658,7 +706,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-3 pt-2 lm-reveal lm-reveal-up lm-delay-1">
+            <div className="flex items-center gap-3 pt-2 lm-splash-3">
               <span
                 aria-hidden="true"
                 className="w-px h-9 lm-scroll-cue"
@@ -709,20 +757,20 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                   'linear-gradient(180deg, rgba(15,16,19,0.92) 0%, rgba(15,16,19,0.52) 50%, rgba(15,16,19,0.94) 100%)',
               }}
             />
-            <div className="relative z-10 max-w-sm mx-auto space-y-5 lm-reveal lm-reveal-up">
-              <div className="w-10 h-px mx-auto" style={{ backgroundColor: accent }} />
+            <div className="relative z-10 max-w-sm mx-auto space-y-5">
+              <div className="w-10 h-px mx-auto lm-reveal lm-reveal-draw-x" style={{ backgroundColor: accent }} />
               <blockquote
-                className="text-2xl sm:text-[26px] italic leading-[1.45] text-white"
+                className="text-2xl sm:text-[26px] italic leading-[1.45] text-white lm-reveal lm-reveal-scale lm-delay-1"
                 style={{ fontFamily: displayFont }}
               >
                 “{c.openingQuote}”
               </blockquote>
               {c.openingQuoteSource && (
-                <p className="text-xs tracking-[0.1em]" style={{ color: accent }}>
+                <p className="text-xs tracking-[0.1em] lm-reveal lm-reveal-down lm-delay-2" style={{ color: accent }}>
                   {c.openingQuoteSource}
                 </p>
               )}
-              <p className="text-xs leading-[1.85] text-white/75 pt-2">{c.invitationHeadline}</p>
+              <p className="text-xs leading-[1.85] text-white/75 pt-2 lm-reveal lm-reveal-up lm-delay-3">{c.invitationHeadline}</p>
             </div>
           </section>
         )}
@@ -730,7 +778,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         {/* 3. FULL-BLEED COUPLE PORTRAIT POSTERS */}
         {hasSection('profiles') && (
           <section data-lm-sec="couple" className="px-4 py-14 space-y-5">
-            <div className="px-2 text-left space-y-1 mb-6 lm-reveal lm-reveal-up">
+            <div className="px-2 text-left space-y-1 mb-6 lm-reveal lm-reveal-left">
               <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
                 Mempelai
               </p>
@@ -841,13 +889,13 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               style={{ backgroundColor: `${accent}22` }}
             />
 
-            <div className="relative z-10 space-y-8 text-center lm-reveal lm-reveal-up">
+            <div className="relative z-10 space-y-8 text-center">
               <div className="space-y-1">
-                <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
+                <p className="text-[11px] tracking-[0.2em] lm-reveal lm-reveal-down" style={{ color: accent }}>
                   Simpan Tanggal
                 </p>
                 <h2
-                  className="text-3xl sm:text-4xl font-medium text-white tabular-nums"
+                  className="text-3xl sm:text-4xl font-medium text-white tabular-nums lm-reveal lm-reveal-up lm-delay-1"
                   style={{ fontFamily: displayFont }}
                 >
                   {MONTHS_ID[weddingDate.getMonth()]} {weddingDate.getFullYear()}
@@ -855,11 +903,11 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               </div>
 
               {/* 7-day contemporary horizontal highlight strip */}
-              <div className="grid grid-cols-7 gap-1.5 py-4 border-y border-white/15">
-                {sevenDayStrip.map((item) => (
+              <div className="grid grid-cols-7 gap-1.5 py-4 border-y border-white/15 lm-reveal lm-reveal-scale lm-delay-1">
+                {sevenDayStrip.map((item, idx) => (
                   <div
                     key={`${item.label}-${item.day}`}
-                    className="flex flex-col items-center gap-1.5 py-2 rounded-xl transition-colors"
+                    className={`flex flex-col items-center gap-1.5 py-2 rounded-xl transition-colors lm-reveal lm-reveal-up lm-delay-${Math.min((idx % 5) + 1, 5)}`}
                     style={
                       item.isTarget
                         ? { backgroundColor: `${accent}24`, color: '#FFFFFF' }
@@ -928,10 +976,10 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                   { label: 'Jam', val: countdown.hours, tick: false },
                   { label: 'Menit', val: countdown.minutes, tick: false },
                   { label: 'Detik', val: countdown.seconds, tick: true },
-                ].map((u) => (
+                ].map((u, idx) => (
                   <div
                     key={u.label}
-                    className="py-4 rounded-xl backdrop-blur-md border border-white/12 bg-white/[0.04]"
+                    className={`py-4 rounded-xl backdrop-blur-md border border-white/12 bg-white/[0.04] lm-reveal lm-reveal-tilt lm-delay-${Math.min(idx + 1, 5)}`}
                   >
                     <div
                       key={u.tick ? `lm-s-${u.val}` : u.label}
@@ -949,7 +997,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                 href={gcalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 min-h-[42px] px-6 py-2.5 rounded-full border text-xs font-medium transition-transform hover:scale-[1.03]"
+                className="inline-flex items-center gap-2 min-h-[42px] px-6 py-2.5 rounded-full border text-xs font-medium transition-transform hover:scale-[1.03] lm-reveal lm-reveal-scale lm-delay-3"
                 style={{ borderColor: `${accent}88`, color: accent }}
               >
                 <Calendar className="w-3.5 h-3.5" />
@@ -976,8 +1024,8 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               }}
             />
 
-            <div className="relative z-10 space-y-6 lm-reveal lm-reveal-up">
-              <div className="text-center space-y-1">
+            <div className="relative z-10 space-y-6">
+              <div className="text-center space-y-1 lm-reveal lm-reveal-down">
                 <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
                   Rangkaian Acara
                 </p>
@@ -990,7 +1038,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               </div>
 
               {/* Clean segmented tab control */}
-              <div className="flex items-center p-1 rounded-full backdrop-blur-md bg-white/10 border border-white/15 max-w-[280px] mx-auto">
+              <div className="flex items-center p-1 rounded-full backdrop-blur-md bg-white/10 border border-white/15 max-w-[280px] mx-auto lm-reveal lm-reveal-scale lm-delay-1">
                 <button
                   type="button"
                   onClick={() => setEventTab('ceremony')}
@@ -1018,56 +1066,58 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               </div>
 
               {/* Frosted glass venue detail panel */}
-              <div
-                key={eventTab}
-                className="p-7 rounded-2xl backdrop-blur-lg border border-white/18 text-center space-y-3 lm-fade-panel"
-                style={{ backgroundColor: 'rgba(15,16,19,0.58)' }}
-              >
-                <p className="text-xs tracking-[0.14em] tabular-nums" style={{ color: accent }}>
-                  {eventTab === 'ceremony'
-                    ? c.ceremonyTime || '08.00 WIB'
-                    : c.receptionTime || '11.00 WIB'}
-                </p>
-                <h3
-                  className="text-2xl font-medium text-white"
-                  style={{ fontFamily: displayFont }}
+              <div className="lm-reveal lm-reveal-tilt lm-delay-2">
+                <div
+                  key={eventTab}
+                  className="p-7 rounded-2xl backdrop-blur-lg border border-white/18 text-center space-y-3 lm-fade-panel"
+                  style={{ backgroundColor: 'rgba(15,16,19,0.58)' }}
                 >
-                  {eventTab === 'ceremony' ? 'Akad Nikah' : 'Resepsi Pernikahan'}
-                </h3>
-                <p className="text-xs text-white/90">
-                  {formatLongDateId(
-                    eventTab === 'ceremony'
-                      ? c.ceremonyDate
-                      : c.receptionDate || c.ceremonyDate
-                  )}
-                </p>
-                <div className="w-10 h-px mx-auto bg-white/20" />
-                <p className="text-sm font-medium text-white">
-                  {eventTab === 'ceremony'
-                    ? c.ceremonyVenue
-                    : c.receptionVenue || c.ceremonyVenue}
-                </p>
-                <p className="text-xs leading-relaxed text-white/75 max-w-xs mx-auto">
-                  {eventTab === 'ceremony'
-                    ? c.ceremonyAddress
-                    : c.receptionAddress || c.ceremonyAddress}
-                </p>
+                  <p className="text-xs tracking-[0.14em] tabular-nums" style={{ color: accent }}>
+                    {eventTab === 'ceremony'
+                      ? c.ceremonyTime || '08.00 WIB'
+                      : c.receptionTime || '11.00 WIB'}
+                  </p>
+                  <h3
+                    className="text-2xl font-medium text-white"
+                    style={{ fontFamily: displayFont }}
+                  >
+                    {eventTab === 'ceremony' ? 'Akad Nikah' : 'Resepsi Pernikahan'}
+                  </h3>
+                  <p className="text-xs text-white/90">
+                    {formatLongDateId(
+                      eventTab === 'ceremony'
+                        ? c.ceremonyDate
+                        : c.receptionDate || c.ceremonyDate
+                    )}
+                  </p>
+                  <div className="w-10 h-px mx-auto bg-white/20" />
+                  <p className="text-sm font-medium text-white">
+                    {eventTab === 'ceremony'
+                      ? c.ceremonyVenue
+                      : c.receptionVenue || c.ceremonyVenue}
+                  </p>
+                  <p className="text-xs leading-relaxed text-white/75 max-w-xs mx-auto">
+                    {eventTab === 'ceremony'
+                      ? c.ceremonyAddress
+                      : c.receptionAddress || c.ceremonyAddress}
+                  </p>
 
-                {c.mapsUrl && (
-                  <div className="pt-3">
-                    <a
-                      href={c.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 min-h-[42px] px-6 py-2.5 rounded-full text-xs font-semibold transition-transform hover:scale-[1.03]"
-                      style={{ backgroundColor: accent, color: '#0F1013' }}
-                    >
-                      <MapPin className="w-3.5 h-3.5" />
-                      <span>Buka Google Maps</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                )}
+                  {c.mapsUrl && (
+                    <div className="pt-3">
+                      <a
+                        href={c.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 min-h-[42px] px-6 py-2.5 rounded-full text-xs font-semibold transition-transform hover:scale-[1.03]"
+                        style={{ backgroundColor: accent, color: '#0F1013' }}
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        <span>Buka Google Maps</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </section>
@@ -1076,7 +1126,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         {/* 6. EDITORIAL CHAPTER LOVE STORY */}
         {hasSection('love_story') && (
           <section className="px-6 py-16 space-y-10">
-            <div className="text-left space-y-1 lm-reveal lm-reveal-up">
+            <div className="text-left space-y-1 lm-reveal lm-reveal-left">
               <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
                 Kisah Kami
               </p>
@@ -1092,7 +1142,9 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               {storyItems.map((item, idx) => (
                 <div
                   key={item.id || idx}
-                  className="py-7 grid grid-cols-12 gap-4 items-start lm-reveal lm-reveal-up"
+                  className={`py-7 grid grid-cols-12 gap-4 items-start lm-reveal ${
+                    idx % 2 === 0 ? 'lm-reveal-left' : 'lm-reveal-right'
+                  } lm-delay-${Math.min((idx % 5) + 1, 5)}`}
                 >
                   <div className="col-span-3">
                     <span
@@ -1121,7 +1173,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         {/* 7. MODERN HORIZONTAL SNAP LOOKBOOK GALLERY */}
         {hasSection('gallery') && (
           <section data-lm-sec="gallery" className="py-14 space-y-5">
-            <div className="px-6 flex items-end justify-between gap-3 lm-reveal lm-reveal-up">
+            <div className="px-6 flex items-end justify-between gap-3 lm-reveal lm-reveal-down">
               <div>
                 <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
                   Galeri Foto
@@ -1160,7 +1212,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
             <div
               ref={stripRef}
               onScroll={handleStripScroll}
-              className="flex gap-3 overflow-x-auto snap-x snap-mandatory px-6 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex gap-3 overflow-x-auto snap-x snap-mandatory px-6 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lm-reveal lm-reveal-right lm-delay-1"
             >
               {galleryItems.map((url, idx) => (
                 <button
@@ -1186,7 +1238,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                   key={`lm-thumb-${idx}`}
                   type="button"
                   onClick={() => setLightboxIdx(idx)}
-                  className="aspect-square rounded-lg overflow-hidden opacity-85 hover:opacity-100 transition-opacity cursor-pointer"
+                  className={`aspect-square rounded-lg overflow-hidden opacity-85 hover:opacity-100 transition-opacity cursor-pointer lm-reveal lm-reveal-scale lm-delay-${Math.min(idx + 1, 5)}`}
                   style={{
                     outline: idx === stripIdx ? `1.5px solid ${accent}` : 'none',
                     outlineOffset: '2px',
@@ -1203,10 +1255,10 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         {hasSection('rsvp') && (
           <section data-lm-sec="rsvp" className="px-5 py-14">
             <div
-              className="p-7 rounded-2xl border border-white/15 space-y-6 lm-reveal lm-reveal-up"
+              className="p-7 rounded-2xl border border-white/15 space-y-6 lm-reveal lm-reveal-tilt"
               style={{ backgroundColor: surface }}
             >
-              <div className="text-left space-y-1">
+              <div className="text-left space-y-1 lm-reveal lm-reveal-down lm-delay-1">
                 <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
                   Konfirmasi Kehadiran
                 </p>
@@ -1219,7 +1271,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               </div>
 
               <form onSubmit={handleRsvp} className="space-y-5 text-xs">
-                <div>
+                <div className="lm-reveal lm-reveal-left lm-delay-1">
                   <label className="block text-[11px] text-white/60 mb-1">Nama Lengkap</label>
                   <input
                     type="text"
@@ -1230,7 +1282,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                     className="w-full py-2.5 bg-transparent border-0 border-b border-white/20 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white"
                   />
                 </div>
-                <div>
+                <div className="lm-reveal lm-reveal-right lm-delay-2">
                   <label className="block text-[11px] text-white/60 mb-1">
                     Nomor WhatsApp (Opsional)
                   </label>
@@ -1243,7 +1295,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                   />
                 </div>
 
-                <div>
+                <div className="lm-reveal lm-reveal-left lm-delay-3">
                   <span className="block text-[11px] text-white/60 mb-2">Kehadiran</span>
                   <div className="grid grid-cols-2 gap-2 p-1 rounded-full bg-white/[0.06] border border-white/12">
                     <button
@@ -1274,7 +1326,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                 </div>
 
                 {rsvpStatus === 'attending' && (
-                  <div className="flex items-center justify-between py-2 border-b border-white/15">
+                  <div className="flex items-center justify-between py-2 border-b border-white/15 lm-reveal lm-reveal-up lm-delay-3">
                     <span className="text-white/75">Jumlah Tamu</span>
                     <div className="flex items-center gap-3">
                       <button
@@ -1300,7 +1352,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                   </div>
                 )}
 
-                <div>
+                <div className="lm-reveal lm-reveal-right lm-delay-4">
                   <label className="block text-[11px] text-white/60 mb-1">
                     Pesan Singkat (Opsional)
                   </label>
@@ -1316,7 +1368,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                 <button
                   type="submit"
                   disabled={rsvpBusy}
-                  className="w-full min-h-[44px] py-2.5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                  className="w-full min-h-[44px] py-2.5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.98] disabled:opacity-60 cursor-pointer lm-reveal lm-reveal-scale lm-delay-5"
                   style={{ backgroundColor: accent, color: '#0F1013' }}
                 >
                   <Send className="w-3.5 h-3.5" />
@@ -1336,7 +1388,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         {/* 9. CLEAN HAIRLINE WISHES STREAM */}
         {hasSection('guestbook') && (
           <section data-lm-sec="wishes" className="px-6 py-14 space-y-7">
-            <div className="space-y-1 lm-reveal lm-reveal-up">
+            <div className="space-y-1 lm-reveal lm-reveal-down">
               <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
                 Doa &amp; Ucapan
               </p>
@@ -1348,7 +1400,10 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               </h2>
             </div>
 
-            <form onSubmit={handleWish} className="space-y-4 text-xs pb-6 border-b border-white/12">
+            <form
+              onSubmit={handleWish}
+              className="space-y-4 text-xs pb-6 border-b border-white/12 lm-reveal lm-reveal-left lm-delay-1"
+            >
               <div className="grid grid-cols-2 gap-4">
                 <input
                   type="text"
@@ -1391,7 +1446,12 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                 </p>
               ) : (
                 localWishes.slice(0, 12).map((w, idx) => (
-                  <div key={w.id || idx} className="py-4 space-y-1.5 lm-fade-panel">
+                  <div
+                    key={w.id || idx}
+                    className={`py-4 space-y-1.5 lm-reveal ${
+                      idx % 2 === 0 ? 'lm-reveal-up' : 'lm-reveal-right'
+                    } lm-delay-${Math.min((idx % 4) + 1, 4)}`}
+                  >
                     <p className="text-xs leading-relaxed text-white/90">{w.message}</p>
                     <p className="text-[11px] text-white/55">
                       <span className="font-medium text-white/85">{w.authorName}</span>
@@ -1406,18 +1466,18 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
 
         {/* 10. EXPANDABLE DIGITAL GIFT WALLET */}
         {hasSection('gift') && Boolean(c.giftAccounts?.length || c.giftNote) && (
-          <section className="px-6 py-12 space-y-5 lm-reveal lm-reveal-up">
+          <section className="px-6 py-12 space-y-5">
             <div className="space-y-2 text-center">
-              <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
+              <p className="text-[11px] tracking-[0.2em] lm-reveal lm-reveal-down" style={{ color: accent }}>
                 Tanda Kasih
               </p>
               <h2
-                className="text-3xl font-medium text-white"
+                className="text-3xl font-medium text-white lm-reveal lm-reveal-up lm-delay-1"
                 style={{ fontFamily: displayFont }}
               >
                 Amplop Digital
               </h2>
-              <p className="text-xs max-w-xs mx-auto leading-relaxed text-white/70">
+              <p className="text-xs max-w-xs mx-auto leading-relaxed text-white/70 lm-reveal lm-reveal-up lm-delay-2">
                 {c.giftNote ||
                   'Doa restu Anda adalah karunia terbaik bagi kami. Bila berkenan memberi tanda kasih, dapat melalui rekening berikut:'}
               </p>
@@ -1425,7 +1485,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                 <button
                   type="button"
                   onClick={() => setGiftExpanded((v) => !v)}
-                  className="mt-2 inline-flex items-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full border border-white/20 text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
+                  className="mt-2 inline-flex items-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full border border-white/20 text-xs font-medium text-white hover:bg-white/10 cursor-pointer lm-reveal lm-reveal-scale lm-delay-3"
                 >
                   <Gift className="w-3.5 h-3.5" style={{ color: accent }} />
                   <span>{giftExpanded ? 'Sembunyikan Rekening' : 'Lihat Rekening'}</span>
@@ -1443,11 +1503,16 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               >
                 <div className="overflow-hidden">
                   <div className="divide-y divide-white/12 border-y border-white/12">
-                    {c.giftAccounts.map((acc) => {
+                    {c.giftAccounts.map((acc, idx) => {
                       const key = `${acc.bankName}-${acc.accountNumber}`;
                       const copied = copiedKey === key;
                       return (
-                        <div key={key} className="py-4 flex items-center justify-between gap-3">
+                        <div
+                          key={key}
+                          className={`py-4 flex items-center justify-between gap-3 lm-reveal ${
+                            idx % 2 === 0 ? 'lm-reveal-left' : 'lm-reveal-right'
+                          } lm-delay-${Math.min((idx % 5) + 1, 5)}`}
+                        >
                           <div className="text-left min-w-0">
                             <p className="text-[11px]" style={{ color: accent }}>
                               {acc.bankName}
@@ -1498,14 +1563,14 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                   'linear-gradient(180deg, rgba(15,16,19,0.92) 0%, rgba(15,16,19,0.45) 45%, rgba(15,16,19,0.92) 100%)',
               }}
             />
-            <div className="relative z-10 max-w-xs mx-auto space-y-4 lm-reveal lm-reveal-up">
-              <p className="text-xs leading-[1.85] text-white/85">{c.closingMessage}</p>
-              <div className="w-10 h-px mx-auto" style={{ backgroundColor: accent }} />
-              <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
+            <div className="relative z-10 max-w-xs mx-auto space-y-4">
+              <p className="text-xs leading-[1.85] text-white/85 lm-reveal lm-reveal-up">{c.closingMessage}</p>
+              <div className="w-10 h-px mx-auto lm-reveal lm-reveal-draw-x lm-delay-1" style={{ backgroundColor: accent }} />
+              <p className="text-[11px] tracking-[0.2em] lm-reveal lm-reveal-down lm-delay-2" style={{ color: accent }}>
                 Sampai Jumpa
               </p>
               <h2
-                className="text-4xl font-medium text-white"
+                className="text-4xl font-medium text-white lm-reveal lm-reveal-scale lm-delay-3"
                 style={{ fontFamily: displayFont }}
               >
                 {c.groomName} &amp; {c.brideName}

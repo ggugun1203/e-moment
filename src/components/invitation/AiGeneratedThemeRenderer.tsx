@@ -42,6 +42,7 @@ import {
   SafeImage,
   SectionDivider,
 } from './TemplateOrnaments';
+import { useElementRevealObserver } from '../../lib/useElementRevealObserver';
 
 interface AiGeneratedThemeRendererProps {
   invitation: InvitationDoc;
@@ -153,6 +154,10 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
   const [navMenuOpen, setNavMenuOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const wishesLength = wishes.length;
+  const storyLength = c.loveStory?.length || 0;
+
+  useElementRevealObserver(rootRef, [isOpened, slides.length, wishesLength, storyLength]);
 
   useEffect(() => {
     if (carouselPaused || slides.length <= 1) return;
@@ -570,7 +575,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {renderHeroFrameDecor()}
 
         {/* Top Bar: Music + Interactive Carousel Progress / Kicker */}
-        <div className="relative z-30 flex items-center justify-between gap-3">
+        <div className="relative z-30 flex items-center justify-between gap-3 em-splash-down em-sd-1">
           <div className="min-w-0">
             <p className="text-[10px] tracking-[0.22em] uppercase truncate" style={{ color: primary }}>
               {kickers.heroKicker}
@@ -620,7 +625,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         <div className="relative z-30 my-auto py-4 flex flex-col items-center">
           {isArchFrame ? (
             <div
-              className="w-52 sm:w-60 aspect-[3/4] p-1.5 border shadow-2xl overflow-hidden"
+              className="w-52 sm:w-60 aspect-[3/4] p-1.5 border shadow-2xl overflow-hidden em-splash-clip em-sd-2"
               style={{
                 borderColor: primary,
                 borderRadius: '160px 160px 18px 18px',
@@ -644,27 +649,29 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
               </div>
             </div>
           ) : isPolaroid ? (
-            <div
-              className="relative w-52 aspect-[4/5] bg-[#FFFDF8] p-2 pb-7 shadow-2xl -rotate-2 border"
-              style={{ borderColor: primary }}
-            >
-              <SafeImage
-                src={
-                  customTheme.usesPhotoCarousel
-                    ? slides[slideIdx] || c.coverPhoto
-                    : c.coverPhoto || ov.backgroundImage || ''
-                }
-                alt={`${c.groomName} & ${c.brideName}`}
-                eager
-                className="w-full h-full object-cover object-top"
-              />
-              <p className="text-center text-xs mt-1.5 text-[#2C241E]" style={{ fontFamily: displayFont }}>
-                {c.groomName} &amp; {c.brideName}
-              </p>
+            <div className="em-splash-tilt em-sd-2">
+              <div
+                className="relative w-52 aspect-[4/5] bg-[#FFFDF8] p-2 pb-7 shadow-2xl -rotate-2 border"
+                style={{ borderColor: primary }}
+              >
+                <SafeImage
+                  src={
+                    customTheme.usesPhotoCarousel
+                      ? slides[slideIdx] || c.coverPhoto
+                      : c.coverPhoto || ov.backgroundImage || ''
+                  }
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top"
+                />
+                <p className="text-center text-xs mt-1.5 text-[#2C241E]" style={{ fontFamily: displayFont }}>
+                  {c.groomName} &amp; {c.brideName}
+                </p>
+              </div>
             </div>
           ) : customTheme.heroComposition === 'floating-glass-portrait' ? (
             <div
-              className="w-56 sm:w-64 p-2 border backdrop-blur-xl shadow-2xl"
+              className="w-56 sm:w-64 p-2 border backdrop-blur-xl shadow-2xl em-splash-tilt em-sd-2"
               style={{
                 borderColor: `${primary}88`,
                 backgroundColor: isDark ? 'rgba(18,16,14,0.45)' : 'rgba(255,253,249,0.55)',
@@ -686,7 +693,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             </div>
           ) : customTheme.heroComposition === 'carousel-spotlight' && customTheme.usesPhotoCarousel ? (
             <div
-              className="w-60 sm:w-64 aspect-[4/5] p-1 border shadow-2xl overflow-hidden"
+              className="w-60 sm:w-64 aspect-[4/5] p-1 border shadow-2xl overflow-hidden em-splash-clip em-sd-2"
               style={{
                 borderColor: `${primary}99`,
                 backgroundColor: 'rgba(10,9,8,0.5)',
@@ -704,14 +711,14 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
               </div>
             </div>
           ) : (
-            <div className="py-2">
+            <div className="py-2 em-splash-zoom em-sd-2">
               <MonogramWreathCrest initials={coupleMonogram} color={primary} displayFont={displayFont} compact />
             </div>
           )}
 
           {/* Interactive Slide Thumbnails strip when Carousel enabled */}
           {customTheme.usesPhotoCarousel && slides.length > 1 && (
-            <div className="flex items-center justify-center gap-1.5 mt-4">
+            <div className="flex items-center justify-center gap-1.5 mt-4 em-splash-up em-sd-3">
               {slides.map((src, i) => (
                 <button
                   key={`splash-thumb-${i}`}
@@ -737,11 +744,11 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             isEditorial ? 'text-left' : 'text-center'
           }`}
         >
-          <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: primary }}>
+          <p className="text-[11px] tracking-[0.2em] uppercase em-splash-down em-sd-3" style={{ color: primary }}>
             {c.coverTagline || 'The Wedding Of'}
           </p>
           <h1
-            className="text-4xl sm:text-5xl font-semibold leading-[1.04]"
+            className="text-4xl sm:text-5xl font-semibold leading-[1.04] em-splash-up em-sd-4"
             style={{
               fontFamily: displayFont,
               color: customTheme.usesPhotoCarousel ? '#FAF6EE' : isDark ? '#FAF6EE' : primary,
@@ -750,12 +757,12 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             {c.groomName} <span className="italic font-normal" style={{ color: primary }}>&amp;</span>{' '}
             {c.brideName}
           </h1>
-          <p className="text-xs" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}>
+          <p className="text-xs em-splash-up em-sd-5" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}>
             {formatDateId(c.ceremonyDate)} · {c.ceremonyVenue}
           </p>
 
           <div
-            className="py-2.5 px-4 border backdrop-blur-md"
+            className="py-2.5 px-4 border backdrop-blur-md em-splash-tilt em-sd-6"
             style={{
               borderColor: `${primary}55`,
               backgroundColor: customTheme.usesPhotoCarousel || isDark ? 'rgba(14,12,10,0.64)' : 'rgba(255,253,249,0.84)',
@@ -776,7 +783,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
           <button
             type="button"
             onClick={onOpenInvitation}
-            className="w-full py-3 px-6 text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-xl transition-transform hover:scale-[1.02] active:scale-[0.98]"
+            className="w-full py-3 px-6 text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-xl transition-transform hover:scale-[1.02] active:scale-[0.98] em-splash-up em-sd-7"
             style={{
               backgroundColor: primary,
               color: accentText,
@@ -889,7 +896,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
 
           {renderHeroFrameDecor()}
 
-          <div className="relative z-20 flex items-center justify-between gap-2">
+          <div className="relative z-20 flex items-center justify-between gap-2 em-splash-down em-sd-1">
             <span className="text-[10px] tracking-[0.22em] uppercase" style={{ color: primary }}>
               {kickers.heroKicker}
             </span>
@@ -912,12 +919,14 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
           </div>
 
           <div className="relative z-20 mt-auto pt-8 text-center space-y-3">
-            <BotanicalHeaderCrown motif={ornament} color={primary} />
-            <p className="text-[11px] tracking-[0.22em] uppercase" style={{ color: primary }}>
+            <div className="em-splash-zoom em-sd-2">
+              <BotanicalHeaderCrown motif={ornament} color={primary} />
+            </div>
+            <p className="text-[11px] tracking-[0.22em] uppercase em-splash-down em-sd-3" style={{ color: primary }}>
               {c.coverTagline || 'The Wedding Of'}
             </p>
             <h1
-              className="text-4xl sm:text-5xl font-semibold leading-tight"
+              className="text-4xl sm:text-5xl font-semibold leading-tight em-splash-up em-sd-4"
               style={{
                 fontFamily: displayFont,
                 color: customTheme.usesPhotoCarousel ? '#FAF6EE' : isDark ? '#FAF6EE' : primary,
@@ -926,13 +935,13 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
               {c.groomName} <span className="italic font-normal" style={{ color: primary }}>&amp;</span>{' '}
               {c.brideName}
             </h1>
-            <p className="text-xs" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}>
+            <p className="text-xs em-splash-up em-sd-5" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}>
               {formatDateId(c.ceremonyDate)} · {c.ceremonyVenue}
             </p>
 
             {/* Interactive Photo Carousel Controller Strip */}
             {customTheme.usesPhotoCarousel && slides.length > 1 && (
-              <div className="pt-2 flex items-center justify-center gap-2 overflow-x-auto no-scrollbar">
+              <div className="pt-2 flex items-center justify-center gap-2 overflow-x-auto no-scrollbar em-splash-up em-sd-6">
                 <button
                   type="button"
                   onClick={() => setSlideIdx((p) => (p - 1 + slides.length) % slides.length)}
@@ -973,10 +982,18 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {/* OPENING QUOTE */}
         {hasSection('couple_intro') && (
           <section data-ai-sec="couple_intro" className="px-6 py-10 text-center space-y-4">
-            <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+            <p
+              data-em-reveal=""
+              className="text-[10px] tracking-[0.24em] uppercase em-from-down em-delay-1"
+              style={{ color: primary }}
+            >
               {kickers.quoteKicker}
             </p>
-            <div className="p-6 relative" style={getCardStyle()}>
+            <div
+              data-em-reveal=""
+              className="p-6 relative em-from-tilt em-delay-2"
+              style={getCardStyle()}
+            >
               <CornerOrnament motif={ornament} color={primary} position="top-left" subtle />
               <CornerOrnament motif={ornament} color={primary} position="bottom-right" subtle />
               <p className="text-sm italic leading-relaxed" style={{ fontFamily: displayFont }}>
@@ -999,10 +1016,18 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {hasSection('profiles') && (
           <section data-ai-sec="profiles" className="px-6 py-10 space-y-6">
             <div className="text-center space-y-1">
-              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+              <p
+                data-em-reveal=""
+                className="text-[10px] tracking-[0.24em] uppercase em-from-down em-delay-1"
+                style={{ color: primary }}
+              >
                 {kickers.coupleKicker}
               </p>
-              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont, color: text }}>
+              <h2
+                data-em-reveal=""
+                className="text-3xl font-semibold em-from-up em-delay-2"
+                style={{ fontFamily: displayFont, color: text }}
+              >
                 {kickers.coupleTitle}
               </h2>
             </div>
@@ -1012,10 +1037,15 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                 {people.map((p, idx) => (
                   <div
                     key={p.role}
-                    className={`flex items-stretch gap-4 p-4 ${idx === 1 ? 'flex-row-reverse text-right' : 'text-left'}`}
+                    data-em-reveal=""
+                    className={`flex items-stretch gap-4 p-4 ${idx === 1 ? 'flex-row-reverse text-right em-from-right' : 'text-left em-from-left'} em-delay-${idx + 1}`}
                     style={getCardStyle()}
                   >
-                    <div className="w-28 aspect-[3/4] shrink-0 overflow-hidden border" style={{ borderColor: primary, borderRadius: '8px' }}>
+                    <div
+                      data-em-reveal=""
+                      className="w-28 aspect-[3/4] shrink-0 overflow-hidden border em-from-clip em-delay-2"
+                      style={{ borderColor: primary, borderRadius: '8px' }}
+                    >
                       <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top" />
                     </div>
                     <div className="flex-1 flex flex-col justify-center min-w-0">
@@ -1036,7 +1066,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
               <div className="space-y-6">
                 {people.map((p, idx) => (
                   <div key={p.role} className="relative max-w-sm mx-auto">
-                    <div className="relative mx-2">
+                    <div data-em-reveal="" className={`relative mx-2 ${idx === 0 ? 'em-from-clip' : 'em-from-zoom'} em-delay-1`}>
                       <div
                         className={`absolute inset-0 border pointer-events-none ${idx === 0 ? 'translate-x-2 translate-y-2' : '-translate-x-2 translate-y-2'}`}
                         style={{ borderColor: primary, borderRadius: '14px' }}
@@ -1045,7 +1075,11 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                         <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top" />
                       </div>
                     </div>
-                    <div className="relative z-10 -mt-6 mx-4 p-4 text-center shadow-lg" style={getCardStyle()}>
+                    <div
+                      data-em-reveal=""
+                      className={`relative z-10 -mt-6 mx-4 p-4 text-center shadow-lg ${idx === 0 ? 'em-from-left' : 'em-from-right'} em-delay-2`}
+                      style={getCardStyle()}
+                    >
                       <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: primary }}>{p.role}</p>
                       <h3 className="text-xl font-semibold mt-0.5" style={{ fontFamily: displayFont }}>{p.full}</h3>
                       <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>
@@ -1060,7 +1094,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {people.map((p) => {
+                {people.map((p, idx) => {
                   const isArchProfile = customTheme.profileStyle === 'arch-sanctuary';
                   const isFullPhoto = customTheme.profileStyle === 'full-photo-card';
                   const isDiamond = customTheme.profileStyle === 'diamond-crest';
@@ -1068,7 +1102,8 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                     return (
                       <div
                         key={p.role}
-                        className="relative min-h-[380px] overflow-hidden border flex flex-col justify-end text-left"
+                        data-em-reveal=""
+                        className={`relative min-h-[380px] overflow-hidden border flex flex-col justify-end text-left em-from-clip em-delay-${idx + 1}`}
                         style={{ borderColor: primary, borderRadius: cardRadius }}
                       >
                         <SafeImage src={p.photo} alt={p.full} className="absolute inset-0 w-full h-full object-cover object-top" />
@@ -1087,13 +1122,15 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                   return (
                     <div
                       key={p.role}
-                      className="p-5 text-center"
+                      data-em-reveal=""
+                      className={`p-5 text-center ${idx === 0 ? 'em-from-left' : 'em-from-right'} em-delay-${idx + 1}`}
                       style={getCardStyle({
                         borderRadius: isArchProfile ? '140px 140px 20px 20px' : cardRadius,
                       })}
                     >
                       <div
-                        className="w-28 h-36 mx-auto mb-3.5 overflow-hidden border-2 p-1"
+                        data-em-reveal=""
+                        className="w-28 h-36 mx-auto mb-3.5 overflow-hidden border-2 p-1 em-from-zoom em-delay-2"
                         style={{
                           borderColor: primary,
                           borderRadius: isArchProfile ? '999px 999px 14px 14px' : isDiamond ? '12px' : '999px',
@@ -1122,7 +1159,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {/* COUNTDOWN */}
         {hasSection('countdown') && (
           <section data-ai-sec="countdown" className="px-6 py-8">
-            <div className="p-6 text-center space-y-4 relative overflow-hidden" style={getCardStyle()}>
+            <div data-em-reveal="" className="p-6 text-center space-y-4 relative overflow-hidden em-from-tilt em-delay-1" style={getCardStyle()}>
               <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
                 Menuju Hari Bahagia
               </p>
@@ -1132,10 +1169,11 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                   { label: 'Jam', val: countdown.hours },
                   { label: 'Menit', val: countdown.minutes },
                   { label: 'Detik', val: countdown.seconds },
-                ].map((u) => (
+                ].map((u, idx) => (
                   <div
                     key={u.label}
-                    className="py-3 px-2 border"
+                    data-em-reveal=""
+                    className={`py-3 px-2 border em-from-up em-delay-${idx + 2}`}
                     style={{
                       borderColor: `${primary}55`,
                       backgroundColor: isDark ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.65)',
@@ -1158,10 +1196,10 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {(hasSection('ceremony') || hasSection('reception')) && (
           <section data-ai-sec="ceremony" className="px-6 py-10 space-y-5">
             <div className="text-center space-y-1">
-              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+              <p data-em-reveal="" className="text-[10px] tracking-[0.24em] uppercase em-from-down em-delay-1" style={{ color: primary }}>
                 {kickers.eventsKicker}
               </p>
-              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+              <h2 data-em-reveal="" className="text-3xl font-semibold em-from-up em-delay-2" style={{ fontFamily: displayFont }}>
                 {kickers.eventsTitle}
               </h2>
             </div>
@@ -1197,16 +1235,17 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                   : null,
               ]
                 .filter((x): x is NonNullable<typeof x> => Boolean(x))
-                .map((ev) => {
+                .map((ev, idx) => {
                   const isLedger =
                     customTheme.eventStyle === 'editorial-ledger' ||
                     customTheme.eventStyle === 'postcard-stamp';
                   return (
                     <div
                       key={ev.key}
+                      data-em-reveal=""
                       className={`p-6 space-y-2.5 relative ${
                         isLedger ? 'text-left border-l-4' : 'text-center'
-                      }`}
+                      } ${idx === 0 ? 'em-from-left' : 'em-from-right'} em-delay-${idx + 1}`}
                       style={getCardStyle({
                         borderRadius:
                           customTheme.eventStyle === 'arched-sanctuary'
@@ -1247,7 +1286,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             </div>
 
             {hasSection('location') && c.mapsUrl && (
-              <div className="text-center">
+              <div data-em-reveal="" className="text-center em-from-zoom em-delay-3">
                 <a
                   href={c.mapsUrl}
                   target="_blank"
@@ -1267,10 +1306,10 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {hasSection('love_story') && (
           <section data-ai-sec="love_story" className="px-6 py-10 space-y-5">
             <div className="text-center space-y-1">
-              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+              <p data-em-reveal="" className="text-[10px] tracking-[0.24em] uppercase em-from-down em-delay-1" style={{ color: primary }}>
                 {kickers.storyKicker}
               </p>
-              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+              <h2 data-em-reveal="" className="text-3xl font-semibold em-from-up em-delay-2" style={{ fontFamily: displayFont }}>
                 Kisah Cinta Kami
               </h2>
             </div>
@@ -1298,9 +1337,10 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                 return (
                   <div
                     key={item.id || idx}
+                    data-em-reveal=""
                     className={`p-5 relative ${
                       isAlternate && idx % 2 === 1 ? 'text-right' : 'text-left'
-                    }`}
+                    } ${idx % 2 === 0 ? 'em-from-left' : 'em-from-right'} em-delay-${Math.min(idx + 1, 5)}`}
                     style={getCardStyle()}
                   >
                     {isTimeline && (
@@ -1336,10 +1376,10 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {hasSection('gallery') && slides.length > 0 && (
           <section data-ai-sec="gallery" className="px-6 py-10 space-y-5">
             <div className="text-center space-y-1">
-              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+              <p data-em-reveal="" className="text-[10px] tracking-[0.24em] uppercase em-from-down em-delay-1" style={{ color: primary }}>
                 {kickers.galleryKicker}
               </p>
-              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+              <h2 data-em-reveal="" className="text-3xl font-semibold em-from-up em-delay-2" style={{ fontFamily: displayFont }}>
                 Galeri Momen
               </h2>
             </div>
@@ -1349,9 +1389,10 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                   key={`ai-gal-${i}`}
                   type="button"
                   onClick={() => setLightboxIdx(i)}
+                  data-em-reveal=""
                   className={`overflow-hidden border relative group ${
                     customTheme.galleryStyle === 'masonry-showcase' && i === 0 ? 'col-span-2 aspect-[16/10]' : 'aspect-[3/4]'
-                  }`}
+                  } ${i === 0 ? 'em-from-clip' : i % 2 === 0 ? 'em-from-card-deal' : 'em-from-zoom'} em-delay-${Math.min((i % 4) + 1, 5)}`}
                   style={{
                     borderColor: `${primary}66`,
                     borderRadius: customTheme.galleryStyle === 'arched-mosaic' ? '999px 999px 14px 14px' : cardRadius,
@@ -1372,16 +1413,21 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {(hasSection('rsvp') || hasSection('guestbook')) && (
           <section data-ai-sec="rsvp" className="px-6 py-10 space-y-5">
             <div className="text-center space-y-1">
-              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+              <p data-em-reveal="" className="text-[10px] tracking-[0.24em] uppercase em-from-down em-delay-1" style={{ color: primary }}>
                 {kickers.rsvpKicker}
               </p>
-              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+              <h2 data-em-reveal="" className="text-3xl font-semibold em-from-up em-delay-2" style={{ fontFamily: displayFont }}>
                 RSVP &amp; Ucapan Doa
               </h2>
             </div>
 
             {hasSection('rsvp') && (
-              <form onSubmit={handleRsvp} className="p-5 space-y-3 text-xs" style={getCardStyle()}>
+              <form
+                onSubmit={handleRsvp}
+                data-em-reveal=""
+                className="p-5 space-y-3 text-xs em-from-tilt em-delay-1"
+                style={getCardStyle()}
+              >
                 <input
                   type="text"
                   required
@@ -1447,7 +1493,12 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
 
             {hasSection('guestbook') && (
               <div className="space-y-3">
-                <form onSubmit={handleWish} className="p-5 space-y-3 text-xs" style={getCardStyle()}>
+                <form
+                  onSubmit={handleWish}
+                  data-em-reveal=""
+                  className="p-5 space-y-3 text-xs em-from-left em-delay-2"
+                  style={getCardStyle()}
+                >
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
@@ -1486,8 +1537,13 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                   </button>
                 </form>
 
-                {localWishes.slice(0, 6).map((w) => (
-                  <div key={w.id} className="p-4 text-xs" style={getCardStyle()}>
+                {localWishes.slice(0, 6).map((w, idx) => (
+                  <div
+                    key={w.id}
+                    data-em-reveal=""
+                    className={`p-4 text-xs ${idx % 2 === 0 ? 'em-from-up' : 'em-from-right'} em-delay-${Math.min(idx + 1, 5)}`}
+                    style={getCardStyle()}
+                  >
                     <p className="font-semibold">
                       {w.authorName}
                       {w.relation && <span style={{ color: mutedText }}> · {w.relation}</span>}
@@ -1506,17 +1562,28 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {hasSection('gift') && c.giftAccounts && c.giftAccounts.length > 0 && (
           <section data-ai-sec="gift" className="px-6 py-10 space-y-4">
             <div className="text-center space-y-1">
-              <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: primary }}>
+              <p data-em-reveal="" className="text-[10px] tracking-[0.24em] uppercase em-from-down em-delay-1" style={{ color: primary }}>
                 {kickers.giftKicker}
               </p>
-              <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont }}>
+              <h2 data-em-reveal="" className="text-3xl font-semibold em-from-up em-delay-2" style={{ fontFamily: displayFont }}>
                 Hadiah Pernikahan
               </h2>
-              {c.giftNote && <p className="text-xs max-w-sm mx-auto" style={{ color: mutedText }}>{c.giftNote}</p>}
+              {c.giftNote && (
+                <p data-em-reveal="" className="text-xs max-w-sm mx-auto em-from-up em-delay-3" style={{ color: mutedText }}>
+                  {c.giftNote}
+                </p>
+              )}
             </div>
             <div className="space-y-3">
-              {c.giftAccounts.map((acc) => (
-                <div key={acc.id} className="p-4 flex items-center justify-between gap-3" style={getCardStyle()}>
+              {c.giftAccounts.map((acc, idx) => (
+                <div
+                  key={acc.id}
+                  data-em-reveal=""
+                  className={`p-4 flex items-center justify-between gap-3 ${
+                    idx % 2 === 0 ? 'em-from-card-deal' : 'em-from-right'
+                  } em-delay-${Math.min(idx + 1, 5)}`}
+                  style={getCardStyle()}
+                >
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold" style={{ color: primary }}>{acc.bankName}</p>
                     <p className="text-base font-mono font-semibold tabular-nums">{acc.accountNumber}</p>
@@ -1540,15 +1607,17 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         {/* CLOSING */}
         {hasSection('closing') && (
           <section data-ai-sec="closing" className="px-6 py-12 text-center space-y-4">
-            <MonogramWreathCrest initials={coupleMonogram} color={primary} displayFont={displayFont} compact />
-            <p className="text-xs leading-relaxed max-w-sm mx-auto" style={{ color: mutedText }}>
+            <div data-em-reveal="" className="em-from-zoom em-delay-1">
+              <MonogramWreathCrest initials={coupleMonogram} color={primary} displayFont={displayFont} compact />
+            </div>
+            <p data-em-reveal="" className="text-xs leading-relaxed max-w-sm mx-auto em-from-up em-delay-2" style={{ color: mutedText }}>
               {c.closingMessage}
             </p>
-            <h3 className="text-3xl font-semibold" style={{ fontFamily: displayFont, color: primary }}>
+            <h3 data-em-reveal="" className="text-3xl font-semibold em-from-down em-delay-3" style={{ fontFamily: displayFont, color: primary }}>
               {c.closingSignature || `${c.groomName} & ${c.brideName}`}
             </h3>
             {!(invitation.seo?.whiteLabelEnabled && invitation.seo?.hideWatermark) && (
-              <p className="text-[10px] opacity-60 pt-2">Dibuat dengan Undangan Digital e-Moment</p>
+              <p data-em-reveal="" className="text-[10px] opacity-60 pt-2 em-from-up em-delay-4">Dibuat dengan Undangan Digital e-Moment</p>
             )}
           </section>
         )}

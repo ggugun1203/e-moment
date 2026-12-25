@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -30,6 +30,7 @@ import {
   generateQrDataUrl,
 } from '../../services/apiClient';
 import { SafeImage } from './TemplateOrnaments';
+import { useElementRevealObserver } from '../../lib/useElementRevealObserver';
 
 export interface RivieraEditorialProps {
   invitation: InvitationDoc;
@@ -187,7 +188,7 @@ export const RivieraEditorialSplash: React.FC<
       style={{ backgroundColor: bg, color: ink, fontFamily: bodyFont }}
     >
       {/* Top Double-Ruled Masthead */}
-      <div className="max-w-lg w-full mx-auto">
+      <div className="max-w-lg w-full mx-auto em-splash-down em-sd-1">
         <div
           className="border-t-2 border-b py-2 flex items-center justify-between text-[10px] tracking-[0.2em] uppercase tabular-nums"
           style={{ borderColor: ink, color: DEFAULT_PALETTE.muted }}
@@ -214,7 +215,7 @@ export const RivieraEditorialSplash: React.FC<
 
       {/* Main Front-Page Monograph Plate */}
       <div
-        className="max-w-lg w-full mx-auto my-4 border p-3.5 sm:p-5 flex-1 flex flex-col justify-between relative"
+        className="max-w-lg w-full mx-auto my-4 border p-3.5 sm:p-5 flex-1 flex flex-col justify-between relative em-splash-tilt em-sd-1"
         style={{ backgroundColor: paper, borderColor: rule }}
       >
         {/* Corner Registration Marks */}
@@ -224,11 +225,11 @@ export const RivieraEditorialSplash: React.FC<
         <span aria-hidden="true" className="absolute bottom-2 right-2 w-2.5 h-2.5 border-b border-r" style={{ borderColor: brass }} />
 
         <div className="text-center pt-1 pb-3">
-          <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: brass }}>
+          <p className="text-[10px] tracking-[0.28em] uppercase em-splash-down em-sd-2" style={{ color: brass }}>
             {c.coverTagline || 'The Wedding Issue'}
           </p>
           <h1
-            className="text-4xl sm:text-5xl font-medium mt-1.5 leading-[1.04] tracking-tight"
+            className="text-4xl sm:text-5xl font-medium mt-1.5 leading-[1.04] tracking-tight em-splash-up em-sd-3"
             style={{ fontFamily: displayFont, color: ink }}
           >
             {c.groomName}{' '}
@@ -237,14 +238,14 @@ export const RivieraEditorialSplash: React.FC<
             </span>{' '}
             {c.brideName}
           </h1>
-          <p className="text-[11px] mt-1" style={{ color: DEFAULT_PALETTE.muted }}>
+          <p className="text-[11px] mt-1 em-splash-up em-sd-3" style={{ color: DEFAULT_PALETTE.muted }}>
             {c.ceremonyVenue || 'Villa Courtyard Ceremony'}
           </p>
         </div>
 
         {/* Arch-Cut Editorial Plate */}
         <div
-          className="relative w-full aspect-[4/5] max-h-[370px] overflow-hidden border"
+          className="relative w-full aspect-[4/5] max-h-[370px] overflow-hidden border em-splash-clip em-sd-4"
           style={{ borderColor: rule }}
         >
           <SafeImage
@@ -260,7 +261,7 @@ export const RivieraEditorialSplash: React.FC<
                 'linear-gradient(180deg, rgba(20,24,22,0) 0%, rgba(20,24,22,0.68) 100%)',
             }}
           />
-          <div className="absolute bottom-3 inset-x-3.5 flex items-end justify-between text-[#FAF8F4] text-[10px] tracking-[0.18em] uppercase">
+          <div className="absolute bottom-3 inset-x-3.5 flex items-end justify-between text-[#FAF8F4] text-[10px] tracking-[0.18em] uppercase em-splash-up em-sd-5">
             <span>{formatLongDateId(c.ceremonyDate)}</span>
             <span className="font-serif italic text-base tracking-normal">
               {groomInitial} · {brideInitial}
@@ -273,7 +274,7 @@ export const RivieraEditorialSplash: React.FC<
           className="mt-4 pt-3.5 border-t text-center space-y-3"
           style={{ borderColor: rule }}
         >
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 em-splash-up em-sd-5">
             <p
               className="text-[10px] tracking-[0.22em] uppercase"
               style={{ color: DEFAULT_PALETTE.muted }}
@@ -296,7 +297,7 @@ export const RivieraEditorialSplash: React.FC<
           <button
             type="button"
             onClick={onOpenInvitation}
-            className="w-full py-3 px-5 text-xs font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-90 cursor-pointer"
+            className="w-full py-3 px-5 text-xs font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-90 cursor-pointer em-splash-zoom em-sd-6"
             style={{ backgroundColor: cypress, color: '#FAF8F4' }}
           >
             Buka Undangan
@@ -305,7 +306,7 @@ export const RivieraEditorialSplash: React.FC<
       </div>
 
       {/* Bottom Colophon */}
-      <div className="max-w-lg w-full mx-auto flex items-center justify-between text-[10px] tracking-[0.18em] uppercase" style={{ color: DEFAULT_PALETTE.muted }}>
+      <div className="max-w-lg w-full mx-auto flex items-center justify-between text-[10px] tracking-[0.18em] uppercase em-splash-up em-sd-7" style={{ color: DEFAULT_PALETTE.muted }}>
         <span>{c.ceremonyTime || '09:00 WIB'}</span>
         <span>{dateLabel}</span>
       </div>
@@ -524,14 +525,18 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
     GENERATED_ASSETS.rivieraEditorialCover,
   ];
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  useElementRevealObserver(containerRef, [stories.length, gallery.length, wishes.length, accounts.length]);
+
   return (
     <div
+      ref={containerRef}
       className="relative w-full min-h-full"
       style={{ backgroundColor: bg, color: ink, fontFamily: bodyFont }}
     >
       {/* Running Masthead Header */}
       <header
-        className="sticky top-0 z-20 px-4 sm:px-8 border-b"
+        className="sticky top-0 z-20 px-4 sm:px-8 border-b em-splash-down em-sd-1"
         style={{ backgroundColor: 'rgba(244, 239, 230, 0.95)', borderColor: rule }}
       >
         <div className="max-w-2xl mx-auto h-12 flex items-center justify-between text-[10px] tracking-[0.22em] uppercase">
@@ -561,11 +566,16 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {/* ==================== 01. FRONTISPIECE HERO ==================== */}
         <section id="riv-hero" className="space-y-6">
           <div className="text-center space-y-2.5 border-b pb-6" style={{ borderColor: ink }}>
-            <p className="text-[10px] tracking-[0.3em] uppercase" style={{ color: brass }}>
+            <p
+              data-em-reveal=""
+              className="text-[10px] tracking-[0.3em] uppercase em-from-down em-delay-1"
+              style={{ color: brass }}
+            >
               {c.coverTagline || 'Undangan Pernikahan Resmi'}
             </p>
             <h1
-              className="text-5xl sm:text-6xl font-medium leading-[1.0] tracking-tight"
+              data-em-reveal=""
+              className="text-5xl sm:text-6xl font-medium leading-[1.0] tracking-tight em-from-up em-delay-2"
               style={{ fontFamily: displayFont, color: ink }}
             >
               {c.groomName}{' '}
@@ -575,12 +585,17 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               {c.brideName}
             </h1>
             {c.invitationHeadline && (
-              <p className="text-xs max-w-md mx-auto leading-relaxed" style={{ color: muted }}>
+              <p
+                data-em-reveal=""
+                className="text-xs max-w-md mx-auto leading-relaxed em-from-up em-delay-3"
+                style={{ color: muted }}
+              >
                 {c.invitationHeadline}
               </p>
             )}
             <div
-              className="pt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium tracking-[0.06em]"
+              data-em-reveal=""
+              className="pt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium tracking-[0.06em] em-from-zoom em-delay-4"
               style={{ color: cypress }}
             >
               <span>{ceremonyDateLabel}</span>
@@ -591,7 +606,8 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
 
           {/* Full Framed Editorial Photograph */}
           <figure
-            className="border p-2.5 sm:p-3.5 relative"
+            data-em-reveal=""
+            className="border p-2.5 sm:p-3.5 relative em-from-clip em-delay-2"
             style={{ backgroundColor: paper, borderColor: rule }}
           >
             <div className="aspect-[4/5] sm:aspect-[16/11] w-full overflow-hidden">
@@ -619,12 +635,17 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               style={{ borderColor: cypress }}
             >
               {[
-                { label: 'Hari', value: countdown.days },
-                { label: 'Jam', value: countdown.hours },
-                { label: 'Menit', value: countdown.mins },
-                { label: 'Detik', value: countdown.secs },
+                { label: 'Hari', value: countdown.days, motion: 'em-from-up em-delay-1' },
+                { label: 'Jam', value: countdown.hours, motion: 'em-from-down em-delay-2' },
+                { label: 'Menit', value: countdown.mins, motion: 'em-from-up em-delay-3' },
+                { label: 'Detik', value: countdown.secs, motion: 'em-from-zoom em-delay-4' },
               ].map((item) => (
-                <div key={item.label} style={{ borderColor: rule }}>
+                <div
+                  key={item.label}
+                  data-em-reveal=""
+                  className={item.motion}
+                  style={{ borderColor: rule }}
+                >
                   <p
                     className="text-3xl sm:text-4xl font-medium tabular-nums"
                     style={{ fontFamily: displayFont, color: cypress }}
@@ -645,9 +666,13 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
 
         {/* ==================== 02. PROLOG / OPENING QUOTE ==================== */}
         {hasAny(['couple_intro']) && c.openingQuote && (
-          <section className="py-7 px-5 sm:px-8 border" style={{ backgroundColor: paper, borderColor: rule }}>
+          <section
+            data-em-reveal=""
+            className="py-7 px-5 sm:px-8 border em-from-tilt em-delay-1"
+            style={{ backgroundColor: paper, borderColor: rule }}
+          >
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-start">
-              <div className="sm:col-span-3 space-y-1">
+              <div data-em-reveal="" className="sm:col-span-3 space-y-1 em-from-left em-delay-1">
                 <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
                   Prolog
                 </p>
@@ -661,13 +686,18 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               </div>
               <div className="sm:col-span-9 space-y-3">
                 <blockquote
-                  className="text-xl sm:text-2xl italic leading-relaxed"
+                  data-em-reveal=""
+                  className="text-xl sm:text-2xl italic leading-relaxed em-from-right em-delay-2"
                   style={{ fontFamily: displayFont, color: ink }}
                 >
                   {c.openingQuote}
                 </blockquote>
                 {c.openingQuoteSource && (
-                  <p className="text-[11px] font-medium tracking-[0.14em] uppercase" style={{ color: brass }}>
+                  <p
+                    data-em-reveal=""
+                    className="text-[11px] font-medium tracking-[0.14em] uppercase em-from-up em-delay-3"
+                    style={{ color: brass }}
+                  >
                     — {c.openingQuoteSource}
                   </p>
                 )}
@@ -680,7 +710,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {hasAny(['profiles', 'parents']) && (
           <section id="riv-couple" className="space-y-9">
             <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
-              <div>
+              <div data-em-reveal="" className="em-from-left em-delay-1">
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   01 · Profil Mempelai
                 </p>
@@ -689,7 +719,8 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 </h2>
               </div>
               <span
-                className="text-lg italic hidden sm:inline"
+                data-em-reveal=""
+                className="text-lg italic hidden sm:inline em-from-right em-delay-2"
                 style={{ fontFamily: displayFont, color: brass }}
               >
                 {groomInitial} &amp; {brideInitial}
@@ -698,7 +729,11 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
 
             {/* Groom Spread */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-              <div className="sm:col-span-5 border p-2" style={{ backgroundColor: paper, borderColor: rule }}>
+              <div
+                data-em-reveal=""
+                className="sm:col-span-5 border p-2 em-from-left em-delay-1"
+                style={{ backgroundColor: paper, borderColor: rule }}
+              >
                 <div className="aspect-[3/4] overflow-hidden">
                   <SafeImage
                     src={c.groomPhoto || GENERATED_ASSETS.avatarGroom}
@@ -707,7 +742,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                   />
                 </div>
               </div>
-              <div className="sm:col-span-7 space-y-2.5">
+              <div data-em-reveal="" className="sm:col-span-7 space-y-2.5 em-from-right em-delay-2">
                 <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
                   Mempelai Pria
                 </p>
@@ -745,19 +780,23 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
 
             {/* Center Monogram Rule */}
             <div className="flex items-center gap-4">
-              <span className="flex-1 h-px" style={{ backgroundColor: rule }} />
+              <span data-em-reveal="" className="flex-1 h-px em-from-draw-x em-delay-1" style={{ backgroundColor: rule }} />
               <span
-                className="w-11 h-11 rounded-full border flex items-center justify-center text-sm italic font-medium"
+                data-em-reveal=""
+                className="w-11 h-11 rounded-full border flex items-center justify-center text-sm italic font-medium em-from-zoom em-delay-2"
                 style={{ borderColor: brass, color: brass, fontFamily: displayFont, backgroundColor: paper }}
               >
                 {groomInitial}&amp;{brideInitial}
               </span>
-              <span className="flex-1 h-px" style={{ backgroundColor: rule }} />
+              <span data-em-reveal="" className="flex-1 h-px em-from-draw-x em-delay-1" style={{ backgroundColor: rule }} />
             </div>
 
             {/* Bride Spread */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-              <div className="sm:col-span-7 space-y-2.5 sm:text-right order-2 sm:order-1">
+              <div
+                data-em-reveal=""
+                className="sm:col-span-7 space-y-2.5 sm:text-right order-2 sm:order-1 em-from-left em-delay-2"
+              >
                 <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
                   Mempelai Wanita
                 </p>
@@ -792,7 +831,8 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 )}
               </div>
               <div
-                className="sm:col-span-5 border p-2 order-1 sm:order-2"
+                data-em-reveal=""
+                className="sm:col-span-5 border p-2 order-1 sm:order-2 em-from-right em-delay-1"
                 style={{ backgroundColor: paper, borderColor: rule }}
               >
                 <div className="aspect-[3/4] overflow-hidden">
@@ -811,7 +851,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {hasAny(['ceremony', 'reception', 'location', 'maps']) && (
           <section id="riv-event" className="space-y-6">
             <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
-              <div>
+              <div data-em-reveal="" className="em-from-down em-delay-1">
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   02 · Agenda Acara
                 </p>
@@ -821,7 +861,11 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               </div>
             </div>
 
-            <figure className="border p-2.5" style={{ backgroundColor: paper, borderColor: rule }}>
+            <figure
+              data-em-reveal=""
+              className="border p-2.5 em-from-clip em-delay-2"
+              style={{ backgroundColor: paper, borderColor: rule }}
+            >
               <div className="aspect-[16/9] overflow-hidden">
                 <SafeImage
                   src={venuePhoto}
@@ -863,10 +907,13 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 },
               ]
                 .filter((e) => e.enabled)
-                .map((evt) => (
+                .map((evt, idx) => (
                   <div
                     key={evt.num}
-                    className="border p-5 flex flex-col justify-between space-y-4"
+                    data-em-reveal=""
+                    className={`border p-5 flex flex-col justify-between space-y-4 ${
+                      idx % 2 === 0 ? 'em-from-left em-delay-1' : 'em-from-right em-delay-2'
+                    }`}
                     style={{ backgroundColor: paper, borderColor: rule }}
                   >
                     <div className="space-y-2.5">
@@ -930,7 +977,8 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
 
             {/* Dress Code / Guest Color Palette Strip */}
             <div
-              className="border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              data-em-reveal=""
+              className="border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 em-from-tilt em-delay-1"
               style={{ backgroundColor: linen, borderColor: rule }}
             >
               <div>
@@ -942,8 +990,12 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 </p>
               </div>
               <div className="flex items-center gap-2.5 shrink-0">
-                {DRESS_CODE_SWATCHES.map((sw) => (
-                  <div key={sw.name} className="text-center">
+                {DRESS_CODE_SWATCHES.map((sw, idx) => (
+                  <div
+                    key={sw.name}
+                    data-em-reveal=""
+                    className={`text-center em-from-zoom em-delay-${Math.min(idx + 1, 5)}`}
+                  >
                     <span
                       className="block w-7 h-7 rounded-full border border-black/15 mx-auto"
                       style={{ backgroundColor: sw.hex }}
@@ -960,7 +1012,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {hasAny(['love_story']) && stories.length > 0 && (
           <section id="riv-story" className="space-y-7">
             <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
-              <div>
+              <div data-em-reveal="" className="em-from-left em-delay-1">
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   03 · Kronologi
                 </p>
@@ -977,11 +1029,15 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 return (
                   <div
                     key={item.id || idx}
-                    className="border p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center"
+                    data-em-reveal=""
+                    className={`border p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center ${
+                      isEven ? 'em-from-right' : 'em-from-left'
+                    } em-delay-${Math.min((idx % 3) + 1, 4)}`}
                     style={{ backgroundColor: paper, borderColor: rule }}
                   >
                     <div
-                      className={`sm:col-span-5 aspect-[4/3] overflow-hidden border ${
+                      data-em-reveal=""
+                      className={`sm:col-span-5 aspect-[4/3] overflow-hidden border em-from-clip em-delay-2 ${
                         isEven ? 'sm:order-2' : ''
                       }`}
                       style={{ borderColor: rule }}
@@ -993,7 +1049,8 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                       />
                     </div>
                     <div
-                      className={`sm:col-span-7 space-y-2 ${isEven ? 'sm:order-1 sm:text-right' : ''}`}
+                      data-em-reveal=""
+                      className={`sm:col-span-7 space-y-2 em-from-up em-delay-3 ${isEven ? 'sm:order-1 sm:text-right' : ''}`}
                     >
                       <div
                         className={`flex items-baseline gap-2.5 ${isEven ? 'sm:justify-end' : ''}`}
@@ -1026,7 +1083,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {hasAny(['gallery']) && (
           <section id="riv-gallery" className="space-y-6">
             <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
-              <div>
+              <div data-em-reveal="" className="em-from-left em-delay-1">
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   04 · Arsip Visual
                 </p>
@@ -1034,41 +1091,56 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                   Galeri Momen
                 </h2>
               </div>
-              <span className="text-[10px] tracking-[0.18em] uppercase tabular-nums" style={{ color: muted }}>
+              <span
+                data-em-reveal=""
+                className="text-[10px] tracking-[0.18em] uppercase tabular-nums em-from-right em-delay-2"
+                style={{ color: muted }}
+              >
                 {gallery.length} Foto
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-              {gallery.map((photo, idx) => (
-                <button
-                  key={`${photo}-${idx}`}
-                  type="button"
-                  onClick={() => setLightboxIdx(idx)}
-                  className={`group text-left border p-2 transition-colors cursor-pointer ${
-                    idx === 0 ? 'col-span-2 sm:col-span-3' : ''
-                  }`}
-                  style={{ backgroundColor: paper, borderColor: rule }}
-                >
-                  <div
-                    className={`w-full overflow-hidden ${
-                      idx === 0 ? 'aspect-[16/9]' : 'aspect-[4/5]'
+              {gallery.map((photo, idx) => {
+                const animVariant =
+                  idx === 0
+                    ? 'em-from-clip em-delay-1'
+                    : idx % 3 === 1
+                      ? 'em-from-left em-delay-2'
+                      : idx % 3 === 2
+                        ? 'em-from-zoom em-delay-3'
+                        : 'em-from-right em-delay-4';
+                return (
+                  <button
+                    key={`${photo}-${idx}`}
+                    type="button"
+                    data-em-reveal=""
+                    onClick={() => setLightboxIdx(idx)}
+                    className={`group text-left border p-2 transition-colors cursor-pointer ${animVariant} ${
+                      idx === 0 ? 'col-span-2 sm:col-span-3' : ''
                     }`}
+                    style={{ backgroundColor: paper, borderColor: rule }}
                   >
-                    <SafeImage
-                      src={photo}
-                      alt={`Arsip foto ${idx + 1}`}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                    />
-                  </div>
-                  <p
-                    className="pt-1.5 text-[10px] tracking-[0.18em] uppercase tabular-nums"
-                    style={{ color: muted }}
-                  >
-                    Fig. {String(idx + 1).padStart(2, '0')}
-                  </p>
-                </button>
-              ))}
+                    <div
+                      className={`w-full overflow-hidden ${
+                        idx === 0 ? 'aspect-[16/9]' : 'aspect-[4/5]'
+                      }`}
+                    >
+                      <SafeImage
+                        src={photo}
+                        alt={`Arsip foto ${idx + 1}`}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                    </div>
+                    <p
+                      className="pt-1.5 text-[10px] tracking-[0.18em] uppercase tabular-nums"
+                      style={{ color: muted }}
+                    >
+                      Fig. {String(idx + 1).padStart(2, '0')}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           </section>
         )}
@@ -1077,7 +1149,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {hasAny(['gift']) && (accounts.length > 0 || c.giftNote) && (
           <section id="riv-gift" className="space-y-6">
             <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
-              <div>
+              <div data-em-reveal="" className="em-from-down em-delay-1">
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   05 · Tanda Kasih
                 </p>
@@ -1088,19 +1160,22 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               <Gift className="w-5 h-5" style={{ color: brass }} />
             </div>
 
-            <p className="text-xs leading-relaxed" style={{ color: muted }}>
+            <p data-em-reveal="" className="text-xs leading-relaxed em-from-up em-delay-2" style={{ color: muted }}>
               {c.giftNote ||
                 'Kehadiran dan doa restu Anda adalah hadiah terindah bagi kami. Namun apabila bermaksud memberikan tanda kasih, dapat disalurkan melalui rekening berikut.'}
             </p>
 
             {accounts.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {accounts.map((acc) => {
+                {accounts.map((acc, idx) => {
                   const isCopied = copiedId === acc.id;
                   return (
                     <div
                       key={acc.id}
-                      className="border border-dashed p-5 flex flex-col justify-between gap-4"
+                      data-em-reveal=""
+                      className={`border border-dashed p-5 flex flex-col justify-between gap-4 ${
+                        idx % 2 === 0 ? 'em-from-card-deal em-delay-1' : 'em-from-tilt em-delay-2'
+                      }`}
                       style={{ backgroundColor: paper, borderColor: brass }}
                     >
                       <div>
@@ -1142,7 +1217,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {hasAny(['rsvp', 'wishes', 'guestbook']) && (
           <section id="riv-rsvp" className="space-y-8">
             <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
-              <div>
+              <div data-em-reveal="" className="em-from-left em-delay-1">
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   06 · Balas Undangan
                 </p>
@@ -1161,8 +1236,13 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 { label: 'Hadir', value: wishStats.attending, color: cypress },
                 { label: 'Berhalangan', value: wishStats.declined, color: brass },
                 { label: 'Total Ucapan', value: wishStats.total, color: ink },
-              ].map((stat) => (
-                <div key={stat.label} className="py-3.5 px-2" style={{ borderColor: rule }}>
+              ].map((stat, idx) => (
+                <div
+                  key={stat.label}
+                  data-em-reveal=""
+                  className={`py-3.5 px-2 em-from-zoom em-delay-${idx + 1}`}
+                  style={{ borderColor: rule }}
+                >
                   <p
                     className="text-2xl sm:text-3xl font-medium tabular-nums"
                     style={{ fontFamily: displayFont, color: stat.color }}
@@ -1179,17 +1259,18 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
             {hasAny(['rsvp']) && (
               <form
                 onSubmit={handleRsvp}
-                className="border p-5 sm:p-7 space-y-5 text-xs"
+                data-em-reveal=""
+                className="border p-5 sm:p-7 space-y-5 text-xs em-from-tilt em-delay-1"
                 style={{ backgroundColor: paper, borderColor: rule }}
               >
-                <div className="flex items-center gap-2 border-b pb-3" style={{ borderColor: rule }}>
+                <div data-em-reveal="" className="flex items-center gap-2 border-b pb-3 em-from-left em-delay-1" style={{ borderColor: rule }}>
                   <Users className="w-4 h-4" style={{ color: brass }} />
                   <p className="text-[11px] font-semibold tracking-[0.18em] uppercase" style={{ color: ink }}>
                     Kartu Konfirmasi Kehadiran
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div data-em-reveal="" className="grid grid-cols-1 sm:grid-cols-2 gap-5 em-from-up em-delay-2">
                   <div>
                     <label className="block text-[10px] tracking-[0.18em] uppercase mb-1" style={{ color: muted }}>
                       Nama Lengkap
@@ -1218,7 +1299,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                <div data-em-reveal="" className="grid grid-cols-1 sm:grid-cols-3 gap-5 em-from-up em-delay-3">
                   <div>
                     <label className="block text-[10px] tracking-[0.18em] uppercase mb-1" style={{ color: muted }}>
                       Status Kehadiran
@@ -1266,7 +1347,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                   )}
                 </div>
 
-                <div>
+                <div data-em-reveal="" className="em-from-up em-delay-4">
                   <label className="block text-[10px] tracking-[0.18em] uppercase mb-1" style={{ color: muted }}>
                     Pesan Tambahan
                   </label>
@@ -1290,7 +1371,8 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                 <button
                   type="submit"
                   disabled={rsvpBusy}
-                  className="w-full py-3 text-xs font-semibold tracking-[0.18em] uppercase inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  data-em-reveal=""
+                  className="w-full py-3 text-xs font-semibold tracking-[0.18em] uppercase inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer em-from-zoom em-delay-5"
                   style={{ backgroundColor: cypress, color: '#FAF8F4' }}
                 >
                   <Send className="w-3.5 h-3.5" />
@@ -1303,7 +1385,8 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               <div className="space-y-5">
                 <form
                   onSubmit={handleWish}
-                  className="border p-5 space-y-4 text-xs"
+                  data-em-reveal=""
+                  className="border p-5 space-y-4 text-xs em-from-up em-delay-1"
                   style={{ backgroundColor: paper, borderColor: rule }}
                 >
                   <div className="flex items-center gap-2 border-b pb-2.5" style={{ borderColor: rule }}>
@@ -1354,7 +1437,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                       Jadilah yang pertama menuliskan doa restu.
                     </p>
                   ) : (
-                    wishes.map((w) => {
+                    wishes.map((w, idx) => {
                       const badgeText =
                         w.attendanceBadge === 'attending'
                           ? 'Hadir'
@@ -1362,7 +1445,13 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                             ? 'Berhalangan'
                             : 'Menunggu';
                       return (
-                        <div key={w.id} className="py-4 space-y-1.5">
+                        <div
+                          key={w.id}
+                          data-em-reveal=""
+                          className={`py-4 space-y-1.5 ${
+                            idx % 2 === 0 ? 'em-from-left em-delay-1' : 'em-from-right em-delay-2'
+                          }`}
+                        >
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <div className="flex items-baseline gap-2">
                               <span
@@ -1401,7 +1490,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {hasAny(['qrcode', 'whatsapp_share']) && (
           <section id="riv-pass" className="space-y-6">
             <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
-              <div>
+              <div data-em-reveal="" className="em-from-down em-delay-1">
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: brass }}>
                   07 · Akses Tamu
                 </p>
@@ -1413,11 +1502,16 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
             </div>
 
             <div
-              className="border p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center"
+              data-em-reveal=""
+              className="border p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center em-from-tilt em-delay-1"
               style={{ backgroundColor: paper, borderColor: rule }}
             >
               {hasAny(['qrcode']) && (
-                <div className="sm:col-span-5 flex flex-col items-center text-center sm:border-r sm:pr-5" style={{ borderColor: rule }}>
+                <div
+                  data-em-reveal=""
+                  className="sm:col-span-5 flex flex-col items-center text-center sm:border-r sm:pr-5 em-from-zoom em-delay-2"
+                  style={{ borderColor: rule }}
+                >
                   <div className="p-2.5 border bg-white" style={{ borderColor: rule }}>
                     {qrDataUrl ? (
                       <img
@@ -1441,7 +1535,10 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               )}
 
               {hasAny(['whatsapp_share']) && (
-                <div className={`${hasAny(['qrcode']) ? 'sm:col-span-7' : 'sm:col-span-12'} space-y-3`}>
+                <div
+                  data-em-reveal=""
+                  className={`${hasAny(['qrcode']) ? 'sm:col-span-7' : 'sm:col-span-12'} space-y-3 em-from-right em-delay-3`}
+                >
                   <div className="flex items-center gap-1.5 text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
                     <Share2 className="w-3.5 h-3.5" />
                     <span>Bagikan Tautan Undangan</span>
@@ -1484,14 +1581,14 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {/* ==================== 10. CLOSING COLOPHON ==================== */}
         {hasAny(['closing']) && (
           <footer className="pt-10 border-t-2 text-center space-y-3" style={{ borderColor: ink }}>
-            <p className="text-xs leading-relaxed max-w-md mx-auto" style={{ color: muted }}>
+            <p data-em-reveal="" className="text-xs leading-relaxed max-w-md mx-auto em-from-up em-delay-1" style={{ color: muted }}>
               {c.closingMessage ||
                 'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.'}
             </p>
-            <p className="text-3xl sm:text-4xl font-medium" style={{ fontFamily: displayFont, color: ink }}>
+            <p data-em-reveal="" className="text-3xl sm:text-4xl font-medium em-from-zoom em-delay-2" style={{ fontFamily: displayFont, color: ink }}>
               {c.closingSignature || coupleTitle}
             </p>
-            <p className="text-[10px] tracking-[0.26em] uppercase pt-2" style={{ color: muted }}>
+            <p data-em-reveal="" className="text-[10px] tracking-[0.26em] uppercase pt-2 em-from-up em-delay-3" style={{ color: muted }}>
               Maison Riviera Edition · {formatIssueDate(c.ceremonyDate, c.weddingDateIso)}
             </p>
           </footer>

@@ -183,7 +183,7 @@ const HanjiHairline: React.FC<{ borderColor: string; accentColor: string }> = ({
   </div>
 );
 
-/** Observes [data-kr-anim] elements inside rootRef and adds .kr-in when visible. */
+/** Observes .kr-reveal / .kr-line-draw / .kr-thread-draw elements inside rootRef and adds .kr-in when visible. */
 function useKoreanScrollChoreography(
   rootRef: React.RefObject<HTMLDivElement | null>,
   onProgress?: (pct: number) => void,
@@ -193,34 +193,10 @@ function useKoreanScrollChoreography(
     const root = rootRef.current;
     if (!root) return;
 
-    const animEls = Array.from(root.querySelectorAll<HTMLElement>('.kr-reveal, .kr-line-draw, .kr-thread-draw'));
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('kr-in');
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -24px 0px' }
-    );
+    const queryAnimEls = () =>
+      Array.from(root.querySelectorAll<HTMLElement>('.kr-reveal, .kr-line-draw, .kr-thread-draw'));
 
-    animEls.forEach((el) => io.observe(el));
-
-    // Reveal items already in initial viewport + safety fallback so nothing stays hidden
-    const revealVisible = () => {
-      const vh = window.innerHeight || 800;
-      animEls.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top < vh * 0.96 && rect.bottom > 0) {
-          el.classList.add('kr-in');
-        }
-      });
-    };
-    const t1 = window.setTimeout(revealVisible, 120);
-    const t2 = window.setTimeout(revealVisible, 600);
-
-    // Find nearest scrollable ancestor (supports both phone preview container & public window)
+    // Find nearest scrollable ancestor first so IntersectionObserver uses the right scroll root
     const getScrollHost = (): HTMLElement | Window => {
       let cur: HTMLElement | null = root.parentElement;
       while (cur) {
@@ -237,6 +213,77 @@ function useKoreanScrollChoreography(
     };
 
     const host = getScrollHost();
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduceMotion) {
+      queryAnimEls().forEach((el) => el.classList.add('kr-in'));
+    }
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('kr-in');
+          }
+        });
+      },
+      {
+        root: host instanceof HTMLElement ? host : null,
+        threshold: 0.08,
+        rootMargin: '0px 0px -10% 0px',
+      }
+    );
+
+    const observeAll = () => {
+      const els = queryAnimEls();
+      els.forEach((el) => {
+        if (reduceMotion) {
+          el.classList.add('kr-in');
+        } else if (!el.classList.contains('kr-in')) {
+          io.observe(el);
+        }
+      });
+    };
+    observeAll();
+
+    // Reveal items already in initial viewport or when scrolled near bottom
+    const revealVisible = () => {
+      const els = queryAnimEls();
+      if (reduceMotion) {
+        els.forEach((el) => el.classList.add('kr-in'));
+        return;
+      }
+      const triggerLine =
+        host instanceof HTMLElement
+          ? host.getBoundingClientRect().top + host.clientHeight * 0.88
+          : (window.innerHeight || 800) * 0.88;
+      const nearBottom =
+        host instanceof HTMLElement
+          ? host.scrollTop + host.clientHeight >= host.scrollHeight - 48
+          : window.scrollY + (window.innerHeight || 800) >=
+            document.documentElement.scrollHeight - 48;
+
+      els.forEach((el) => {
+        if (el.classList.contains('kr-in')) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= triggerLine || nearBottom) {
+          el.classList.add('kr-in');
+        }
+      });
+    };
+
+    const t1 = window.setTimeout(revealVisible, 100);
+    const t2 = window.setTimeout(revealVisible, 420);
+    const t3 = window.setTimeout(revealVisible, 920);
+
+    const mo = new MutationObserver(() => {
+      observeAll();
+      window.requestAnimationFrame(revealVisible);
+    });
+    mo.observe(root, { childList: true, subtree: true });
+
     const secIds = ['home', 'couple', 'events', 'gallery', 'rsvp', 'wishes'];
 
     const handleScroll = () => {
@@ -271,8 +318,10 @@ function useKoreanScrollChoreography(
 
     return () => {
       io.disconnect();
+      mo.disconnect();
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(t3);
       host.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
     };
@@ -708,7 +757,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                 'radial-gradient(ellipse at center, rgba(255,250,240,0.52) 0%, rgba(255,250,240,0) 70%)',
             }}
           />
-          <p className="relative text-[11px] tracking-[0.26em] kr-reveal kr-reveal-up" style={{ color: primary }}>
+          <p className="relative text-[11px] tracking-[0.26em] kr-reveal kr-reveal-down" style={{ color: primary }}>
             우리의 시작
           </p>
           <p className="relative text-xs mt-1 tracking-[0.14em] kr-reveal kr-reveal-up kr-delay-1" style={{ color: muted }}>
@@ -760,32 +809,32 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         {hasSection('couple_intro') && (
           <section className="px-6 py-10">
             <div
-              className="relative px-7 py-10 border text-center kr-reveal kr-reveal-up kr-letter-float shadow-[0_12px_36px_rgba(46,40,38,0.04)]"
+              className="relative px-7 py-10 border text-center kr-reveal kr-reveal-tilt shadow-[0_12px_36px_rgba(46,40,38,0.04)]"
               style={{ backgroundColor: surface, borderColor: border, borderRadius: '4px' }}
             >
               <div className="absolute -top-6 left-6 pointer-events-none kr-cosmos-sway">
                 <CosmosStemAccent color={primary} leafColor={secondary} className="w-11 h-12" />
               </div>
-              <p className="text-[11px] tracking-[0.2em]" style={{ color: primary }}>
+              <p className="text-[11px] tracking-[0.2em] kr-reveal kr-reveal-down kr-delay-1" style={{ color: primary }}>
                 초대의 글
               </p>
               <blockquote
-                className="mt-5 text-[19px] italic leading-[1.7]"
+                className="mt-5 text-[19px] italic leading-[1.7] kr-reveal kr-reveal-scale kr-delay-1"
                 style={{ fontFamily: displayFont, color: text }}
               >
                 “{c.openingQuote}”
               </blockquote>
               {c.openingQuoteSource && (
-                <p className="mt-3 text-xs" style={{ color: primary }}>
+                <p className="mt-3 text-xs kr-reveal kr-reveal-up kr-delay-2" style={{ color: primary }}>
                   {c.openingQuoteSource}
                 </p>
               )}
               <HanjiHairline borderColor={border} accentColor={primary} />
-              <p className="text-xs leading-[1.85]" style={{ color: muted }}>
+              <p className="text-xs leading-[1.85] kr-reveal kr-reveal-up kr-delay-3" style={{ color: muted }}>
                 {c.invitationHeadline}
               </p>
               <p
-                className="mt-5 text-sm tracking-[0.3em]"
+                className="mt-5 text-sm tracking-[0.3em] kr-reveal kr-reveal-down kr-delay-4"
                 style={{ fontFamily: displayFont, color: primary }}
               >
                 {(c.groomName || 'R')[0]} · {(c.brideName || 'S')[0]}
@@ -797,7 +846,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         {/* 3. ALTERNATING INVERTED-ARCH DIPTYCH COUPLE PROFILES */}
         {hasSection('profiles') && (
           <section data-kr-sec="couple" className="px-6 py-12 space-y-12">
-            <div className="text-center space-y-1 kr-reveal kr-reveal-up">
+            <div className="text-center space-y-1 kr-reveal kr-reveal-down">
               <p className="text-[11px] tracking-[0.24em]" style={{ color: primary }}>
                 신랑 · 신부
               </p>
@@ -921,21 +970,21 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         {hasSection('wedding_date') && (
           <section className="px-6 py-12">
             <div
-              className="px-6 py-9 border-y text-center kr-reveal kr-reveal-up"
+              className="px-6 py-9 border-y text-center kr-reveal kr-reveal-tilt"
               style={{ borderColor: border, backgroundColor: surface }}
             >
-              <p className="text-[11px] tracking-[0.24em]" style={{ color: primary }}>
+              <p className="text-[11px] tracking-[0.24em] kr-reveal kr-reveal-down kr-delay-1" style={{ color: primary }}>
                 {weddingDate.getFullYear()} · {MONTH_NAMES_ID[weddingDate.getMonth()]}
               </p>
               <p
-                className="text-3xl font-medium mt-1 tabular-nums"
+                className="text-3xl font-medium mt-1 tabular-nums kr-reveal kr-reveal-scale kr-delay-2"
                 style={{ fontFamily: displayFont, color: text }}
               >
                 {pad(weddingDate.getMonth() + 1)} / {pad(weddingDay)}
               </p>
 
               {/* Minimal Korean month calendar grid */}
-              <div className="grid grid-cols-7 gap-y-2.5 mt-7 text-[11px]">
+              <div className="grid grid-cols-7 gap-y-2.5 mt-7 text-[11px] kr-reveal kr-reveal-up kr-delay-2">
                 {WEEKDAYS_KO.map((w, i) => (
                   <div
                     key={w}
@@ -982,8 +1031,8 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                   { label: 'Jam', val: countdown.hours, tick: false },
                   { label: 'Menit', val: countdown.minutes, tick: false },
                   { label: 'Detik', val: countdown.seconds, tick: true },
-                ].map((unit) => (
-                  <div key={unit.label}>
+                ].map((unit, idx) => (
+                  <div key={unit.label} className={`kr-reveal kr-reveal-up kr-delay-${Math.min(idx + 1, 5)}`}>
                     <div
                       key={unit.tick ? `sec-${unit.val}` : unit.label}
                       className={`text-2xl sm:text-3xl font-medium tabular-nums ${unit.tick ? 'lm-digit-tick' : ''}`}
@@ -1004,7 +1053,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         {/* 5. OPEN-AIR TIMELINE ITINERARY SCHEDULE */}
         {(hasSection('ceremony') || hasSection('reception')) && (
           <section data-kr-sec="events" className="px-6 py-12 space-y-8">
-            <div className="text-center space-y-1 kr-reveal kr-reveal-up">
+            <div className="text-center space-y-1 kr-reveal kr-reveal-down">
               <p className="text-[11px] tracking-[0.24em]" style={{ color: primary }}>
                 예식 안내
               </p>
@@ -1017,7 +1066,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
             </div>
 
             {/* Venue glasshouse photo banner */}
-            <div className="aspect-[4/3] overflow-hidden kr-reveal kr-reveal-scale" style={{ borderRadius: '6px' }}>
+            <div className="aspect-[4/3] overflow-hidden kr-reveal kr-reveal-scale kr-delay-1" style={{ borderRadius: '6px' }}>
               <SafeImage
                 src={venuePhoto}
                 alt={c.ceremonyVenue || 'Lokasi Acara'}
@@ -1028,7 +1077,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
             {/* Two-step editorial timeline directly on hanji paper */}
             <div className="space-y-8 pt-2">
               {hasSection('ceremony') && (
-                <div className="grid grid-cols-12 gap-4 items-start pb-6 border-b kr-reveal kr-reveal-up kr-delay-1" style={{ borderColor: border }}>
+                <div className="grid grid-cols-12 gap-4 items-start pb-6 border-b kr-reveal kr-reveal-left kr-delay-1" style={{ borderColor: border }}>
                   <div className="col-span-3 text-left">
                     <span
                       className="text-xs tracking-[0.14em] tabular-nums"
@@ -1061,7 +1110,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
               )}
 
               {hasSection('reception') && (
-                <div className="grid grid-cols-12 gap-4 items-start pb-6 border-b kr-reveal kr-reveal-up kr-delay-2" style={{ borderColor: border }}>
+                <div className="grid grid-cols-12 gap-4 items-start pb-6 border-b kr-reveal kr-reveal-right kr-delay-2" style={{ borderColor: border }}>
                   <div className="col-span-3 text-left">
                     <span
                       className="text-xs tracking-[0.14em] tabular-nums"
@@ -1095,7 +1144,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
             </div>
 
             {c.mapsUrl && (
-              <div className="text-center kr-reveal kr-reveal-up kr-delay-3">
+              <div className="text-center kr-reveal kr-reveal-scale kr-delay-3">
                 <a
                   href={c.mapsUrl}
                   target="_blank"
@@ -1237,10 +1286,10 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         {hasSection('rsvp') && (
           <section data-kr-sec="rsvp" className="px-6 py-12">
             <div
-              className="px-6 py-9 border kr-reveal kr-reveal-up"
+              className="px-6 py-9 border kr-reveal kr-reveal-tilt"
               style={{ backgroundColor: surface, borderColor: border, borderRadius: '4px' }}
             >
-              <div className="text-center space-y-1 mb-7">
+              <div className="text-center space-y-1 mb-7 kr-reveal kr-reveal-down kr-delay-1">
                 <p className="text-[11px] tracking-[0.24em]" style={{ color: primary }}>
                   참석 여부
                 </p>
@@ -1252,7 +1301,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                 </h2>
               </div>
 
-              <form onSubmit={handleRsvp} className="space-y-5 text-xs">
+              <form onSubmit={handleRsvp} className="space-y-5 text-xs kr-reveal kr-reveal-up kr-delay-2">
                 <div>
                   <label className="block text-[11px] mb-1" style={{ color: muted }}>
                     Nama Lengkap
@@ -1381,7 +1430,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         {/* 9. TAPED HANJI NOTES GUESTBOOK */}
         {hasSection('guestbook') && (
           <section data-kr-sec="wishes" className="px-6 py-12 space-y-8">
-            <div className="text-center space-y-1">
+            <div className="text-center space-y-1 kr-reveal kr-reveal-down">
               <p className="text-[11px] tracking-[0.24em]" style={{ color: primary }}>
                 축하 메시지
               </p>
@@ -1393,7 +1442,11 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
               </h2>
             </div>
 
-            <form onSubmit={handleWish} className="space-y-4 text-xs pb-6 border-b" style={{ borderColor: border }}>
+            <form
+              onSubmit={handleWish}
+              className="space-y-4 text-xs pb-6 border-b kr-reveal kr-reveal-up kr-delay-1"
+              style={{ borderColor: border }}
+            >
               <div className="grid grid-cols-2 gap-4">
                 <input
                   type="text"
@@ -1442,28 +1495,32 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                 localWishes.slice(0, 12).map((w, idx) => (
                   <div
                     key={w.id || idx}
-                    className={`relative px-5 py-4 border transition-all duration-300 hover:rotate-0 hover:-translate-y-0.5 kr-reveal ${
-                      idx % 2 === 0
-                        ? '-rotate-[0.7deg] kr-reveal-left'
-                        : 'rotate-[0.7deg] kr-reveal-right'
-                    }`}
-                    style={{ backgroundColor: surface, borderColor: border }}
+                    className={`kr-reveal ${
+                      idx % 2 === 0 ? 'kr-reveal-left' : 'kr-reveal-right'
+                    } kr-delay-${Math.min((idx % 5) + 1, 5)}`}
                   >
-                    {/* Delicate translucent washi tape strip */}
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-2 left-1/2 -translate-x-1/2 w-12 h-3.5"
-                      style={{ backgroundColor: `${primary}28` }}
-                    />
-                    <p className="text-xs leading-relaxed" style={{ color: text }}>
-                      {w.message}
-                    </p>
-                    <p className="mt-2.5 text-[11px]" style={{ color: muted }}>
-                      <strong className="font-semibold" style={{ color: text }}>
-                        {w.authorName}
-                      </strong>
-                      {w.relation ? ` · ${w.relation}` : ''}
-                    </p>
+                    <div
+                      className={`relative px-5 py-4 border transition-all duration-300 hover:rotate-0 hover:-translate-y-0.5 ${
+                        idx % 2 === 0 ? '-rotate-[0.7deg]' : 'rotate-[0.7deg]'
+                      }`}
+                      style={{ backgroundColor: surface, borderColor: border }}
+                    >
+                      {/* Delicate translucent washi tape strip */}
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-2 left-1/2 -translate-x-1/2 w-12 h-3.5"
+                        style={{ backgroundColor: `${primary}28` }}
+                      />
+                      <p className="text-xs leading-relaxed" style={{ color: text }}>
+                        {w.message}
+                      </p>
+                      <p className="mt-2.5 text-[11px]" style={{ color: muted }}>
+                        <strong className="font-semibold" style={{ color: text }}>
+                          {w.authorName}
+                        </strong>
+                        {w.relation ? ` · ${w.relation}` : ''}
+                      </p>
+                    </div>
                   </div>
                 ))
               )}
@@ -1475,16 +1532,16 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         {hasSection('gift') && Boolean(c.giftAccounts?.length || c.giftNote) && (
           <section className="px-6 py-12">
             <div className="text-center space-y-2 mb-6">
-              <p className="text-[11px] tracking-[0.24em]" style={{ color: primary }}>
+              <p className="text-[11px] tracking-[0.24em] kr-reveal kr-reveal-down" style={{ color: primary }}>
                 마음 전하실 곳
               </p>
               <h2
-                className="text-3xl font-medium"
+                className="text-3xl font-medium kr-reveal kr-reveal-up kr-delay-1"
                 style={{ fontFamily: displayFont, color: text }}
               >
                 Tanda Kasih
               </h2>
-              <p className="text-xs max-w-xs mx-auto leading-relaxed" style={{ color: muted }}>
+              <p className="text-xs max-w-xs mx-auto leading-relaxed kr-reveal kr-reveal-up kr-delay-2" style={{ color: muted }}>
                 {c.giftNote ||
                   'Doa restu Anda merupakan karunia terindah bagi kami. Apabila berkenan memberikan tanda kasih, dapat disampaikan melalui:'}
               </p>
@@ -1492,7 +1549,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                 <button
                   type="button"
                   onClick={() => setGiftExpanded((v) => !v)}
-                  className="mt-2 inline-flex items-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full border text-xs font-medium cursor-pointer"
+                  className="mt-2 inline-flex items-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full border text-xs font-medium cursor-pointer kr-reveal kr-reveal-scale kr-delay-3"
                   style={{ borderColor: border, backgroundColor: surface, color: text }}
                 >
                   <Gift className="w-3.5 h-3.5" style={{ color: primary }} />
@@ -1511,11 +1568,16 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
               >
                 <div className="overflow-hidden">
                   <div className="divide-y border-y" style={{ borderColor: border }}>
-                    {c.giftAccounts.map((acc) => {
+                    {c.giftAccounts.map((acc, idx) => {
                       const key = `${acc.bankName}-${acc.accountNumber}`;
                       const copied = copiedKey === key;
                       return (
-                        <div key={key} className="py-4 flex items-center justify-between gap-3">
+                        <div
+                          key={key}
+                          className={`py-4 flex items-center justify-between gap-3 kr-reveal ${
+                            idx % 2 === 0 ? 'kr-reveal-left' : 'kr-reveal-right'
+                          } kr-delay-${Math.min((idx % 5) + 1, 5)}`}
+                        >
                           <div className="text-left min-w-0">
                             <p className="text-[11px]" style={{ color: primary }}>
                               {acc.bankName}
@@ -1554,23 +1616,25 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
               alt=""
               className="absolute inset-0 w-full h-full object-cover object-bottom opacity-35 pointer-events-none select-none kr-ken-burns"
             />
-            <div className="relative z-10 max-w-xs mx-auto space-y-4 kr-reveal kr-reveal-up">
-              <div className="w-28 aspect-[3/4] mx-auto overflow-hidden border p-1 kr-letter-float" style={{ borderColor: border, backgroundColor: surface }}>
-                <SafeImage
-                  src={GENERATED_ASSETS.koreanRomanceStillLife}
-                  alt="Cincin Pernikahan"
-                  className="w-full h-full object-cover kr-ken-burns"
-                />
+            <div className="relative z-10 max-w-xs mx-auto space-y-4">
+              <div className="kr-reveal kr-reveal-scale">
+                <div className="w-28 aspect-[3/4] mx-auto overflow-hidden border p-1 kr-letter-float" style={{ borderColor: border, backgroundColor: surface }}>
+                  <SafeImage
+                    src={GENERATED_ASSETS.koreanRomanceStillLife}
+                    alt="Cincin Pernikahan"
+                    className="w-full h-full object-cover kr-ken-burns"
+                  />
+                </div>
               </div>
-              <p className="text-xs leading-[1.85]" style={{ color: muted }}>
+              <p className="text-xs leading-[1.85] kr-reveal kr-reveal-up kr-delay-1" style={{ color: muted }}>
                 {c.closingMessage}
               </p>
               <HanjiHairline borderColor={border} accentColor={primary} />
-              <p className="text-[11px] tracking-[0.2em]" style={{ color: primary }}>
+              <p className="text-[11px] tracking-[0.2em] kr-reveal kr-reveal-down kr-delay-2" style={{ color: primary }}>
                 감사합니다
               </p>
               <h2
-                className="text-3xl font-medium"
+                className="text-3xl font-medium kr-reveal kr-reveal-scale kr-delay-3"
                 style={{ fontFamily: displayFont, color: text }}
               >
                 {c.groomName} &amp; {c.brideName}

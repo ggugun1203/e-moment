@@ -676,20 +676,20 @@ export const FreshReferenceQuote: React.FC<{
 
   if (variant === 'noir-aysha-spotlight') {
     return (
-      <div className="max-w-sm mx-auto text-left pl-5 border-l-2" style={{ borderColor: pal.accent }}>
-        <p className="text-[10px] tracking-[0.28em] uppercase mb-2" style={{ color: pal.accent }}>
+      <div className="max-w-sm mx-auto text-left pl-5 border-l-2 reveal-child reveal-child-left reveal-delay-1" style={{ borderColor: pal.accent }}>
+        <p className="text-[10px] tracking-[0.28em] uppercase mb-2 reveal-child reveal-child-down reveal-delay-1" style={{ color: pal.accent }}>
           {initials} — Prelude
         </p>
-        <p className="text-[15px] italic leading-relaxed" style={{ fontFamily: accentFont, color: pal.text }}>
+        <p className="text-[15px] italic leading-relaxed reveal-child reveal-child-right reveal-delay-2" style={{ fontFamily: accentFont, color: pal.text }}>
           {openingQuote}
         </p>
         {openingQuoteSource && (
-          <p className="text-xs mt-2.5 font-medium" style={{ color: pal.accent }}>
+          <p className="text-xs mt-2.5 font-medium reveal-child reveal-child-up reveal-delay-3" style={{ color: pal.accent }}>
             — {openingQuoteSource}
           </p>
         )}
         {invitationHeadline && (
-          <p className="text-xs leading-relaxed mt-3 pt-3 border-t border-white/10" style={{ color: pal.muted }}>
+          <p className="text-xs leading-relaxed mt-3 pt-3 border-t border-white/10 reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.muted }}>
             {invitationHeadline}
           </p>
         )}
@@ -700,26 +700,26 @@ export const FreshReferenceQuote: React.FC<{
   if (variant === 'batak-ulos-ribbon') {
     return (
       <div
-        className="max-w-sm mx-auto px-5 py-6 rounded-xl border-y-2 text-center"
+        className="max-w-sm mx-auto px-5 py-6 rounded-xl border-y-2 text-center reveal-child reveal-child-tilt reveal-delay-1"
         style={{ backgroundColor: pal.cardBg, borderColor: pal.accent }}
       >
-        <div className="flex items-center justify-center gap-2 mb-3">
+        <div className="flex items-center justify-center gap-2 mb-3 reveal-child reveal-child-down reveal-delay-1">
           <span className="h-px w-8 bg-[#E4BA62]/60" />
           <span className="text-[10px] tracking-[0.26em] uppercase" style={{ color: pal.accent }}>
             Horas
           </span>
           <span className="h-px w-8 bg-[#E4BA62]/60" />
         </div>
-        <p className="text-sm italic leading-relaxed" style={{ fontFamily: accentFont, color: pal.text }}>
+        <p className="text-sm italic leading-relaxed reveal-child reveal-child-zoom reveal-delay-2" style={{ fontFamily: accentFont, color: pal.text }}>
           {openingQuote}
         </p>
         {openingQuoteSource && (
-          <p className="text-xs mt-2 font-medium" style={{ color: pal.accent }}>
+          <p className="text-xs mt-2 font-medium reveal-child reveal-child-up reveal-delay-3" style={{ color: pal.accent }}>
             — {openingQuoteSource}
           </p>
         )}
         {invitationHeadline && (
-          <p className="text-xs leading-relaxed mt-3" style={{ color: pal.muted }}>
+          <p className="text-xs leading-relaxed mt-3 reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.muted }}>
             {invitationHeadline}
           </p>
         )}
@@ -730,22 +730,22 @@ export const FreshReferenceQuote: React.FC<{
   if (variant === 'ivory-lantern-arch') {
     return (
       <div
-        className="max-w-sm mx-auto px-6 py-7 rounded-t-[999px] rounded-b-2xl border bg-white/90 shadow-sm text-center"
+        className="max-w-sm mx-auto px-6 py-7 rounded-t-[999px] rounded-b-2xl border bg-white/90 shadow-sm text-center reveal-child reveal-child-zoom reveal-delay-1"
         style={{ borderColor: pal.border }}
       >
-        <p className="text-[10px] tracking-[0.24em] uppercase mb-2" style={{ color: pal.accent }}>
+        <p className="text-[10px] tracking-[0.24em] uppercase mb-2 reveal-child reveal-child-down reveal-delay-2" style={{ color: pal.accent }}>
           Assalamu&apos;alaikum
         </p>
-        <p className="text-sm italic leading-relaxed" style={{ fontFamily: accentFont, color: pal.text }}>
+        <p className="text-sm italic leading-relaxed reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: accentFont, color: pal.text }}>
           {openingQuote}
         </p>
         {openingQuoteSource && (
-          <p className="text-xs mt-2 font-semibold" style={{ color: pal.accent }}>
+          <p className="text-xs mt-2 font-semibold reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.accent }}>
             — {openingQuoteSource}
           </p>
         )}
         {invitationHeadline && (
-          <p className="text-xs leading-relaxed mt-3 pt-3 border-t" style={{ borderColor: pal.border, color: pal.muted }}>
+          <p className="text-xs leading-relaxed mt-3 pt-3 border-t reveal-child reveal-child-up reveal-delay-5" style={{ borderColor: pal.border, color: pal.muted }}>
             {invitationHeadline}
           </p>
         )}
@@ -755,7 +755,7 @@ export const FreshReferenceQuote: React.FC<{
 
   if (variant === 'phinisi-blush-ribbon') {
     return (
-      <div className="relative max-w-sm mx-auto">
+      <div className="relative max-w-sm mx-auto reveal-child reveal-child-card-deal reveal-delay-1">
         <div
           className="absolute inset-0 translate-x-2 translate-y-2 rounded-3xl border"
           style={{ borderColor: pal.border, backgroundColor: '#FCE6EC' }}
@@ -765,19 +765,19 @@ export const FreshReferenceQuote: React.FC<{
           className="relative px-6 py-6 rounded-3xl border text-center shadow-sm"
           style={{ backgroundColor: pal.cardBg, borderColor: '#FFFFFF' }}
         >
-          <p className="text-xs tracking-[0.24em] uppercase mb-2 font-medium" style={{ color: pal.accent, fontFamily: displayFont }}>
+          <p className="text-xs tracking-[0.24em] uppercase mb-2 font-medium reveal-child reveal-child-down reveal-delay-2" style={{ color: pal.accent, fontFamily: displayFont }}>
             {initials}
           </p>
-          <p className="text-sm italic leading-relaxed" style={{ fontFamily: accentFont, color: pal.text }}>
+          <p className="text-sm italic leading-relaxed reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: accentFont, color: pal.text }}>
             {openingQuote}
           </p>
           {openingQuoteSource && (
-            <p className="text-xs mt-2 font-medium" style={{ color: pal.accent }}>
+            <p className="text-xs mt-2 font-medium reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.accent }}>
               — {openingQuoteSource}
             </p>
           )}
           {invitationHeadline && (
-            <p className="text-xs leading-relaxed mt-3" style={{ color: pal.muted }}>
+            <p className="text-xs leading-relaxed mt-3 reveal-child reveal-child-up reveal-delay-5" style={{ color: pal.muted }}>
               {invitationHeadline}
             </p>
           )}
@@ -789,22 +789,22 @@ export const FreshReferenceQuote: React.FC<{
   // sage-watercolor-deck
   return (
     <div
-      className="relative max-w-sm mx-auto px-6 py-6 rounded-2xl border bg-white/88 shadow-sm text-center"
+      className="relative max-w-sm mx-auto px-6 py-6 rounded-2xl border bg-white/88 shadow-sm text-center reveal-child reveal-child-tilt reveal-delay-1"
       style={{ borderColor: pal.border }}
     >
-      <p className="text-[10px] tracking-[0.26em] uppercase mb-2" style={{ color: pal.accent }}>
+      <p className="text-[10px] tracking-[0.26em] uppercase mb-2 reveal-child reveal-child-down reveal-delay-2" style={{ color: pal.accent }}>
         {initials}
       </p>
-      <p className="text-sm italic leading-relaxed" style={{ fontFamily: accentFont, color: pal.text }}>
+      <p className="text-sm italic leading-relaxed reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: accentFont, color: pal.text }}>
         {openingQuote}
       </p>
       {openingQuoteSource && (
-        <p className="text-xs mt-2 font-semibold" style={{ color: pal.accent }}>
+        <p className="text-xs mt-2 font-semibold reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.accent }}>
           — {openingQuoteSource}
         </p>
       )}
       {invitationHeadline && (
-        <p className="text-xs leading-relaxed mt-3 pt-3 border-t" style={{ borderColor: pal.border, color: pal.muted }}>
+        <p className="text-xs leading-relaxed mt-3 pt-3 border-t reveal-child reveal-child-up reveal-delay-5" style={{ borderColor: pal.border, color: pal.muted }}>
           {invitationHeadline}
         </p>
       )}
@@ -831,10 +831,10 @@ export const FreshReferenceProfiles: React.FC<{
   return (
     <div className="max-w-md mx-auto">
       <div className="text-center mb-6">
-        <p className="text-[10px] tracking-[0.28em] uppercase mb-1" style={{ color: pal.accent }}>
+        <p className="text-[10px] tracking-[0.28em] uppercase mb-1 reveal-child reveal-child-down reveal-delay-1" style={{ color: pal.accent }}>
           Mempelai
         </p>
-        <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont, color: pal.text }}>
+        <h2 className="text-3xl font-semibold reveal-child reveal-child-up reveal-delay-2" style={{ fontFamily: displayFont, color: pal.text }}>
           Bride &amp; Groom
         </h2>
       </div>
@@ -844,12 +844,14 @@ export const FreshReferenceProfiles: React.FC<{
           {people.map((person, idx) => (
             <div
               key={person.label}
-              className={`bg-white p-3 pb-5 rounded-xl border shadow-sm text-center ${
-                idx === 0 ? 'sm:-rotate-2' : 'sm:rotate-2 sm:mt-4'
+              className={`bg-white p-3 pb-5 rounded-xl border shadow-sm text-center reveal-child ${
+                idx === 0
+                  ? 'sm:-rotate-2 reveal-child-left reveal-delay-2'
+                  : 'sm:rotate-2 sm:mt-4 reveal-child-right reveal-delay-3'
               }`}
               style={{ borderColor: pal.border }}
             >
-              <div className="aspect-[4/5] w-full overflow-hidden rounded-t-full rounded-b-lg mb-3">
+              <div className="aspect-[4/5] w-full overflow-hidden rounded-t-full rounded-b-lg mb-3 reveal-child reveal-child-clip reveal-delay-3">
                 <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
               </div>
               <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
@@ -875,10 +877,14 @@ export const FreshReferenceProfiles: React.FC<{
           {people.map((person, idx) => (
             <div
               key={person.label}
-              className={`flex items-center gap-4 p-3 rounded-xl border ${idx === 1 ? 'flex-row-reverse text-right' : 'text-left'}`}
+              className={`flex items-center gap-4 p-3 rounded-xl border reveal-child ${
+                idx === 1
+                  ? 'flex-row-reverse text-right reveal-child-right reveal-delay-3'
+                  : 'text-left reveal-child-left reveal-delay-2'
+              }`}
               style={{ backgroundColor: pal.cardBg, borderColor: pal.border }}
             >
-              <div className="w-24 sm:w-28 shrink-0 aspect-[3/4] rounded-t-full rounded-b overflow-hidden border border-[#DFC285]/45">
+              <div className="w-24 sm:w-28 shrink-0 aspect-[3/4] rounded-t-full rounded-b overflow-hidden border border-[#DFC285]/45 reveal-child reveal-child-zoom reveal-delay-3">
                 <SafeImage
                   src={person.photo}
                   alt={person.full}
@@ -907,13 +913,15 @@ export const FreshReferenceProfiles: React.FC<{
         </div>
       ) : variant === 'batak-ulos-ribbon' ? (
         <div className="space-y-5">
-          {people.map((person) => (
+          {people.map((person, idx) => (
             <div
               key={person.label}
-              className="relative p-5 rounded-xl border-2 text-center"
+              className={`relative p-5 rounded-xl border-2 text-center reveal-child ${
+                idx === 0 ? 'reveal-child-left reveal-delay-2' : 'reveal-child-right reveal-delay-3'
+              }`}
               style={{ backgroundColor: pal.cardBg, borderColor: pal.accent }}
             >
-              <div className="w-28 h-28 mx-auto rounded-full p-1 border border-[#E4BA62] mb-3">
+              <div className="w-28 h-28 mx-auto rounded-full p-1 border border-[#E4BA62] mb-3 reveal-child reveal-child-zoom reveal-delay-3">
                 <div className="w-full h-full rounded-full overflow-hidden">
                   <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
                 </div>
@@ -940,13 +948,15 @@ export const FreshReferenceProfiles: React.FC<{
         </div>
       ) : variant === 'ivory-lantern-arch' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {people.map((person) => (
+          {people.map((person, idx) => (
             <div
               key={person.label}
-              className="p-4 pt-5 rounded-t-[999px] rounded-b-xl border bg-white text-center shadow-xs"
+              className={`p-4 pt-5 rounded-t-[999px] rounded-b-xl border bg-white text-center shadow-xs reveal-child ${
+                idx === 0 ? 'reveal-child-left reveal-delay-2' : 'reveal-child-right reveal-delay-3'
+              }`}
               style={{ borderColor: pal.border }}
             >
-              <div className="w-28 aspect-[4/5] mx-auto rounded-t-[999px] rounded-b-lg overflow-hidden border mb-3" style={{ borderColor: pal.accent }}>
+              <div className="w-28 aspect-[4/5] mx-auto rounded-t-[999px] rounded-b-lg overflow-hidden border mb-3 reveal-child reveal-child-zoom reveal-delay-3" style={{ borderColor: pal.accent }}>
                 <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
               </div>
               <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
@@ -970,15 +980,20 @@ export const FreshReferenceProfiles: React.FC<{
       ) : (
         // phinisi-blush-ribbon
         <div className="space-y-5">
-          {people.map((person) => (
-            <div key={person.label} className="relative">
+          {people.map((person, idx) => (
+            <div
+              key={person.label}
+              className={`relative reveal-child ${
+                idx === 0 ? 'reveal-child-card-deal reveal-delay-2' : 'reveal-child-tilt reveal-delay-3'
+              }`}
+            >
               <div
                 className="absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-3xl border"
                 style={{ borderColor: pal.border, backgroundColor: '#FBE3EA' }}
                 aria-hidden="true"
               />
               <div className="relative flex items-center gap-4 p-4 rounded-3xl bg-white border border-white shadow-xs">
-                <div className="w-20 h-24 shrink-0 rounded-2xl overflow-hidden border-2 border-[#F5D6DF]">
+                <div className="w-20 h-24 shrink-0 rounded-2xl overflow-hidden border-2 border-[#F5D6DF] reveal-child reveal-child-zoom reveal-delay-3">
                   <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
                 </div>
                 <div className="text-left min-w-0">
@@ -1016,10 +1031,10 @@ export const FreshReferenceCountdown: React.FC<{
 
   return (
     <div className="max-w-sm mx-auto text-center">
-      <p className="text-[10px] tracking-[0.28em] uppercase mb-3" style={{ color: pal.accent }}>
+      <p className="text-[10px] tracking-[0.28em] uppercase mb-3 reveal-child reveal-child-down reveal-delay-1" style={{ color: pal.accent }}>
         Menuju Hari Bahagia
       </p>
-      <div className={`grid grid-cols-4 ${variant === 'noir-aysha-spotlight' ? 'gap-0 divide-x' : 'gap-2.5'}`} style={variant === 'noir-aysha-spotlight' ? { borderColor: pal.border } : undefined}>
+      <div className={`grid grid-cols-4 reveal-stagger-group ${variant === 'noir-aysha-spotlight' ? 'gap-0 divide-x' : 'gap-2.5'}`} style={variant === 'noir-aysha-spotlight' ? { borderColor: pal.border } : undefined}>
         {units.map((u) => (
           <div
             key={u.label}
@@ -1072,7 +1087,9 @@ export const FreshReferenceEventCard: React.FC<{
   return (
     <div className="max-w-sm mx-auto">
       <div
-        className={`overflow-hidden text-center ${
+        className={`overflow-hidden text-center reveal-child ${
+          isCeremony ? 'reveal-child-tilt reveal-delay-1' : 'reveal-child-card-deal reveal-delay-2'
+        } ${
           variant === 'batak-ulos-ribbon'
             ? 'rounded-xl border-2'
             : variant === 'sage-watercolor-deck'
@@ -1104,23 +1121,23 @@ export const FreshReferenceEventCard: React.FC<{
                       : '#FAF4E7',
           }}
         >
-          <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: pal.accent }}>
+          <p className="text-[10px] tracking-[0.26em] uppercase reveal-child reveal-child-down reveal-delay-2" style={{ color: pal.accent }}>
             {isCeremony ? 'Acara Utama' : 'Walimah'}
           </p>
-          <h3 className="text-2xl font-semibold mt-0.5" style={{ fontFamily: displayFont, color: pal.text }}>
+          <h3 className="text-2xl font-semibold mt-0.5 reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: displayFont, color: pal.text }}>
             {title}
           </h3>
         </div>
         <div className="p-5 space-y-2">
-          <p className="inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: pal.text }}>
+          <p className="inline-flex items-center gap-1.5 text-sm font-semibold reveal-child reveal-child-left reveal-delay-3" style={{ color: pal.text }}>
             <Calendar className="w-3.5 h-3.5" style={{ color: pal.accent }} />
             <span>{date}</span>
           </p>
-          <p className="flex items-center justify-center gap-1.5 text-xs" style={{ color: pal.muted }}>
+          <p className="flex items-center justify-center gap-1.5 text-xs reveal-child reveal-child-right reveal-delay-3" style={{ color: pal.muted }}>
             <Clock className="w-3.5 h-3.5" style={{ color: pal.accent }} />
             <span>{time}</span>
           </p>
-          <div className="pt-2">
+          <div className="pt-2 reveal-child reveal-child-up reveal-delay-4">
             <p className="text-sm font-semibold" style={{ color: pal.text }}>
               {venue}
             </p>
@@ -1129,7 +1146,7 @@ export const FreshReferenceEventCard: React.FC<{
             </p>
           </div>
           {safeMaps && (
-            <div className="pt-3">
+            <div className="pt-3 reveal-child reveal-child-zoom reveal-delay-5">
               <a
                 href={safeMaps}
                 target="_blank"
@@ -1160,10 +1177,10 @@ export const FreshReferenceStory: React.FC<{
   return (
     <div className="max-w-md mx-auto">
       <div className="text-center mb-6">
-        <p className="text-[10px] tracking-[0.28em] uppercase mb-1" style={{ color: pal.accent }}>
+        <p className="text-[10px] tracking-[0.28em] uppercase mb-1 reveal-child reveal-child-down reveal-delay-1" style={{ color: pal.accent }}>
           Perjalanan Cinta
         </p>
-        <h2 className="text-3xl font-semibold" style={{ fontFamily: displayFont, color: pal.text }}>
+        <h2 className="text-3xl font-semibold reveal-child reveal-child-up reveal-delay-2" style={{ fontFamily: displayFont, color: pal.text }}>
           Kisah Kami
         </h2>
       </div>
@@ -1171,14 +1188,16 @@ export const FreshReferenceStory: React.FC<{
         {stories.map((item, idx) => (
           <div
             key={item.id}
-            className="flex gap-3.5 items-start p-4 rounded-2xl border"
+            className={`flex gap-3.5 items-start p-4 rounded-2xl border reveal-child ${
+              idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right'
+            } reveal-delay-${Math.min(idx + 2, 5)}`}
             style={{
               backgroundColor: pal.cardBg,
               borderColor: pal.border,
             }}
           >
             <div
-              className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold border"
+              className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold border reveal-child reveal-child-zoom reveal-delay-3"
               style={{ borderColor: pal.accent, color: pal.accent, fontFamily: displayFont }}
             >
               0{idx + 1}
@@ -1252,7 +1271,7 @@ export const FreshReferenceClosing: React.FC<{
         </>
       )}
 
-      <div className="relative z-10 w-full max-w-[310px] mx-auto">
+      <div className="relative z-10 w-full max-w-[310px] mx-auto reveal-child reveal-child-tilt reveal-delay-1">
         {variant === 'phinisi-blush-ribbon' && (
           <div
             className="absolute inset-0 translate-x-2 translate-y-2 rounded-3xl border"
@@ -1282,24 +1301,24 @@ export const FreshReferenceClosing: React.FC<{
                   : pal.border,
           }}
         >
-          <p className="text-[10px] font-semibold tracking-[0.26em] uppercase mb-3" style={{ color: pal.accent }}>
+          <p className="text-[10px] font-semibold tracking-[0.26em] uppercase mb-3 reveal-child reveal-child-down reveal-delay-2" style={{ color: pal.accent }}>
             Terima Kasih
           </p>
-          <p className="text-xs leading-relaxed mb-5" style={{ color: pal.muted }}>
+          <p className="text-xs leading-relaxed mb-5 reveal-child reveal-child-up reveal-delay-3" style={{ color: pal.muted }}>
             {closingMessage}
           </p>
-          <p className="text-[10px] tracking-[0.22em] uppercase mb-1" style={{ color: pal.muted }}>
+          <p className="text-[10px] tracking-[0.22em] uppercase mb-1 reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.muted }}>
             Dengan Segenap Cinta
           </p>
-          <h3 className="text-3xl font-semibold leading-tight" style={{ fontFamily: displayFont, color: pal.text }}>
+          <h3 className="text-3xl font-semibold leading-tight reveal-child reveal-child-zoom reveal-delay-5" style={{ fontFamily: displayFont, color: pal.text }}>
             {closingSignature}
           </h3>
           {ceremonyDate && (
-            <p className="text-[11px] font-medium mt-2" style={{ color: pal.accent }}>
+            <p className="text-[11px] font-medium mt-2 reveal-child reveal-child-up reveal-delay-5" style={{ color: pal.accent }}>
               {ceremonyDate}
             </p>
           )}
-          <div className="mt-5" style={{ color: pal.muted }}>
+          <div className="mt-5 reveal-child reveal-child-up reveal-delay-6" style={{ color: pal.muted }}>
             {creditNode}
           </div>
         </div>
