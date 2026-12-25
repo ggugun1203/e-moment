@@ -95,11 +95,13 @@ export const GENERATED_ASSETS = {
   luminaQuoteBackdrop: '/src/assets/images/lumina_quote_backdrop.jpg',
   luminaVenueFullbleed: '/src/assets/images/lumina_venue_fullbleed.jpg',
   luminaClosingFullbleed: '/src/assets/images/lumina_closing_fullbleed.jpg',
-  aurelia3dPavilionCover: '/src/assets/images/aurelia_3d_pavilion_cover.jpg',
+  rivieraEditorialCover: '/src/assets/images/riviera_editorial_cover.jpg',
+  rivieraVenueSpread: '/src/assets/images/riviera_venue_spread.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [
-  { label: 'Aurelia 3D Pavilion', url: GENERATED_ASSETS.aurelia3dPavilionCover },
+  { label: 'Maison Riviera Courtyard', url: GENERATED_ASSETS.rivieraEditorialCover },
+  { label: 'Maison Riviera Terrace', url: GENERATED_ASSETS.rivieraVenueSpread },
   { label: 'Lumina Full-Bleed Sunset', url: GENERATED_ASSETS.luminaCoverFullbleed },
   { label: 'Korean Romance Hanji', url: GENERATED_ASSETS.koreanRomanceBg },
   { label: 'Misty Highland', url: GENERATED_ASSETS.mistyHighlandBg },

@@ -47,7 +47,7 @@ export type HeroLayoutVariant =
   | 'carousel-atelier-arch'
   | 'korean-romance'
   | 'fullbleed-modern'
-  | 'spatial-3d-pavilion';
+  | 'riviera-editorial';
 
 export type OrnamentMotif =
   | 'white-roses'

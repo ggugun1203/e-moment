@@ -159,7 +159,7 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
   const carouselPack = getCarouselThemePack(template.layout.heroVariant);
   const isKoreanRomanceSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'korean-romance';
   const isFullBleedModernSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'fullbleed-modern';
-  const isSpatial3D = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'spatial-3d-pavilion';
+  const isRivieraEditorialSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'riviera-editorial';
   const aiDesktopSlides = customAiTheme
     ? Array.from(
         new Set(
@@ -233,7 +233,7 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
         </div>
       )}
 
-      {hasAiCodeTheme || isSpatial3D ? (
+      {hasAiCodeTheme ? (
         rendererEl
       ) : customAiTheme ? (
         <div className="lg:flex lg:min-h-screen">
@@ -278,6 +278,43 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
             </div>
           </aside>
           <main className="w-full lg:w-[44%] xl:w-[42%]">{rendererEl}</main>
+        </div>
+      ) : isRivieraEditorialSplit ? (
+        <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: '#F5F2EC' }}>
+          <aside className="hidden lg:flex lg:w-[54%] xl:w-[56%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12 border-r border-[#D9D2C5]">
+            <img
+              src={invitation.content.coverPhoto || GENERATED_ASSETS.rivieraEditorialCover}
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-center"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(22,26,24,0.08) 0%, rgba(22,26,24,0.12) 55%, rgba(22,26,24,0.72) 100%)',
+              }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-[#FAF8F4]">
+              <p className="text-[11px] font-medium tracking-[0.26em] uppercase text-[#E8D5B2]">
+                Maison Riviera · Editorial Issue
+              </p>
+              <h2
+                className="text-5xl font-medium leading-tight tracking-tight"
+                style={{
+                  fontFamily:
+                    invitation.styleOverrides?.displayFont || template.typography.displayFont,
+                }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-white/85">
+                {invitation.content.ceremonyVenue || 'Undangan Pernikahan Resmi'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[46%] xl:w-[44%] min-h-screen">{rendererEl}</main>
         </div>
       ) : isFullBleedModernSplit ? (
         <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: invitation.styleOverrides?.backgroundColor || template.theme.background }}>

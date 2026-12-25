@@ -81,7 +81,10 @@ import { AiGeneratedThemeRenderer } from './AiGeneratedThemeRenderer';
 import { AiCodeThemeFrame } from './AiCodeThemeFrame';
 import { KoreanRomanceExperience, KoreanRomanceSplash } from './KoreanRomanceTemplate';
 import { FullBleedModernExperience, FullBleedModernSplash } from './FullBleedModernTemplate';
-import { Spatial3DPavilionExperience } from './Spatial3DPavilionTemplate';
+import {
+  RivieraEditorialExperience,
+  RivieraEditorialSplash,
+} from './RivieraEditorialTemplate';
 import { WeddingAudioController } from '../../lib/musicLibrary';
 
 interface InvitationRendererProps {
@@ -492,13 +495,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const isCarouselTemplate = isCarouselPhotoVariant(template.layout.heroVariant);
   const isKoreanRomanceTemplate = template.layout.heroVariant === 'korean-romance';
   const isFullBleedModernTemplate = template.layout.heroVariant === 'fullbleed-modern';
-  const isSpatial3DTemplate = template.layout.heroVariant === 'spatial-3d-pavilion';
+  const isRivieraEditorialTemplate = template.layout.heroVariant === 'riviera-editorial';
   const effectiveHeroVariant =
     isFreshAi &&
     !isCarouselTemplate &&
     !isKoreanRomanceTemplate &&
     !isFullBleedModernTemplate &&
-    !isSpatial3DTemplate
+    !isRivieraEditorialTemplate
       ? overrides.ornamentMotif === 'minimal-line' || overrides.ornamentMotif === 'editorial-rule'
         ? 'minimal-monogram'
         : 'framed-arch'
@@ -932,29 +935,24 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const isCarouselTheme = isCarouselPhotoVariant(effectiveHeroVariant);
   const isKoreanRomanceTheme = effectiveHeroVariant === 'korean-romance';
   const isFullBleedModernTheme = effectiveHeroVariant === 'fullbleed-modern';
-  const isSpatial3DTheme = effectiveHeroVariant === 'spatial-3d-pavilion';
-
-  // Keep a single mounted 3D WebGL canvas across splash -> open transition!
-  if (isSpatial3DTheme) {
-    return (
-      <Spatial3DPavilionExperience
-        invitation={invitation}
-        template={template}
-        guestName={guestName}
-        mode={mode}
-        wishes={localWishes}
-        isOpened={isOpened}
-        onOpenInvitation={handleOpenInvitation}
-        audioPlaying={audio.playing}
-        onToggleAudio={audio.toggle}
-        onSubmitRsvp={onSubmitRsvp}
-        onSubmitWish={onSubmitWish}
-      />
-    );
-  }
+  const isRivieraEditorialTheme = effectiveHeroVariant === 'riviera-editorial';
 
   // ==================== OPENING SPLASH SCREEN ====================
   if (!isOpened && splashEnabled) {
+    if (isRivieraEditorialTheme) {
+      return (
+        <RivieraEditorialSplash
+          key={`splash-riviera-${template.id}`}
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
     if (isFullBleedModernTheme) {
       return (
         <FullBleedModernSplash
@@ -4537,6 +4535,24 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const dockAccent = isMistyTheme ? mistyPack.dockAccent : mergedTheme.primary;
 
   const hasNavControls = navTargets.length > 1 || (invitation.music?.enabled && hasSection('music'));
+
+  if (isRivieraEditorialTheme) {
+    return (
+      <RivieraEditorialExperience
+        invitation={invitation}
+        template={template}
+        guestName={guestName}
+        mode={mode}
+        wishes={localWishes}
+        isOpened={isOpened}
+        onOpenInvitation={handleOpenInvitation}
+        audioPlaying={audio.playing}
+        onToggleAudio={audio.toggle}
+        onSubmitRsvp={onSubmitRsvp}
+        onSubmitWish={onSubmitWish}
+      />
+    );
+  }
 
   if (isFullBleedModernTheme) {
     return (
