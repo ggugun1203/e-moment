@@ -445,6 +445,27 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "brandName", "tagline", "headline", "subtitle", "whatsappNumber", "packages", "addons", "updatedAt"]
+    },
+    "MarketplaceKit": {
+      "title": "MarketplaceKit",
+      "description": "Shopee and Tokopedia marketing kit preset and custom files attached per invitation template by Super Admin.",
+      "type": "object",
+      "properties": {
+        "templateId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeName": { "type": "string", "maxLength": 100 },
+        "promoPriceIdr": { "type": "number" },
+        "originalPriceIdr": { "type": "number" },
+        "badgeText": { "type": "string", "maxLength": 60 },
+        "headlineOverride": { "type": "string", "maxLength": 160 },
+        "customTitleShopee": { "type": "string", "maxLength": 160 },
+        "customTitleTokopedia": { "type": "string", "maxLength": 160 },
+        "customDescription": { "type": "string", "maxLength": 5000 },
+        "whatsappOrderNote": { "type": "string", "maxLength": 200 },
+        "packageTiersNote": { "type": "string", "maxLength": 600 },
+        "customFiles": { "type": "array", "description": "Up to 8 attached marketing kit files per template." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["templateId", "storeName", "promoPriceIdr", "originalPriceIdr", "badgeText", "customFiles", "updatedAt"]
     }
   },
   "firestore": {
@@ -539,6 +560,10 @@
     "/vendorPricelists/{vendorId}": {
       "schema": { "$ref": "#/entities/VendorPricelist" },
       "description": "Public vendor pricelist document (non-PII) editable exclusively by Super Admin."
+    },
+    "/marketplaceKits/{templateId}": {
+      "schema": { "$ref": "#/entities/MarketplaceKit" },
+      "description": "Admin-only Shopee and Tokopedia marketing kit configurations and custom attached files per template."
     }
   }
 }

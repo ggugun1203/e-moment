@@ -1,0 +1,946 @@
+import {
+  MarketplaceKitCustomFile,
+  MarketplaceKitDoc,
+  MarketplacePlatform,
+  TemplateConfig,
+} from '../types';
+import { TEMPLATE_CATEGORY_LABELS } from '../data/templateRegistry';
+
+export type MarketplaceSlideKind = 'cover' | 'features' | 'how_to_order' | 'variants';
+
+export interface GeneratedSlideMeta {
+  kind: MarketplaceSlideKind;
+  fileName: string;
+  label: string;
+  subtitle: string;
+}
+
+export const MARKETPLACE_SLIDE_SPECS: GeneratedSlideMeta[] = [
+  {
+    kind: 'cover',
+    fileName: '01-sampul-shopee-tokopedia.png',
+    label: 'Slide 1 · Sampul Utama',
+    subtitle: 'Mockup HP tema, badge promo & harga (1080×1080 PNG)',
+  },
+  {
+    kind: 'features',
+    fileName: '02-fitur-unggulan-undangan.png',
+    label: 'Slide 2 · Fitur Unggulan',
+    subtitle: '6 keunggulan undangan digital siap jual (1080×1080 PNG)',
+  },
+  {
+    kind: 'how_to_order',
+    fileName: '03-cara-order-marketplace.png',
+    label: 'Slide 3 · Alur Pemesanan',
+    subtitle: '4 langkah checkout hingga sebar WA (1080×1080 PNG)',
+  },
+  {
+    kind: 'variants',
+    fileName: '04-paket-varian-harga.png',
+    label: 'Slide 4 · Paket & Varian',
+    subtitle: 'Pilihan varian checkout & garansi revisi (1080×1080 PNG)',
+  },
+];
+
+export function formatRupiah(amount: number): string {
+  return `Rp ${Math.max(0, Math.round(amount || 0)).toLocaleString('id-ID')}`;
+}
+
+export function slugifyTemplateName(name: string): string {
+  return (name || 'template')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'template';
+}
+
+export function buildDefaultMarketplaceKit(
+  template: TemplateConfig,
+  siteDomain: string
+): MarketplaceKitDoc {
+  const cleanDomain = (siteDomain || 'e-moment.web.id')
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+  const promoPriceIdr = template.isPremium ? 49000 : 29000;
+  const originalPriceIdr = template.isPremium ? 129000 : 79000;
+
+  return {
+    templateId: template.id,
+    storeName: 'e-Moment Official',
+    promoPriceIdr,
+    originalPriceIdr,
+    badgeText: template.isPremium ? 'DESAIN EKSKLUSIF · GRATIS REVISI' : 'BEST SELLER · SIAP PAKAI',
+    headlineOverride: '',
+    customTitleShopee: '',
+    customTitleTokopedia: '',
+    customDescription: '',
+    whatsappOrderNote: `Kunjungi demo resmi di ${cleanDomain}`,
+    packageTiersNote:
+      'Varian Reguler: Link Aktif 6 Bulan + Unlimited Tamu\nVarian Premium: Link Aktif 1 Tahun + Musik + Amplop QR\nVarian Express: Prioritas Pengerjaan < 3 Jam + Free Konsultasi',
+    customFiles: [],
+  };
+}
+
+export function generateMarketplaceCopywriting(
+  template: TemplateConfig,
+  kit: MarketplaceKitDoc,
+  platform: MarketplacePlatform,
+  siteDomain: string
+): {
+  title: string;
+  description: string;
+  hashtags: string[];
+  fullTextFile: string;
+} {
+  const cleanDomain = (siteDomain || 'e-moment.web.id')
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+  const catLabel = TEMPLATE_CATEGORY_LABELS[template.category] || template.category;
+  const priceLabel = formatRupiah(kit.promoPriceIdr);
+  const strikeLabel = formatRupiah(kit.originalPriceIdr);
+
+  const defaultShopeeTitle =
+    `Undangan Pernikahan Digital Website Tema ${template.name} Elegan Gratis Revisi Unlimited Tamu`.slice(
+      0,
+      120
+    );
+  const defaultTokpedTitle =
+    `Undangan Pernikahan Digital Website ${template.name} - ${catLabel} Siap Sebar WA`.slice(0, 100);
+
+  const title =
+    platform === 'shopee'
+      ? (kit.customTitleShopee?.trim() || defaultShopeeTitle).slice(0, 120)
+      : (kit.customTitleTokopedia?.trim() || defaultTokpedTitle).slice(0, 100);
+
+  const hashtags =
+    platform === 'shopee'
+      ? [
+          '#undangandigital',
+          '#undanganpernikahan',
+          '#undanganwebsite',
+          '#undanganonline',
+          '#undanganmurah',
+          '#undanganelegan',
+          '#undangannikah',
+          `#tema${slugifyTemplateName(template.name).replace(/-/g, '')}`,
+          '#weddinginvitation',
+          '#rsvponline',
+        ]
+      : [
+          'Undangan Digital Website',
+          'Undangan Pernikahan Online',
+          `Tema ${template.name}`,
+          `Konsep ${catLabel}`,
+          'Gratis Revisi & Unlimited Tamu',
+        ];
+
+  const baseBody = kit.customDescription?.trim()
+    ? kit.customDescription.trim()
+    : [
+        `✨ UNDANGAN PERNIKAHAN DIGITAL WEBSITE — TEMA "${template.name.toUpperCase()}" (${catLabel}) ✨`,
+        `${template.description}`,
+        '',
+        `🔥 HARGA PROMO ${platform === 'shopee' ? 'SHOPEE' : 'TOKOPEDIA'}: ${priceLabel} (Normal ${strikeLabel})`,
+        '',
+        '📌 KEUNGGULAN & FITUR LENGKAP:',
+        '✅ Bebas Tambah & Kirim Nama Tamu Unlimited (?to=Nama+Tamu)',
+        '✅ Desain Responsif Rapi di HP Android, iPhone & Desktop',
+        '✅ Musik Latar Romantis Auto-Play (Bisa Request Lagu)',
+        '✅ Hitung Mundur Hari H (Countdown Timer Otomatis)',
+        '✅ Peta Lokasi Google Maps Akurat (Akad & Resepsi)',
+        '✅ Fitur RSVP Konfirmasi Kehadiran & Kolom Ucapan Doa Tamu',
+        '✅ Amplop Digital (Nomor Rekening Bank & E-Wallet)',
+        '✅ Galeri Foto Prewedding + Kisah Cinta (Love Story)',
+        '✅ Pengerjaan Cepat & Gratis Revisi Sampai Siap Sebar',
+        '',
+        '📦 VARIAN PAKET TERSEDIA:',
+        ...(kit.packageTiersNote || '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .map((l) => `• ${l}`),
+        '',
+        `🛒 CARA ORDER DI ${platform === 'shopee' ? 'SHOPEE' : 'TOKOPEDIA'}:`,
+        '1. Pilih tema & varian paket yang diinginkan, lalu klik Checkout.',
+        '2. Pesan via chat toko untuk menerima link formulir pengisian data mempelai.',
+        '3. Kirim data acara, foto, dan lagu (tidak perlu ongkir fisik / produk digital).',
+        '4. Link preview dikirim oleh admin, cek & revisi bila perlu, lalu siap disebar ke WhatsApp!',
+        '',
+        kit.whatsappOrderNote ? `ℹ️ Catatan: ${kit.whatsappOrderNote} (${cleanDomain})` : '',
+      ]
+        .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
+        .join('\n');
+
+  const fullTextFile = [
+    `=== FILE COPYWRITING PRODUK ${platform.toUpperCase()} ===`,
+    `Toko      : ${kit.storeName}`,
+    `Template  : ${template.name} (${template.id})`,
+    `Kategori  : ${catLabel}`,
+    `Harga     : ${priceLabel} (Harga Coret: ${strikeLabel})`,
+    '',
+    '--- JUDUL PRODUK SEO ---',
+    title,
+    '',
+    '--- DESKRIPSI LENGKAP (SIAP COPY-PASTE) ---',
+    baseBody,
+    '',
+    '--- TAG / KATA KUNCI ---',
+    hashtags.join(' '),
+    '',
+  ].join('\n');
+
+  return {
+    title,
+    description: baseBody,
+    hashtags,
+    fullTextFile,
+  };
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function wrapLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const words = (text || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let current = words[0];
+
+  for (let i = 1; i < words.length; i++) {
+    const test = `${current} ${words[i]}`;
+    if (ctx.measureText(test).width <= maxWidth) {
+      current = test;
+    } else {
+      lines.push(current);
+      current = words[i];
+      if (lines.length >= maxLines - 1) {
+        break;
+      }
+    }
+  }
+  lines.push(current);
+  return lines.slice(0, maxLines);
+}
+
+async function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
+  if (!src || !src.trim()) return null;
+  return new Promise((resolve) => {
+    const img = new Image();
+    if (/^https?:\/\//i.test(src) && !src.startsWith(window.location.origin)) {
+      img.crossOrigin = 'anonymous';
+    }
+    const timer = window.setTimeout(() => resolve(null), 4500);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = (hex || '#B8894A').replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean.padEnd(6, '0').slice(0, 6);
+  const r = parseInt(full.slice(0, 2), 16) || 184;
+  const g = parseInt(full.slice(2, 4), 16) || 137;
+  const b = parseInt(full.slice(4, 6), 16) || 74;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export async function renderMarketplaceSlideBlob(params: {
+  template: TemplateConfig;
+  kit: MarketplaceKitDoc;
+  kind: MarketplaceSlideKind;
+  platform: MarketplacePlatform;
+  siteDomain: string;
+}): Promise<Blob> {
+  const { template, kit, kind, platform, siteDomain } = params;
+  const size = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D tidak didukung browser.');
+
+  const isDark = template.theme.isDark;
+  const bgBase = template.theme.background || (isDark ? '#181412' : '#FAF6EE');
+  const surface = template.theme.surface || (isDark ? '#241F1B' : '#FFFFFF');
+  const primary = template.theme.primary || '#9E7339';
+  const accent = template.theme.accent || '#DFBA74';
+  const textMain = template.theme.text || (isDark ? '#FAF5EC' : '#1E1B18');
+  const textMuted = template.theme.mutedText || (isDark ? '#C8BEB2' : '#6A6056');
+  const marketColor = platform === 'shopee' ? '#EE4D2D' : '#03AC0E';
+  const marketLabel = platform === 'shopee' ? 'READY DI SHOPEE' : 'READY DI TOKOPEDIA';
+  const catLabel = TEMPLATE_CATEGORY_LABELS[template.category] || template.category;
+  const cleanDomain = (siteDomain || 'e-moment.web.id')
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+
+  // Background gradient
+  const grad = ctx.createRadialGradient(size * 0.72, size * 0.24, 60, size * 0.5, size * 0.5, size * 0.85);
+  grad.addColorStop(0, hexToRgba(accent, isDark ? 0.24 : 0.26));
+  grad.addColorStop(0.55, bgBase);
+  grad.addColorStop(1, isDark ? '#0D0B0A' : hexToRgba(primary, 0.12));
+  ctx.fillStyle = bgBase;
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Outer editorial border frame (respecting marketplace safe zone)
+  ctx.strokeStyle = hexToRgba(accent, 0.42);
+  ctx.lineWidth = 2;
+  drawRoundedRectPath(ctx, 44, 44, size - 88, size - 88, 36);
+  ctx.stroke();
+
+  // Top Header Strip (inside frame)
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(30,27,24,0.06)';
+  drawRoundedRectPath(ctx, 76, 76, 400, 52, 26);
+  ctx.fill();
+  ctx.fillStyle = textMain;
+  ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText(kit.storeName || 'e-Moment Official', 102, 110);
+
+  // Marketplace Badge Pill Top-Right
+  ctx.fillStyle = marketColor;
+  drawRoundedRectPath(ctx, size - 356, 76, 280, 52, 26);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(marketLabel, size - 216, 109);
+  ctx.textAlign = 'left';
+
+  if (kind === 'cover') {
+    const imgSrc = template.previewImage || template.thumbnail || template.background?.imageUrl || '';
+    const coverImg = await loadImageSafe(imgSrc);
+
+    // Left Column Copy & Price
+    ctx.fillStyle = accent;
+    ctx.font = '700 21px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`UNDANGAN WEBSITE · ${catLabel.toUpperCase()}`, 78, 198);
+
+    const headlineText = kit.headlineOverride?.trim() || template.name;
+    ctx.fillStyle = textMain;
+    ctx.font = '700 62px Georgia, serif';
+    const headlineLines = wrapLines(ctx, headlineText, 480, 3);
+    headlineLines.forEach((ln, idx) => {
+      ctx.fillText(ln, 78, 268 + idx * 72);
+    });
+
+    const afterTitleY = 268 + headlineLines.length * 72 + 12;
+
+    ctx.fillStyle = textMuted;
+    ctx.font = '400 24px system-ui, -apple-system, sans-serif';
+    const subLines = wrapLines(
+      ctx,
+      kit.badgeText || template.description,
+      465,
+      3
+    );
+    subLines.forEach((ln, idx) => {
+      ctx.fillText(ln, 78, afterTitleY + idx * 34);
+    });
+
+    // Feature quick checks
+    const checks = [
+      'Bebas Tambah Tamu Unlimited',
+      'Gratis Revisi & Aktif Cepat',
+      'Musik Auto-Play + RSVP + Maps',
+    ];
+    const checksY = Math.max(afterTitleY + subLines.length * 34 + 34, 535);
+    checks.forEach((chk, i) => {
+      const cy = checksY + i * 48;
+      ctx.fillStyle = hexToRgba(primary, isDark ? 0.35 : 0.14);
+      drawRoundedRectPath(ctx, 78, cy - 26, 36, 36, 18);
+      ctx.fill();
+      ctx.fillStyle = isDark ? accent : primary;
+      ctx.font = '700 22px system-ui, sans-serif';
+      ctx.fillText('✓', 88, cy);
+
+      ctx.fillStyle = textMain;
+      ctx.font = '600 23px system-ui, -apple-system, sans-serif';
+      ctx.fillText(chk, 128, cy);
+    });
+
+    // Price Card Bottom Left
+    const priceCardY = 740;
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF';
+    drawRoundedRectPath(ctx, 78, priceCardY, 470, 210, 28);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(accent, 0.55);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (kit.originalPriceIdr > kit.promoPriceIdr) {
+      ctx.fillStyle = textMuted;
+      ctx.font = '500 24px system-ui, sans-serif';
+      const strikeTxt = formatRupiah(kit.originalPriceIdr);
+      ctx.fillText(strikeTxt, 108, priceCardY + 54);
+      const sw = ctx.measureText(strikeTxt).width;
+      ctx.strokeStyle = marketColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(106, priceCardY + 46);
+      ctx.lineTo(110 + sw, priceCardY + 46);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = isDark ? accent : primary;
+    ctx.font = '800 56px system-ui, -apple-system, sans-serif';
+    ctx.fillText(formatRupiah(kit.promoPriceIdr), 108, priceCardY + 124);
+
+    ctx.fillStyle = marketColor;
+    drawRoundedRectPath(ctx, 108, priceCardY + 146, 310, 40, 14);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 18px system-ui, sans-serif';
+    ctx.fillText('CHECKOUT LANGSUNG · TANPA ONGKIR', 124, priceCardY + 172);
+
+    // Right Column Smartphone Mockup
+    const phoneX = 592;
+    const phoneY = 170;
+    const phoneW = 412;
+    const phoneH = 795;
+
+    // Phone drop shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.34)';
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 18;
+    ctx.fillStyle = '#171412';
+    drawRoundedRectPath(ctx, phoneX, phoneY, phoneW, phoneH, 48);
+    ctx.fill();
+    ctx.restore();
+
+    // Inner screen clip
+    ctx.save();
+    drawRoundedRectPath(ctx, phoneX + 14, phoneY + 14, phoneW - 28, phoneH - 28, 38);
+    ctx.clip();
+
+    if (coverImg) {
+      // Object-fit cover into phone screen
+      const innerW = phoneW - 28;
+      const innerH = phoneH - 28;
+      const scale = Math.max(innerW / coverImg.width, innerH / coverImg.height);
+      const dw = coverImg.width * scale;
+      const dh = coverImg.height * scale;
+      ctx.drawImage(
+        coverImg,
+        phoneX + 14 + (innerW - dw) / 2,
+        phoneY + 14 + (innerH - dh) / 2,
+        dw,
+        dh
+      );
+      const scrim = ctx.createLinearGradient(0, phoneY, 0, phoneY + phoneH);
+      scrim.addColorStop(0, 'rgba(15,12,10,0.45)');
+      scrim.addColorStop(0.5, 'rgba(15,12,10,0.22)');
+      scrim.addColorStop(1, 'rgba(15,12,10,0.82)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(phoneX + 14, phoneY + 14, innerW, innerH);
+    } else {
+      ctx.fillStyle = surface;
+      ctx.fillRect(phoneX + 14, phoneY + 14, phoneW - 28, phoneH - 28);
+    }
+
+    // Couple typography inside phone preview
+    ctx.textAlign = 'center';
+    const centerPhoneX = phoneX + phoneW / 2;
+    ctx.fillStyle = '#F3DFC1';
+    ctx.font = '600 18px system-ui, sans-serif';
+    ctx.fillText('THE WEDDING OF', centerPhoneX, phoneY + 230);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 54px Georgia, serif';
+    ctx.fillText('Rizky', centerPhoneX, phoneY + 315);
+    ctx.fillStyle = '#DFBA74';
+    ctx.font = 'italic 42px Georgia, serif';
+    ctx.fillText('&', centerPhoneX, phoneY + 372);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 54px Georgia, serif';
+    ctx.fillText('Sinta', centerPhoneX, phoneY + 432);
+
+    ctx.fillStyle = '#EFE6D7';
+    ctx.font = '500 20px system-ui, sans-serif';
+    ctx.fillText('Senin, 25 Januari 2027', centerPhoneX, phoneY + 510);
+
+    // Open invitation pill on mockup
+    ctx.fillStyle = '#DFBA74';
+    drawRoundedRectPath(ctx, centerPhoneX - 115, phoneY + 650, 230, 52, 26);
+    ctx.fill();
+    ctx.fillStyle = '#1E1B18';
+    ctx.font = '700 19px system-ui, sans-serif';
+    ctx.fillText('Buka Undangan', centerPhoneX, phoneY + 683);
+
+    ctx.textAlign = 'left';
+    ctx.restore();
+
+    // Dynamic notch on phone
+    ctx.fillStyle = '#0F0D0C';
+    drawRoundedRectPath(ctx, phoneX + phoneW / 2 - 58, phoneY + 26, 116, 24, 12);
+    ctx.fill();
+  } else if (kind === 'features') {
+    ctx.fillStyle = accent;
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.fillText('FITUR LENGKAP UNDANGAN DIGITAL', 78, 195);
+
+    ctx.fillStyle = textMain;
+    ctx.font = '700 48px Georgia, serif';
+    ctx.fillText(`Tema ${template.name}`, 78, 256);
+
+    const features = [
+      {
+        num: '01',
+        title: 'Link Tamu Unlimited',
+        desc: 'Kirim undangan personal dengan nama tamu otomatis (?to=Nama) tanpa batas kuota.',
+      },
+      {
+        num: '02',
+        title: 'Musik & Animasi Halus',
+        desc: 'Lagu romantis putar otomatis dengan efek animasi kelopak & transisi sinematik.',
+      },
+      {
+        num: '03',
+        title: 'RSVP & Buku Tamu Live',
+        desc: 'Tamu konfirmasi hadir/tidak hadir beserta doa restu langsung masuk real-time.',
+      },
+      {
+        num: '04',
+        title: 'Peta Google Maps Akurat',
+        desc: 'Tombol navigasi langsung ke titik lokasi Akad Nikah dan Resepsi acara.',
+      },
+      {
+        num: '05',
+        title: 'Amplop Digital & Hadiah',
+        desc: 'Tampilkan nomor rekening bank & e-wallet dengan fitur salin nomor 1 klik.',
+      },
+      {
+        num: '06',
+        title: 'Galeri & Kisah Cinta',
+        desc: 'Tampilkan foto prewedding elegan + timeline perjalanan cinta kedua mempelai.',
+      },
+    ];
+
+    const cardW = 445;
+    const cardH = 195;
+    const startX = 78;
+    const startY = 305;
+    const gapX = 34;
+    const gapY = 28;
+
+    features.forEach((feat, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = startX + col * (cardW + gapX);
+      const y = startY + row * (cardH + gapY);
+
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.07)' : '#FFFFFF';
+      drawRoundedRectPath(ctx, x, y, cardW, cardH, 24);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(accent, 0.35);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = hexToRgba(primary, isDark ? 0.45 : 0.14);
+      drawRoundedRectPath(ctx, x + 24, y + 24, 52, 40, 12);
+      ctx.fill();
+      ctx.fillStyle = isDark ? accent : primary;
+      ctx.font = '800 20px system-ui, sans-serif';
+      ctx.fillText(feat.num, x + 36, y + 51);
+
+      ctx.fillStyle = textMain;
+      ctx.font = '700 25px Georgia, serif';
+      ctx.fillText(feat.title, x + 92, y + 53);
+
+      ctx.fillStyle = textMuted;
+      ctx.font = '400 20px system-ui, sans-serif';
+      const lines = wrapLines(ctx, feat.desc, cardW - 48, 3);
+      lines.forEach((ln, li) => {
+        ctx.fillText(ln, x + 24, y + 104 + li * 30);
+      });
+    });
+  } else if (kind === 'how_to_order') {
+    ctx.fillStyle = accent;
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.fillText(
+      `PANDUAN ORDER ${platform === 'shopee' ? 'SHOPEE' : 'TOKOPEDIA'}`,
+      78,
+      195
+    );
+
+    ctx.fillStyle = textMain;
+    ctx.font = '700 48px Georgia, serif';
+    ctx.fillText('4 Langkah Mudah Siap Sebar', 78, 256);
+
+    const steps = [
+      {
+        num: '1',
+        title: `Checkout Tema "${template.name}"`,
+        desc: `Pilih varian masa aktif yang diinginkan lalu lakukan pembayaran di ${platform === 'shopee' ? 'Shopee' : 'Tokopedia'} (tanpa ongkir fisik).`,
+      },
+      {
+        num: '2',
+        title: 'Kirim Data & Foto via Chat',
+        desc: 'Admin mengirim link formulir data mempelai, jadwal akad/resepsi, lokasi maps, rekening & foto galeri.',
+      },
+      {
+        num: '3',
+        title: 'Cek Preview & Gratis Revisi',
+        desc: 'Link undangan jadi akan dikirim ke chat. Anda bebas cek teks, foto & detail hingga benar-benar pas.',
+      },
+      {
+        num: '4',
+        title: 'Undangan Siap Disebar ke Tamu',
+        desc: 'Gunakan fitur generator link nama tamu untuk disebar praktis ke WhatsApp keluarga & sahabat.',
+      },
+    ];
+
+    steps.forEach((st, idx) => {
+      const y = 308 + idx * 155;
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.07)' : '#FFFFFF';
+      drawRoundedRectPath(ctx, 78, y, size - 156, 132, 24);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(accent, 0.35);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = marketColor;
+      drawRoundedRectPath(ctx, 106, y + 32, 68, 68, 20);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 32px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(st.num, 140, y + 77);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = textMain;
+      ctx.font = '700 26px Georgia, serif';
+      ctx.fillText(st.title, 198, y + 52);
+
+      ctx.fillStyle = textMuted;
+      ctx.font = '400 21px system-ui, sans-serif';
+      const lines = wrapLines(ctx, st.desc, size - 295, 2);
+      lines.forEach((ln, li) => {
+        ctx.fillText(ln, 198, y + 88 + li * 28);
+      });
+    });
+  } else {
+    // variants slide
+    ctx.fillStyle = accent;
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.fillText('PILIHAN VARIAN CHECKOUT', 78, 195);
+
+    ctx.fillStyle = textMain;
+    ctx.font = '700 46px Georgia, serif';
+    ctx.fillText(`Paket Tema ${template.name}`, 78, 254);
+
+    const parsedTiers = (kit.packageTiersNote || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 3);
+
+    const tiers = [
+      {
+        tag: 'PAKET HEMAT',
+        name: 'Varian Reguler',
+        price: formatRupiah(kit.promoPriceIdr),
+        desc:
+          parsedTiers[0] ||
+          'Link aktif 6 bulan, bebas tambah nama tamu unlimited, musik latar & Google Maps.',
+        featured: false,
+      },
+      {
+        tag: 'PALING LARIS',
+        name: 'Varian Premium',
+        price: formatRupiah(Math.round(kit.promoPriceIdr * 1.45)),
+        desc:
+          parsedTiers[1] ||
+          'Link aktif 1 tahun penuh, gratis revisi detail, RSVP real-time & amplop digital QR.',
+        featured: true,
+      },
+      {
+        tag: 'PRIORITAS',
+        name: 'Varian Express',
+        price: formatRupiah(Math.round(kit.promoPriceIdr * 1.9)),
+        desc:
+          parsedTiers[2] ||
+          'Pengerjaan kilat prioritas < 3 jam + bantu input seluruh daftar foto & lagu pilihan.',
+        featured: false,
+      },
+    ];
+
+    tiers.forEach((tier, i) => {
+      const y = 308 + i * 198;
+      ctx.fillStyle = tier.featured
+        ? isDark
+          ? 'rgba(223,186,116,0.16)'
+          : '#FFF9EE'
+        : isDark
+          ? 'rgba(255,255,255,0.07)'
+          : '#FFFFFF';
+      drawRoundedRectPath(ctx, 78, y, size - 156, 174, 26);
+      ctx.fill();
+      ctx.strokeStyle = tier.featured ? accent : hexToRgba(accent, 0.32);
+      ctx.lineWidth = tier.featured ? 3 : 2;
+      ctx.stroke();
+
+      ctx.fillStyle = tier.featured ? marketColor : hexToRgba(primary, 0.22);
+      drawRoundedRectPath(ctx, 108, y + 26, 180, 34, 12);
+      ctx.fill();
+      ctx.fillStyle = tier.featured ? '#FFFFFF' : isDark ? accent : primary;
+      ctx.font = '700 16px system-ui, sans-serif';
+      ctx.fillText(tier.tag, 124, y + 49);
+
+      ctx.fillStyle = textMain;
+      ctx.font = '700 32px Georgia, serif';
+      ctx.fillText(tier.name, 108, y + 100);
+
+      ctx.fillStyle = isDark ? accent : primary;
+      ctx.font = '800 36px system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(tier.price, size - 108, y + 66);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = textMuted;
+      ctx.font = '400 21px system-ui, sans-serif';
+      const lines = wrapLines(ctx, tier.desc, size - 390, 2);
+      lines.forEach((ln, li) => {
+        ctx.fillText(ln, 108, y + 136 + li * 27);
+      });
+    });
+  }
+
+  // Bottom Store Footer Strip
+  ctx.fillStyle = textMuted;
+  ctx.font = '500 19px system-ui, sans-serif';
+  ctx.fillText(`Demo & Katalog Resmi: ${cleanDomain}`, 78, size - 68);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = accent;
+  ctx.font = '700 19px system-ui, sans-serif';
+  ctx.fillText(`${template.name} · 1080×1080`, size - 78, size - 68);
+  ctx.textAlign = 'left';
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) reject(new Error('Gagal menghasilkan PNG slide marketplace.'));
+      else resolve(blob);
+    }, 'image/png');
+  });
+}
+
+export async function compressImageFileToDataUrl(
+  file: File,
+  maxDim = 900,
+  maxDataUrlChars = 98000
+): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await loadImageSafe(objectUrl);
+    if (!img) throw new Error('File gambar tidak dapat dibaca.');
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas tidak tersedia.');
+    ctx.drawImage(img, 0, 0, w, h);
+
+    for (const quality of [0.82, 0.7, 0.58, 0.45]) {
+      const out = canvas.toDataURL('image/jpeg', quality);
+      if (out.length <= maxDataUrlChars) return out;
+    }
+    throw new Error(
+      'Ukuran gambar masih terlalu besar setelah kompresi. Gunakan gambar lebih kecil atau masukkan tautan URL.'
+    );
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export function dataUrlToUint8Array(dataUrl: string): Uint8Array {
+  const base64 = dataUrl.split(',')[1] || '';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+// ==================== PURE TS UNCOMPRESSED ZIP (PKZIP STORE) ====================
+
+const CRC32_TABLE = (() => {
+  const tbl = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    tbl[n] = c >>> 0;
+  }
+  return tbl;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+export function buildZipArchive(entries: Array<{ name: string; data: Uint8Array }>): Blob {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let offset = 0;
+
+  const now = new Date();
+  const dosTime =
+    ((now.getHours() & 0x1f) << 11) |
+    ((now.getMinutes() & 0x3f) << 5) |
+    ((now.getSeconds() >> 1) & 0x1f);
+  const dosDate =
+    (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) |
+    (((now.getMonth() + 1) & 0x0f) << 5) |
+    (now.getDate() & 0x1f);
+
+  for (const entry of entries) {
+    const cleanName = entry.name.replace(/^\/+/, '');
+    const nameBytes = encoder.encode(cleanName);
+    const data = entry.data;
+    const sum = crc32(data);
+
+    // Local file header (30 bytes + filename)
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+    lv.setUint16(8, 0, true); // STORE method
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, sum, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    localHeader.set(nameBytes, 30);
+
+    localParts.push(localHeader, data);
+
+    // Central directory header (46 bytes + filename)
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(centralHeader.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, sum, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+
+    centralParts.push(centralHeader);
+    offset += localHeader.length + data.length;
+  }
+
+  let centralSize = 0;
+  for (const part of centralParts) centralSize += part.length;
+
+  const endRecord = new Uint8Array(22);
+  const ev = new DataView(endRecord.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new Blob([...(localParts as BlobPart[]), ...(centralParts as BlobPart[]), endRecord as BlobPart], {
+    type: 'application/zip',
+  });
+}
+
+export function customFileToZipEntry(
+  customFile: MarketplaceKitCustomFile,
+  index: number
+): { name: string; data: Uint8Array } | null {
+  const safeName = (customFile.fileName || `tambahan-${index + 1}`)
+    .replace(/[^a-zA-Z0-9._-]/g, '-')
+    .slice(0, 80);
+  const encoder = new TextEncoder();
+
+  if (customFile.fileType === 'image' && customFile.urlOrContent.startsWith('data:image/')) {
+    return {
+      name: `tambahan-${String(index + 1).padStart(2, '0')}-${safeName.endsWith('.jpg') || safeName.endsWith('.png') ? safeName : `${safeName}.jpg`}`,
+      data: dataUrlToUint8Array(customFile.urlOrContent),
+    };
+  }
+
+  if (customFile.fileType === 'text_note') {
+    return {
+      name: `tambahan-${String(index + 1).padStart(2, '0')}-${safeName.endsWith('.txt') ? safeName : `${safeName}.txt`}`,
+      data: encoder.encode(`${customFile.description ? `${customFile.description}\n\n` : ''}${customFile.urlOrContent}`),
+    };
+  }
+
+  // video_link or asset_link or external URL image
+  const linkInfo = [
+    `Nama Aset : ${customFile.fileName}`,
+    `Kanal     : ${customFile.channel === 'both' ? 'Shopee & Tokopedia' : customFile.channel}`,
+    `Tipe      : ${customFile.fileType}`,
+    customFile.description ? `Catatan   : ${customFile.description}` : '',
+    `Tautan    : ${customFile.urlOrContent}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    name: `tambahan-${String(index + 1).padStart(2, '0')}-${safeName}.txt`,
+    data: encoder.encode(linkInfo),
+  };
+}

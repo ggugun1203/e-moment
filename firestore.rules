@@ -425,6 +425,24 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidMarketplaceKit(data) {
+      return data.keys().hasAll(['templateId', 'storeName', 'promoPriceIdr', 'originalPriceIdr', 'badgeText', 'customFiles', 'updatedAt'])
+        && data.keys().hasOnly(['templateId', 'storeName', 'promoPriceIdr', 'originalPriceIdr', 'badgeText', 'headlineOverride', 'customTitleShopee', 'customTitleTokopedia', 'customDescription', 'whatsappOrderNote', 'packageTiersNote', 'customFiles', 'updatedAt'])
+        && isValidId(data.templateId)
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 100
+        && data.promoPriceIdr is number && data.promoPriceIdr >= 0 && data.promoPriceIdr <= 50000000
+        && data.originalPriceIdr is number && data.originalPriceIdr >= 0 && data.originalPriceIdr <= 50000000
+        && data.badgeText is string && data.badgeText.size() <= 60
+        && isValidOptionalString(data, 'headlineOverride', 160)
+        && isValidOptionalString(data, 'customTitleShopee', 160)
+        && isValidOptionalString(data, 'customTitleTokopedia', 160)
+        && isValidOptionalString(data, 'customDescription', 5000)
+        && isValidOptionalString(data, 'whatsappOrderNote', 200)
+        && isValidOptionalString(data, 'packageTiersNote', 600)
+        && data.customFiles is list && data.customFiles.size() <= 8 && (data.customFiles.size() == 0 || data.customFiles[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
     // ==================== COLLECTION RULES ====================
 
     match /test/connection {
@@ -926,6 +944,21 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['brandName', 'tagline', 'headline', 'subtitle', 'whatsappNumber', 'instagramHandle', 'locationLabel', 'footerNote', 'packages', 'addons', 'updatedAt']);
       allow delete: if isValidId(vendorId) && isAdmin();
+    }
+
+    match /marketplaceKits/{templateId} {
+      allow get: if isValidId(templateId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(templateId) && isAdmin()
+        && isValidMarketplaceKit(incoming())
+        && incoming().templateId == templateId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(templateId) && isAdmin()
+        && isValidMarketplaceKit(incoming())
+        && incoming().templateId == existing().templateId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'promoPriceIdr', 'originalPriceIdr', 'badgeText', 'headlineOverride', 'customTitleShopee', 'customTitleTokopedia', 'customDescription', 'whatsappOrderNote', 'packageTiersNote', 'customFiles', 'updatedAt']);
+      allow delete: if isValidId(templateId) && isAdmin();
     }
   }
 }

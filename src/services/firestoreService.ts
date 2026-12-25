@@ -42,6 +42,7 @@ import {
   CouponDoc,
   GuestDoc,
   InvitationDoc,
+  MarketplaceKitDoc,
   MediaAssetDoc,
   MusicTrackCategory,
   MusicTrackDoc,
@@ -2003,5 +2004,77 @@ export async function adminSaveVendorPricelist(
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `vendorPricelists/${safeId}`);
+  }
+}
+
+// ==================== MARKETPLACE MARKETING KITS (SHOPEE & TOKOPEDIA) ====================
+
+export async function adminFetchMarketplaceKits(): Promise<MarketplaceKitDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'marketplaceKits'), limit(120)));
+    return snap.docs.map((d) => d.data() as MarketplaceKitDoc);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'marketplaceKits');
+  }
+}
+
+export async function adminSaveMarketplaceKit(
+  kit: MarketplaceKitDoc
+): Promise<MarketplaceKitDoc> {
+  const safeTemplateId = kit.templateId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  if (!safeTemplateId) {
+    throw new Error('ID template tidak valid untuk penyimpanan kit pemasaran.');
+  }
+
+  const sanitizedFiles = (kit.customFiles || []).slice(0, 8).map((f, idx) => {
+    const rawContent = (f.urlOrContent || '').trim();
+    const boundedContent = rawContent.startsWith('data:')
+      ? rawContent.slice(0, 110000)
+      : rawContent.slice(0, 8000);
+    return {
+      id: (f.id || `file-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64),
+      fileName: (f.fileName || `aset-${idx + 1}.png`).trim().slice(0, 120),
+      fileType: f.fileType,
+      channel: f.channel,
+      description: (f.description || '').trim().slice(0, 240),
+      urlOrContent: boundedContent,
+      mimeType: (f.mimeType || '').trim().slice(0, 80),
+      createdAtIso: (f.createdAtIso || new Date().toISOString()).slice(0, 40),
+    };
+  });
+
+  const payload = {
+    templateId: safeTemplateId,
+    storeName: (kit.storeName || 'e-Moment Official').trim().slice(0, 100),
+    promoPriceIdr: Math.max(0, Math.min(50000000, Math.round(Number(kit.promoPriceIdr) || 0))),
+    originalPriceIdr: Math.max(0, Math.min(50000000, Math.round(Number(kit.originalPriceIdr) || 0))),
+    badgeText: (kit.badgeText || '').trim().slice(0, 60),
+    headlineOverride: (kit.headlineOverride || '').trim().slice(0, 160),
+    customTitleShopee: (kit.customTitleShopee || '').trim().slice(0, 160),
+    customTitleTokopedia: (kit.customTitleTokopedia || '').trim().slice(0, 160),
+    customDescription: (kit.customDescription || '').trim().slice(0, 5000),
+    whatsappOrderNote: (kit.whatsappOrderNote || '').trim().slice(0, 200),
+    packageTiersNote: (kit.packageTiersNote || '').trim().slice(0, 600),
+    customFiles: sanitizedFiles,
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'marketplaceKits', safeTemplateId), payload);
+    return {
+      ...payload,
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `marketplaceKits/${safeTemplateId}`);
+  }
+}
+
+export async function adminDeleteMarketplaceKit(templateId: string): Promise<void> {
+  const safeId = templateId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  try {
+    await deleteDoc(doc(db, 'marketplaceKits', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `marketplaceKits/${safeId}`);
   }
 }

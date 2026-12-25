@@ -12,6 +12,7 @@ import {
   Play,
   RotateCcw,
   Search,
+  ShoppingBag,
   Square,
   Video,
   X,
@@ -21,10 +22,12 @@ import { DEFAULT_INVITATION_SECTIONS, createDefaultInvitationContent } from '../
 import { TEMPLATE_CATEGORY_LABELS } from '../../data/templateRegistry';
 import { InvitationRenderer } from '../invitation/InvitationRenderer';
 import { CAROUSEL_TEMPLATE_IDS } from '../../lib/carouselThemes';
+import { AdminMarketplaceKitModule } from './AdminMarketplaceKitModule';
 
 type StageAspect = '9:16' | '4:5' | '16:9';
 type BackdropPresetId = 'obsidian' | 'ivory' | 'sage' | 'blush';
 type ShowcasePhase = 'idle' | 'cover' | 'scroll' | 'hold' | 'done';
+type StudioModeTab = 'video' | 'marketplace_kit';
 
 const BACKDROPS: Record<
   BackdropPresetId,
@@ -128,6 +131,7 @@ export const AdminPromoVideoStudio: React.FC<{
   templates: TemplateConfig[];
   platformSettings: PlatformSettingDoc;
 }> = ({ templates, platformSettings }) => {
+  const [studioMode, setStudioMode] = useState<StudioModeTab>('video');
   const defaultSelected = useMemo(() => {
     const found = NEW_REF_IDS.filter((id) => templates.some((t) => t.id === id));
     return found.length >= 2 ? found.slice(0, 3) : templates.slice(0, 3).map((t) => t.id);
@@ -648,29 +652,76 @@ export const AdminPromoVideoStudio: React.FC<{
     </div>
   );
 
+  const handleSwitchStudioMode = (nextMode: StudioModeTab) => {
+    if (nextMode === studioMode) return;
+    if (nextMode !== 'video') {
+      if (isRecording) stopRecording();
+      handleStopShowcase();
+      setIsFullscreenStage(false);
+    }
+    setStudioMode(nextMode);
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-2xl font-semibold text-[#24201C] flex items-center gap-2">
-            <Film className="w-6 h-6 text-[#A67C3D]" /> Studio Video Promo Template
+            <Film className="w-6 h-6 text-[#A67C3D]" /> Studio Iklan &amp; Kit Pemasaran
           </h1>
           <p className="text-sm text-[#756B61] mt-0.5">
-            Pilih beberapa tema, putar auto-showcase vertikal 9:16, lalu rekam &amp; unduh langsung untuk Reels, TikTok, atau Shorts.
+            Rekam video Reels/TikTok otomatis atau siapkan paket file iklan &amp; foto produk Shopee/Tokopedia per template.
           </p>
         </div>
+        {studioMode === 'video' && (
+          <button
+            type="button"
+            onClick={handleCopyCaption}
+            disabled={selectedTemplates.length === 0}
+            className="px-4 py-2 rounded-xl border border-[#E4D9C7] bg-[#FFFDF9] hover:border-[#B8894A] text-xs font-semibold text-[#24201C] inline-flex items-center gap-1.5 disabled:opacity-50"
+          >
+            {copiedCaption ? <Check className="w-3.5 h-3.5 text-[#1F7A4D]" /> : <Copy className="w-3.5 h-3.5 text-[#A67C3D]" />}
+            <span>{copiedCaption ? 'Caption Tersalin!' : 'Salin Caption Promo'}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Mode Switcher */}
+      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl bg-[#F2ECE2] border border-[#E4D9C7] w-fit">
         <button
           type="button"
-          onClick={handleCopyCaption}
-          disabled={selectedTemplates.length === 0}
-          className="px-4 py-2 rounded-xl border border-[#E4D9C7] bg-[#FFFDF9] hover:border-[#B8894A] text-xs font-semibold text-[#24201C] inline-flex items-center gap-1.5 disabled:opacity-50"
+          onClick={() => handleSwitchStudioMode('video')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+            studioMode === 'video'
+              ? 'bg-[#1E1B18] text-[#DFBA74] shadow-xs'
+              : 'text-[#595047] hover:text-[#24201C]'
+          }`}
         >
-          {copiedCaption ? <Check className="w-3.5 h-3.5 text-[#1F7A4D]" /> : <Copy className="w-3.5 h-3.5 text-[#A67C3D]" />}
-          <span>{copiedCaption ? 'Caption Tersalin!' : 'Salin Caption Promo'}</span>
+          <Film className="w-3.5 h-3.5" />
+          <span>Video Promo (Reels / TikTok)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleSwitchStudioMode('marketplace_kit')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+            studioMode === 'marketplace_kit'
+              ? 'bg-[#1E1B18] text-[#DFBA74] shadow-xs'
+              : 'text-[#595047] hover:text-[#24201C]'
+          }`}
+        >
+          <ShoppingBag className="w-3.5 h-3.5" />
+          <span>Kit Shopee &amp; Tokopedia</span>
         </button>
       </div>
 
-      {notice && (
+      {studioMode === 'marketplace_kit' ? (
+        <AdminMarketplaceKitModule
+          templates={templates}
+          platformSettings={platformSettings}
+        />
+      ) : (
+        <>
+          {notice && (
         <div
           className={`px-4 py-3 rounded-xl text-xs border ${
             notice.type === 'error'
@@ -1206,6 +1257,8 @@ export const AdminPromoVideoStudio: React.FC<{
             </button>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

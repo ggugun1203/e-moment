@@ -797,6 +797,35 @@ export interface VendorPricelistDoc {
   updatedAt?: unknown;
 }
 
+export type MarketplacePlatform = 'shopee' | 'tokopedia';
+
+export interface MarketplaceKitCustomFile {
+  id: string;
+  fileName: string;
+  fileType: 'image' | 'video_link' | 'text_note' | 'asset_link';
+  channel: 'both' | MarketplacePlatform;
+  description: string;
+  urlOrContent: string;
+  mimeType?: string;
+  createdAtIso: string;
+}
+
+export interface MarketplaceKitDoc {
+  templateId: string;
+  storeName: string;
+  promoPriceIdr: number;
+  originalPriceIdr: number;
+  badgeText: string;
+  headlineOverride?: string;
+  customTitleShopee?: string;
+  customTitleTokopedia?: string;
+  customDescription?: string;
+  whatsappOrderNote?: string;
+  packageTiersNote?: string;
+  customFiles: MarketplaceKitCustomFile[];
+  updatedAt?: unknown;
+}
+
 export type BlogStatus = 'draft' | 'scheduled' | 'published';
 
 export type BlogCategory =
