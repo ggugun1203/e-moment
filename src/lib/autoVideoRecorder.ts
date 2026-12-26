@@ -283,8 +283,9 @@ export async function renderAutoTemplateVideo(
   const studioParticles = createAmbientParticles(22, seedBase);
   const screenParticles = createAmbientParticles(14, seedBase + 109);
 
-  // Track when each real section band first enters view so its animation completes smoothly even on slow scroll
-  const bandFirstSeenSec = new Map<number, number>();
+  // Track when each real section band should begin animating (supports smooth stagger delays)
+  const bandStartSec = new Map<number, number>();
+  let lastAssignedStartSec = -99;
   const orderedBands = [...revealBands].sort((a, b) => a.y - b.y);
 
   // Compute phone geometry cleanly per aspect ratio
@@ -532,19 +533,35 @@ export async function renderAutoTemplateVideo(
           // Skip bands completely off-screen
           if (bandBotScreen < -20 || bandTopScreen > sh + 40) return;
 
-          // Trigger animation when band enters bottom 90% of the phone viewport
-          const triggerY = sh * 0.9;
-          if (bandTopScreen <= triggerY && !bandFirstSeenSec.has(idx)) {
-            bandFirstSeenSec.set(idx, elapsedSec);
+          // Trigger slightly inside the lower viewport so the viewer watches the animation enter clearly
+          const triggerY = sh * 0.94;
+          if (bandTopScreen <= triggerY && !bandStartSec.has(idx)) {
+            // Add an intentional stagger beat (0.2s base delay, +0.28s spacing when multiple bands enter together)
+            const naturalStart = elapsedSec + 0.18;
+            const staggeredStart = Math.max(naturalStart, lastAssignedStartSec + 0.34);
+            // Clamp so animations always finish gracefully before the final hold frame
+            const maxStart = Math.max(0, totalSec * 0.88 - 1.15);
+            const assigned = Math.min(staggeredStart, maxStart);
+            bandStartSec.set(idx, assigned);
+            lastAssignedStartSec = assigned;
           }
 
-          const seenAt = bandFirstSeenSec.get(idx);
-          const animDuration = 0.72;
-          const timeT = seenAt === undefined ? 0 : Math.min(1, (elapsedSec - seenAt) / animDuration);
+          const startAt = bandStartSec.get(idx);
+          const animDuration = 1.3;
+          let timeT =
+            startAt === undefined ? 0 : Math.max(0, Math.min(1, (elapsedSec - startAt) / animDuration));
+
+          // Safety guarantee: smoothly complete any lingering bands near the end of the video
+          if (progress01 >= 0.86) {
+            const catchUp = Math.min(1, (progress01 - 0.86) / 0.08);
+            timeT = Math.max(timeT, catchUp);
+          }
+
           // Once fully animated in, leave raw pixels untouched for crispest sharpness
           if (timeT >= 1) return;
 
-          const eased = easeOutCubic(timeT);
+          // Smooth gentle deceleration curve so entrance feels noticeably unhurried & cinematic
+          const eased = 1 - Math.pow(1 - timeT, 2.6);
           const destY = sy + bandTopScreen;
 
           // Cover the un-animated underlying slot cleanly with the band's real background color
@@ -556,19 +573,21 @@ export async function renderAutoTemplateVideo(
             const srcY = Math.max(0, band.y * logicalToImgRatio);
             const srcH = Math.min(img.height - srcY, band.h * logicalToImgRatio);
             if (srcH > 2) {
-              ctx.globalAlpha = alpha * eased;
+              ctx.globalAlpha = alpha * Math.min(1, eased * 1.08);
               let dx = 0;
               let dy = 0;
               let scaleAmt = 1;
               if (band.kind === 'up') {
-                dy = (1 - eased) * 34;
+                dy = (1 - eased) * 54;
               } else if (band.kind === 'left') {
-                dx = -(1 - eased) * 26;
+                dx = -(1 - eased) * 46;
+                dy = (1 - eased) * 14;
               } else if (band.kind === 'right') {
-                dx = (1 - eased) * 26;
+                dx = (1 - eased) * 46;
+                dy = (1 - eased) * 14;
               } else {
-                scaleAmt = 0.955 + 0.045 * eased;
-                dy = (1 - eased) * 16;
+                scaleAmt = 0.9 + 0.1 * eased;
+                dy = (1 - eased) * 26;
               }
 
               const bCx = sx + sw / 2 + dx;
@@ -598,32 +617,32 @@ export async function renderAutoTemplateVideo(
     const activeScroll = scrollImg || coverImg;
     const activeCover = coverImg || scrollImg;
 
-    // Cover intro timing scales smoothly for 10–60s videos (max ~4.5s cover)
-    const coverEnd = Math.min(0.22, 4.2 / totalSec);
-    const fadeEnd = Math.min(0.3, coverEnd + 0.055);
-    const scrollEnd = 0.94;
+    // Cover intro timing scales smoothly for 10–60s videos with a more unhurried lift transition
+    const coverEnd = Math.min(0.24, 4.5 / totalSec);
+    const fadeEnd = Math.min(0.35, coverEnd + Math.min(0.11, 1.35 / totalSec));
+    const scrollEnd = 0.92;
 
     if (activeCover && activeScroll && activeCover !== activeScroll) {
       if (progress01 < coverEnd) {
         const introT = progress01 / Math.max(0.01, coverEnd);
-        const gentleZoom = 1 + 0.055 * easeInOutCruise(introT);
+        const gentleZoom = 1 + 0.065 * easeInOutCruise(introT);
         drawFitTop(activeCover, 1, gentleZoom);
 
         // Animated tap ripple ring right before cover opens (simulates clicking "Buka Undangan")
-        if (introT > 0.62) {
-          const tapT = (introT - 0.62) / 0.38;
+        if (introT > 0.58) {
+          const tapT = (introT - 0.58) / 0.42;
           const tapX = cx;
           const tapY = sy + sh * 0.78;
           ctx.save();
           ctx.strokeStyle = pal.accent;
           ctx.lineWidth = 3;
-          ctx.globalAlpha = (1 - tapT) * 0.85;
+          ctx.globalAlpha = (1 - tapT) * 0.88;
           ctx.beginPath();
-          ctx.arc(tapX, tapY, 14 + tapT * 52, 0, Math.PI * 2);
+          ctx.arc(tapX, tapY, 14 + tapT * 58, 0, Math.PI * 2);
           ctx.stroke();
 
           ctx.fillStyle = '#FFFFFF';
-          ctx.globalAlpha = (1 - tapT) * 0.5;
+          ctx.globalAlpha = (1 - tapT) * 0.52;
           ctx.beginPath();
           ctx.arc(tapX, tapY, 10 + tapT * 10, 0, Math.PI * 2);
           ctx.fill();
@@ -632,15 +651,15 @@ export async function renderAutoTemplateVideo(
       } else if (progress01 < fadeEnd) {
         const fade = (progress01 - coverEnd) / Math.max(0.01, fadeEnd - coverEnd);
         const easedFade = easeOutCubic(fade);
-        drawFitTop(activeCover, 1 - easedFade * 0.2, 1.055 + 0.03 * easedFade);
-        drawAnimatedScrollStrip(activeScroll, 0, easedFade, Math.round((1 - easedFade) * 44));
+        drawFitTop(activeCover, 1 - easedFade * 0.25, 1.065 + 0.035 * easedFade);
+        drawAnimatedScrollStrip(activeScroll, 0, easedFade, Math.round((1 - easedFade) * 64));
       } else {
         const scrollRaw = Math.min(1, Math.max(0, (progress01 - fadeEnd) / (scrollEnd - fadeEnd)));
         const eased = easeInOutCruise(scrollRaw);
         drawAnimatedScrollStrip(activeScroll, eased, 1, 0);
       }
     } else if (activeScroll) {
-      const scrollRaw = Math.min(1, Math.max(0, (progress01 - 0.1) / 0.84));
+      const scrollRaw = Math.min(1, Math.max(0, (progress01 - 0.08) / 0.84));
       drawAnimatedScrollStrip(activeScroll, easeInOutCruise(scrollRaw), 1, 0);
     }
 

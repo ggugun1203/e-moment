@@ -1715,6 +1715,9 @@
   animation-delay: 0s !important;
   transition-duration: 0s !important;
   transition-delay: 0s !important;
+  content-visibility: visible !important;
+  contain-intrinsic-size: none !important;
+  will-change: auto !important;
 }
 .em-capture-freeze .kr-splash-up,
 .em-capture-freeze .lm-splash-1,
@@ -1733,6 +1736,20 @@
 .em-capture-freeze .kr-line-draw,
 .em-capture-freeze .kr-thread-draw,
 .em-capture-freeze .lm-reveal,
+.em-capture-freeze .c-anim,
+.em-capture-freeze .c-anim-child,
+.em-capture-freeze .reveal-block,
+.em-capture-freeze .reveal-block-pending,
+.em-capture-freeze .reveal-block-hidden-fade-up,
+.em-capture-freeze .reveal-block-hidden-floral-drift,
+.em-capture-freeze .reveal-block-hidden-royal-reveal,
+.em-capture-freeze .reveal-block-hidden-slide-right,
+.em-capture-freeze .reveal-block-hidden-slide-left,
+.em-capture-freeze .reveal-block-hidden-zoom-soft,
+.em-capture-freeze .reveal-block-hidden-curtain-rise,
+.em-capture-freeze .reveal-block-hidden-minimal-clean,
+.em-capture-freeze .reveal-child,
+.em-capture-freeze .reveal-stagger-group > *,
 .em-capture-freeze [data-em-reveal] {
   animation: none !important;
   opacity: 1 !important;
@@ -1740,6 +1757,5 @@
   clip-path: none !important;
   filter: none !important;
   transition: none !important;
+  visibility: visible !important;
 }
-
-

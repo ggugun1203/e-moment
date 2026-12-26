@@ -74,7 +74,7 @@ import { LiveTemplateVideoPanel } from './LiveTemplateVideoPanel';
 
 const CAPTURE_WIDTH = 390;
 const CAPTURE_HEIGHT = 760;
-const MAX_SCROLL_CAPTURE_HEIGHT = 4800;
+const MAX_SCROLL_CAPTURE_HEIGHT = 5600;
 
 const TEXT_FLOW_TAGS = new Set([
   'P',
@@ -96,6 +96,9 @@ const TEXT_FLOW_TAGS = new Set([
 function relaxClonedTextHeights(cloned: Node) {
   if (cloned.nodeType !== 1) return;
   const el = cloned as HTMLElement;
+  el.style.removeProperty('content-visibility');
+  el.style.removeProperty('contain-intrinsic-size');
+  el.style.removeProperty('will-change');
   if (TEXT_FLOW_TAGS.has(el.tagName?.toUpperCase?.() || '')) {
     el.style.removeProperty('height');
     el.style.removeProperty('block-size');
@@ -130,29 +133,38 @@ function extractVideoRevealBands(
   maxH: number
 ): VideoRevealBand[] {
   const rootRect = root.getBoundingClientRect();
+  // Prefer major top-level sections / reveal cards so animations read cleanly without blank nested boxes
   const candidates = Array.from(
     root.querySelectorAll<HTMLElement>(
-      'section, [data-em-reveal], .kr-reveal, .lm-reveal, .c-anim, figure'
+      'section, [data-section-id], .reveal-block, .c-anim, [data-em-reveal], .kr-reveal, .lm-reveal'
     )
   );
 
-  const raw: Array<VideoRevealBand & { area: number }> = [];
+  const raw: Array<VideoRevealBand & { area: number; priority: number }> = [];
   for (const el of candidates) {
+    if (el.getAttribute('data-section-id') === 'splash') continue;
     const rect = el.getBoundingClientRect();
     const y = Math.round(rect.top - rootRect.top);
     const h = Math.round(rect.height);
-    // Skip hero top area (already revealed by cover lift), tiny ornaments, and giant wrapper containers
-    if (y < 380 || y >= maxH - 40) continue;
-    if (h < 72 || h > 920) continue;
+    // Keep hero top visible right after cover opens; skip tiny badges or giant page wrappers
+    if (y < 460 || y >= maxH - 40) continue;
+    if (h < 88 || h > 860) continue;
 
     const clampedH = Math.min(h, maxH - y);
-    if (clampedH < 64) continue;
+    if (clampedH < 80) continue;
+
+    const tag = el.tagName?.toUpperCase?.() || '';
+    const isSection =
+      tag === 'SECTION' ||
+      el.hasAttribute('data-section-id') ||
+      el.classList.contains('reveal-block') ||
+      el.classList.contains('c-anim');
 
     const cls = el.className?.toString?.() || '';
     let kind: RevealAnimKind = 'up';
     if (cls.includes('from-left') || cls.includes('left')) kind = 'left';
     else if (cls.includes('from-right') || cls.includes('right')) kind = 'right';
-    else if (cls.includes('zoom')) kind = 'zoom';
+    else if (cls.includes('zoom') || cls.includes('scale')) kind = 'zoom';
 
     raw.push({
       y,
@@ -160,16 +172,17 @@ function extractVideoRevealBands(
       bgColor: resolveEffectiveBgColor(el, fallbackBg),
       kind,
       area: rect.width * clampedH,
+      priority: isSection ? 2 : 1,
     });
   }
 
-  // Prefer distinct non-overlapping top-to-bottom bands
+  // Prefer distinct non-overlapping top-to-bottom bands (sections win over nested inner elements)
   const cycleKinds: RevealAnimKind[] = ['up', 'zoom', 'right', 'left'];
-  const sorted = raw.sort((a, b) => a.y - b.y || b.area - a.area);
+  const sorted = raw.sort((a, b) => b.priority - a.priority || a.y - b.y || b.area - a.area);
   const picked: VideoRevealBand[] = [];
   for (const cand of sorted) {
     const overlaps = picked.some(
-      (p) => cand.y < p.y + p.h - 14 && cand.y + cand.h > p.y + 14
+      (p) => cand.y < p.y + p.h - 10 && cand.y + cand.h > p.y + 10
     );
     if (overlaps) continue;
     picked.push({
@@ -178,9 +191,9 @@ function extractVideoRevealBands(
       bgColor: cand.bgColor,
       kind: cand.kind === 'up' ? cycleKinds[picked.length % cycleKinds.length] : cand.kind,
     });
-    if (picked.length >= 18) break;
+    if (picked.length >= 16) break;
   }
-  return picked;
+  return picked.sort((a, b) => a.y - b.y);
 }
 const SIGNATURE_COVER_VARIANTS = new Set([
   'riviera-editorial',
