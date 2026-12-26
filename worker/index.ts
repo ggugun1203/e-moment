@@ -11,6 +11,7 @@ import {
   handleValidateSubscriptionAction,
   setRuntimeEnv,
 } from '../server/apiCore';
+import { GenerateBlogRequest, handleGenerateBlogArticle } from '../server/blogAi';
 import {
   handleMidtransConfig,
   handleMidtransCreateQris,
@@ -31,7 +32,12 @@ import {
   injectBlogIndexSeo,
   injectWeddingCalculatorSeo,
 } from '../server/blogSeo';
-import { getR2Status, handleR2DeleteAudio, handleR2UploadAudio } from '../server/r2Storage';
+import {
+  getR2Status,
+  handleR2DeleteAudio,
+  handleR2UploadAudio,
+  handleR2UploadImage,
+} from '../server/r2Storage';
 
 interface WorkerEnv extends Record<string, unknown> {
   ASSETS: {
@@ -121,6 +127,12 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
       return jsonResponse(res.status, res.body);
     }
 
+    if (method === 'POST' && route === '/admin/blog/generate') {
+      const body = await parseJsonBody(request);
+      const res = await handleGenerateBlogArticle(body as GenerateBlogRequest | null);
+      return jsonResponse(res.status, res.body);
+    }
+
     if (method === 'GET' && route === '/payments/midtrans/config') {
       const res = handleMidtransConfig();
       return jsonResponse(res.status, res.body);
@@ -172,6 +184,21 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
         contentTypeHeader: request.headers.get('content-type') || undefined,
         filenameHeader: request.headers.get('x-audio-filename') || undefined,
         titleHeader: request.headers.get('x-audio-title') || undefined,
+        body: bytes,
+      });
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/media/r2/upload-image') {
+      const contentLength = Number(request.headers.get('content-length') || 0);
+      if (contentLength > 4 * 1024 * 1024) {
+        return jsonResponse(413, { error: 'Ukuran gambar melebihi batas maksimal 3 MB.' });
+      }
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      const res = await handleR2UploadImage({
+        authHeader: request.headers.get('authorization') || undefined,
+        contentTypeHeader: request.headers.get('content-type') || undefined,
+        filenameHeader: request.headers.get('x-image-filename') || undefined,
         body: bytes,
       });
       return jsonResponse(res.status, res.body);

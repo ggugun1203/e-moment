@@ -12,6 +12,7 @@ export interface ImageCompressionOptions {
   maxHeight?: number;
   initialQuality?: number;
   maxTargetBytes?: number;
+  preferJpeg?: boolean;
 }
 
 let webpSupportedCache: boolean | null = null;
@@ -69,7 +70,7 @@ export async function compressImageFile(
     let targetW = Math.max(1, Math.round(img.naturalWidth * ratio));
     let targetH = Math.max(1, Math.round(img.naturalHeight * ratio));
 
-    const useWebp = supportsWebpEncoding();
+    const useWebp = !options.preferJpeg && supportsWebpEncoding();
     const mime = useWebp ? 'image/webp' : 'image/jpeg';
     const format: 'webp' | 'jpeg' = useWebp ? 'webp' : 'jpeg';
 

@@ -60,7 +60,7 @@ import {
 } from '../../types';
 import { auth, BOOTSTRAPPED_SUPER_ADMIN_EMAIL } from '../../lib/firebase';
 import { fetchMusicLibraryTracks, saveMusicTrackDoc } from '../../services/firestoreService';
-import { fetchR2Status, R2StatusResponse, uploadAudioToR2 } from '../../services/r2Client';
+import { fetchR2Status, R2StatusResponse, uploadAudioToR2, uploadImageToR2 } from '../../services/r2Client';
 import { GENERATED_ASSETS, ORNAMENT_BACKDROP_PRESETS } from '../../lib/assets';
 import { compressImageFile, formatFileSize, ImageCompressionOptions } from '../../lib/imageCompressor';
 import {
@@ -523,10 +523,11 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   /** Smart WebP/JPEG client-side image compressor keeping photos crisp, fast, and Firestore-safe */
   const handleLocalImageUpload = async (
     file: File | undefined,
-    onDone: (dataUrl: string) => void,
-    options?: ImageCompressionOptions
+    onDone: (imageUrl: string) => void,
+    options?: ImageCompressionOptions & { uploadToR2?: boolean }
   ) => {
     if (!file) return;
+    const { uploadToR2, ...compressionOptions } = options || {};
     setCompressingPhoto(true);
     setPhotoError(null);
     try {
@@ -535,17 +536,34 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
         maxHeight: 1200,
         initialQuality: 0.8,
         maxTargetBytes: 135 * 1024,
-        ...options,
+        ...compressionOptions,
       });
-      onDone(result.dataUrl);
       const savedPct = Math.max(
         0,
         Math.round((1 - result.compressedBytes / Math.max(1, result.originalBytes)) * 100)
       );
+
+      let finalUrl = result.dataUrl;
+      let uploadedPublic = false;
+      if (uploadToR2) {
+        try {
+          const uploaded = await uploadImageToR2(result.dataUrl, {
+            filename: file.name.replace(/\.[^/.]+$/, '') + (result.format === 'jpeg' ? '.jpg' : '.webp'),
+          });
+          finalUrl = uploaded.imageUrl;
+          uploadedPublic = true;
+        } catch {
+          // Graceful fallback to local compressed data URL so user uploads never break
+        }
+      }
+
       setUploadNotice(
-        `Foto terkompresi (${result.format.toUpperCase()}): ${formatFileSize(result.originalBytes)} → ${formatFileSize(result.compressedBytes)}${savedPct > 0 ? ` (-${savedPct}%)` : ''}`
+        uploadedPublic
+          ? `Foto diunggah ke cloud (${result.format.toUpperCase()}): ${formatFileSize(result.originalBytes)} → ${formatFileSize(result.compressedBytes)} — siap tampil di share link WhatsApp!`
+          : `Foto terkompresi (${result.format.toUpperCase()}): ${formatFileSize(result.originalBytes)} → ${formatFileSize(result.compressedBytes)}${savedPct > 0 ? ` (-${savedPct}%)` : ''}`
       );
-      window.setTimeout(() => setUploadNotice(null), 4000);
+      window.setTimeout(() => setUploadNotice(null), 4500);
+      onDone(finalUrl);
     } catch {
       setPhotoError('Gagal memproses gambar. Pastikan file berupa JPG, PNG, atau WebP.');
     } finally {
@@ -2430,8 +2448,14 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                         onChange={(e) => {
                           handleLocalImageUpload(
                             e.target.files?.[0],
-                            (dataUrl) => updateContent({ coverPhoto: dataUrl }),
-                            { maxWidth: 1080, maxHeight: 1350, maxTargetBytes: 155 * 1024 }
+                            (imageUrl) => updateContent({ coverPhoto: imageUrl }),
+                            {
+                              maxWidth: 1080,
+                              maxHeight: 1350,
+                              maxTargetBytes: 220 * 1024,
+                              preferJpeg: true,
+                              uploadToR2: true,
+                            }
                           );
                           e.target.value = '';
                         }}
@@ -3406,9 +3430,51 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] text-[#756B61]">
-                    URL Foto Thumbnail Share (OG Image)
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] text-[#756B61]">
+                      URL Foto Thumbnail Share (OG Image)
+                    </label>
+                    <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#1E1B18] text-white text-[10px] font-medium cursor-pointer hover:bg-[#322D28]">
+                      <Upload className="w-2.5 h-2.5" />
+                      <span>{compressingPhoto ? 'Mengunggah...' : 'Unggah Thumbnail'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          handleLocalImageUpload(
+                            e.target.files?.[0],
+                            (imageUrl) => {
+                              if (!isValidExternalHttpUrl(imageUrl)) {
+                                setUploadNotice(null);
+                                setPhotoError(
+                                  'Gagal mengunggah thumbnail ke cloud publik. Pastikan koneksi stabil lalu coba lagi atau tempel URL HTTPS.'
+                                );
+                                return;
+                              }
+                              commitChange((p) => ({
+                                ...p,
+                                seo: {
+                                  ...(p.seo || {}),
+                                  metaTitle: p.seo?.metaTitle || '',
+                                  metaDescription: p.seo?.metaDescription || '',
+                                  ogImage: imageUrl,
+                                },
+                              }));
+                            },
+                            {
+                              maxWidth: 1200,
+                              maxHeight: 630,
+                              maxTargetBytes: 220 * 1024,
+                              preferJpeg: true,
+                              uploadToR2: true,
+                            }
+                          );
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
                   <input
                     type="url"
                     value={draft.seo?.ogImage || ''}
@@ -3427,12 +3493,20 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                     className={inputCls}
                   />
                   <p className="mt-1 text-[10px] text-[#8C8073] leading-relaxed">
-                    Opsional. Gunakan URL gambar HTTPS (rekomendasi rasio 1200×630 px). Jika kosong, otomatis memakai foto sampul.
+                    Opsional. Unggah langsung (otomatis disimpan ke URL publik HTTPS) atau tempel tautan gambar. Jika kosong, otomatis memakai foto sampul mempelai.
                   </p>
                   {draft.seo?.ogImage && !isValidExternalHttpUrl(draft.seo.ogImage) && (
                     <p className="mt-1 text-[10px] text-rose-600">
                       Masukkan URL valid yang diawali https:// atau http://
                     </p>
+                  )}
+                  {uploadNotice && (
+                    <p className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-[#EDF7F1] border border-[#CBE7D5] text-[10px] text-[#1F7A4D]">
+                      {uploadNotice}
+                    </p>
+                  )}
+                  {photoError && (
+                    <p className="mt-1 text-[10px] text-rose-600">{photoError}</p>
                   )}
                 </div>
 

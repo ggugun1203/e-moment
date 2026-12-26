@@ -25,7 +25,11 @@ interface FirestoreMapValue {
   };
 }
 
-type FirestoreValue = FirestoreStringValue & FirestoreMapValue & { booleanValue?: boolean };
+type FirestoreValue = FirestoreStringValue &
+  FirestoreMapValue & {
+    booleanValue?: boolean;
+    arrayValue?: { values?: FirestoreValue[] };
+  };
 
 function getStr(fields: Record<string, FirestoreValue> | undefined, key: string): string {
   const val = fields?.[key]?.stringValue;
@@ -78,9 +82,17 @@ function inferImageMime(url: string): string {
   return 'image/jpeg';
 }
 
+const DEFAULT_SHARE_ASSET_MAP: Record<string, string> = {
+  '/src/assets/images/wedding_couple_hero_1797861509171.jpg': '/assets/og-default-couple.jpg',
+};
+
 function normalizeShareImageUrl(raw: string, origin: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
+  // Map bundled default couple hero asset to public static copy so social crawlers can fetch it
+  if (DEFAULT_SHARE_ASSET_MAP[trimmed]) {
+    return `${origin}${DEFAULT_SHARE_ASSET_MAP[trimmed]}`;
+  }
   // Social crawlers (WhatsApp/Facebook/Telegram/X) cannot render data: URLs or Vite /src/ paths
   if (trimmed.startsWith('data:') || trimmed.startsWith('blob:') || trimmed.startsWith('/src/')) {
     return null;
@@ -121,6 +133,9 @@ interface InvitationPreviewData {
   brandName: string;
   hideWatermark: boolean;
   coverPhoto: string;
+  galleryPhotos: string[];
+  groomPhoto: string;
+  bridePhoto: string;
 }
 
 async function fetchPublishedInvitationBySlug(slug: string): Promise<InvitationPreviewData | null> {
@@ -176,6 +191,14 @@ async function fetchPublishedInvitationBySlug(slug: string): Promise<InvitationP
         ? `${groomName} & ${brideName}`
         : getStr(fields, 'title') || humanizeSlug(slug);
 
+    const rawGallery = content?.galleryPhotos?.arrayValue?.values;
+    const galleryPhotos = Array.isArray(rawGallery)
+      ? rawGallery
+          .map((item) => (typeof item?.stringValue === 'string' ? item.stringValue.trim() : ''))
+          .filter(Boolean)
+          .slice(0, 6)
+      : [];
+
     return {
       title: getStr(fields, 'title') || coupleNames,
       coupleNames,
@@ -188,6 +211,9 @@ async function fetchPublishedInvitationBySlug(slug: string): Promise<InvitationP
       brandName: getStr(seo, 'brandName').slice(0, 80),
       hideWatermark: seo?.hideWatermark?.booleanValue === true,
       coverPhoto: getStr(content, 'coverPhoto'),
+      galleryPhotos,
+      groomPhoto: getStr(content, 'groomPhoto'),
+      bridePhoto: getStr(content, 'bridePhoto'),
     };
   } catch {
     return null;
@@ -236,9 +262,23 @@ export async function buildInvitationOpenGraph(url: URL, slug: string): Promise<
     description = `Kepada Yth. ${guestName}. ${description}`;
   }
 
-  const resolvedSeoImg = inv?.seoOgImage ? normalizeShareImageUrl(inv.seoOgImage, origin) : null;
-  const resolvedCoverImg = inv?.coverPhoto ? normalizeShareImageUrl(inv.coverPhoto, origin) : null;
-  const image = resolvedSeoImg || resolvedCoverImg || defaultOgImage;
+  const candidateImages = [
+    inv?.seoOgImage,
+    inv?.coverPhoto,
+    ...(inv?.galleryPhotos || []),
+    inv?.groomPhoto,
+    inv?.bridePhoto,
+  ];
+  let resolvedCoupleImage: string | null = null;
+  for (const candidate of candidateImages) {
+    if (!candidate) continue;
+    const normalized = normalizeShareImageUrl(candidate, origin);
+    if (normalized) {
+      resolvedCoupleImage = normalized;
+      break;
+    }
+  }
+  const image = resolvedCoupleImage || defaultOgImage;
   const isDefaultBanner = image === defaultOgImage;
 
   return {

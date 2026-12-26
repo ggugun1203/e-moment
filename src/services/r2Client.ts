@@ -109,3 +109,66 @@ export async function deleteAudioFromR2(r2Key: string): Promise<void> {
     throw new Error(data.error || `Gagal menghapus file audio dari Cloudflare R2 (${res.status}).`);
   }
 }
+
+export interface R2UploadImageResponse {
+  r2Key: string;
+  imageUrl: string;
+  mimeType: string;
+  fileSizeBytes: number;
+}
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const commaIdx = dataUrl.indexOf(',');
+  const header = dataUrl.slice(0, commaIdx);
+  const base64 = dataUrl.slice(commaIdx + 1);
+  const mimeMatch = header.match(/data:([^;]+);/i);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+export async function uploadImageToR2(
+  input: File | Blob | string,
+  options?: { filename?: string }
+): Promise<R2UploadImageResponse> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Silakan login terlebih dahulu sebelum mengunggah foto.');
+  }
+
+  const blob = typeof input === 'string' ? dataUrlToBlob(input) : input;
+  const contentType =
+    blob.type && /^image\/(jpeg|jpg|png|webp)$/i.test(blob.type) ? blob.type : 'image/jpeg';
+  const defaultExt = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg';
+  const filename = (options?.filename || (input instanceof File ? input.name : `foto-undangan.${defaultExt}`)).trim();
+
+  const idToken = await user.getIdToken();
+  const res = await fetch('/api/media/r2/upload-image', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': contentType,
+      'X-Image-Filename': encodeURIComponent(filename),
+    },
+    body: blob,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Partial<R2UploadImageResponse> & {
+    error?: string;
+  };
+
+  if (!res.ok || !data.imageUrl || !data.r2Key) {
+    throw new Error(data.error || `Gagal mengunggah foto ke Cloudflare R2 (${res.status}).`);
+  }
+
+  return {
+    r2Key: data.r2Key,
+    imageUrl: data.imageUrl,
+    mimeType: data.mimeType || contentType,
+    fileSizeBytes: data.fileSizeBytes || blob.size,
+  };
+}

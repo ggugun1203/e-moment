@@ -633,3 +633,168 @@ export async function handleR2DeleteAudio(params: {
     };
   }
 }
+
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MB
+const MIN_IMAGE_BYTES = 128;
+const ALLOWED_IMAGE_EXT = new Set(['jpg', 'jpeg', 'png', 'webp']);
+const IMAGE_MIME_BY_EXT: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+const IMAGE_EXT_BY_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+function detectImageFormatFromBytes(bytes: Uint8Array): 'jpg' | 'png' | 'webp' | null {
+  if (bytes.length < 12) return null;
+  const asciiPrefix = readAscii(bytes, 0, 32).trimStart().toLowerCase();
+  if (
+    asciiPrefix.startsWith('<!doctype') ||
+    asciiPrefix.startsWith('<html') ||
+    asciiPrefix.startsWith('<svg') ||
+    asciiPrefix.startsWith('<?xml') ||
+    asciiPrefix.startsWith('<script')
+  ) {
+    return null;
+  }
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  // WebP: RIFF....WEBP
+  if (readAscii(bytes, 0, 4) === 'RIFF' && readAscii(bytes, 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+
+export async function handleR2UploadImage(params: {
+  authHeader?: string;
+  contentTypeHeader?: string;
+  filenameHeader?: string;
+  body: unknown;
+}): Promise<{ status: number; body: Record<string, unknown> }> {
+  const config = getR2Config();
+  if (!config) {
+    return {
+      status: 503,
+      body: {
+        error: 'Penyimpanan Cloudflare R2 belum dikonfigurasi di server.',
+        missingVars: getR2MissingEnvVars(),
+      },
+    };
+  }
+
+  const user = await verifyFirebaseBearerToken(params.authHeader);
+  if (!user) {
+    return {
+      status: 401,
+      body: { error: 'Sesi login tidak valid. Silakan masuk ulang lalu coba unggah kembali.' },
+    };
+  }
+
+  const imageBytes = toExactUint8Array(params.body);
+  if (!imageBytes) {
+    return { status: 400, body: { error: 'Data gambar tidak diterima oleh server.' } };
+  }
+  if (imageBytes.byteLength < MIN_IMAGE_BYTES) {
+    return { status: 400, body: { error: 'File gambar kosong atau terlalu kecil.' } };
+  }
+  if (imageBytes.byteLength > MAX_IMAGE_BYTES) {
+    return { status: 413, body: { error: 'Ukuran gambar melebihi batas maksimal 3 MB.' } };
+  }
+
+  const detectedExt = detectImageFormatFromBytes(imageBytes);
+  if (!detectedExt) {
+    return {
+      status: 400,
+      body: { error: 'Format file gambar tidak valid. Gunakan JPEG, PNG, atau WebP asli.' },
+    };
+  }
+
+  const originalName = decodeHeaderValue(params.filenameHeader);
+  const rawMime = (params.contentTypeHeader || '').split(';')[0].trim().toLowerCase();
+  const extFromName = (originalName.toLowerCase().match(/\.([a-z0-9]{2,5})$/) || [])[1] || '';
+  const extFromMime = IMAGE_EXT_BY_MIME[rawMime] || '';
+  if (
+    (extFromName && !ALLOWED_IMAGE_EXT.has(extFromName)) ||
+    (extFromMime && !ALLOWED_IMAGE_EXT.has(extFromMime))
+  ) {
+    return {
+      status: 400,
+      body: { error: 'Format gambar harus JPG, PNG, atau WebP.' },
+    };
+  }
+
+  const contentType = IMAGE_MIME_BY_EXT[detectedExt] || 'image/jpeg';
+  const safeUid = user.uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'user';
+  const slug = slugifyAudioName(originalName || 'foto-undangan').slice(0, 36);
+  const rand = randomHex(4);
+  const objectKey = `images/${safeUid}/${slug}-${Date.now().toString(36)}-${rand}.${detectedExt}`;
+
+  const payloadHash = await sha256Hex(imageBytes);
+  const signed = await signR2Request({
+    config,
+    method: 'PUT',
+    objectKey,
+    payloadHash,
+    contentType,
+    cacheControl: 'public, max-age=31536000, immutable',
+  });
+
+  try {
+    const r2Res = await fetch(signed.url, {
+      method: 'PUT',
+      headers: {
+        ...signed.headers,
+        'Content-Length': String(imageBytes.byteLength),
+      },
+      body: imageBytes,
+    });
+
+    if (!r2Res.ok) {
+      const errText = (await r2Res.text().catch(() => '')).slice(0, 240);
+      console.error('R2 image PUT failed:', r2Res.status, errText);
+      return {
+        status: 502,
+        body: {
+          error:
+            r2Res.status === 403
+              ? 'Akses tulis gambar ke bucket R2 ditolak (403).'
+              : `Gagal menyimpan gambar ke Cloudflare R2 (${r2Res.status}).`,
+        },
+      };
+    }
+
+    const publicUrl = `${config.publicUrl}/${objectKey}`;
+    return {
+      status: 201,
+      body: {
+        r2Key: objectKey,
+        imageUrl: publicUrl,
+        mimeType: contentType,
+        fileSizeBytes: imageBytes.byteLength,
+      },
+    };
+  } catch (err) {
+    console.error('R2 image upload error:', err);
+    return {
+      status: 502,
+      body: { error: 'Koneksi server ke Cloudflare R2 gagal. Coba lagi beberapa saat.' },
+    };
+  }
+}

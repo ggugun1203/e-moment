@@ -36,7 +36,7 @@ import {
   injectWeddingCalculatorSeo,
 } from './server/blogSeo';
 import { handleGenerateBlogArticle } from './server/blogAi';
-import { getR2Status, handleR2DeleteAudio, handleR2UploadAudio } from './server/r2Storage';
+import { getR2Status, handleR2DeleteAudio, handleR2UploadAudio, handleR2UploadImage } from './server/r2Storage';
 
 export type { AiDesignRequest, AiDesignResponse, AiImageRequest, AiImageResponse } from './server/apiCore';
 
@@ -150,6 +150,20 @@ async function startServer() {
         contentTypeHeader: req.get('content-type'),
         filenameHeader: req.get('x-audio-filename'),
         titleHeader: req.get('x-audio-title'),
+        body: req.body,
+      });
+      res.status(result.status).json(result.body);
+    }
+  );
+
+  app.post(
+    '/api/media/r2/upload-image',
+    express.raw({ type: ['image/*', 'application/octet-stream'], limit: '4mb' }),
+    async (req, res) => {
+      const result = await handleR2UploadImage({
+        authHeader: req.get('authorization'),
+        contentTypeHeader: req.get('content-type'),
+        filenameHeader: req.get('x-image-filename'),
         body: req.body,
       });
       res.status(result.status).json(result.body);
