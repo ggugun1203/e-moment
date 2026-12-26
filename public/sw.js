@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-globals */
-const CACHE_NAME = 'emoment-shell-v2';
-const RUNTIME_CACHE = 'emoment-runtime-v2';
+const CACHE_NAME = 'emoment-shell-v3';
+const RUNTIME_CACHE = 'emoment-runtime-v3';
 
 const PRECACHE_URLS = [
   '/',
@@ -27,9 +27,24 @@ function shouldBypassRequest(request, url) {
   if (request.method !== 'GET') return true;
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return true;
 
-  // Never cache API calls, auth callbacks, or live Firestore streams
+  // Never cache API calls, auth callbacks, service worker script, or live Firestore streams
   if (url.pathname.startsWith('/api/')) return true;
   if (url.pathname.startsWith('/__/')) return true;
+  if (url.pathname === '/sw.js') return true;
+
+  // Never cache Vite dev-server modules or pre-bundled dependency chunks (prevents duplicate React instances)
+  if (
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.startsWith('/@vite/') ||
+    url.pathname.startsWith('/@fs/') ||
+    url.pathname.startsWith('/@id/') ||
+    url.pathname.startsWith('/@react-refresh') ||
+    url.pathname.startsWith('/src/') ||
+    url.searchParams.has('v') ||
+    url.searchParams.has('t')
+  ) {
+    return true;
+  }
 
   // Never cache Range/audio/video media requests (Cloudflare R2 MP3 streams)
   if (request.headers.get('range')) return true;

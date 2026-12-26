@@ -80,10 +80,31 @@ export function saveNotificationPrefs(prefs: NotificationPrefs): void {
 
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!isServiceWorkerSupported()) return null;
-  // Avoid registering on non-HTTPS origins other than localhost/127.0.0.1
-  const isLocal =
-    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-  if (window.location.protocol !== 'https:' && !isLocal) return null;
+  // Never register the caching SW on Vite dev servers (avoids stale /node_modules/.vite/deps React mismatches)
+  const isDevHost =
+    import.meta.env.DEV ||
+    window.location.hostname.startsWith('ais-dev-') ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1';
+
+  if (isDevHost) {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((reg) => reg.unregister()));
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys.filter((key) => key.startsWith('emoment-')).map((key) => caches.delete(key))
+        );
+      }
+    } catch {
+      // Ignore cleanup errors
+    }
+    return null;
+  }
+
+  // Avoid registering on non-HTTPS origins in production
+  if (window.location.protocol !== 'https:') return null;
 
   try {
     const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });

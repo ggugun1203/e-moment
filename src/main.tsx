@@ -3,6 +3,6 @@ import App from './App.tsx';
 import {registerServiceWorker} from './lib/pwa';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
 registerServiceWorker();
+createRoot(document.getElementById('root')!).render(<App />);
 
