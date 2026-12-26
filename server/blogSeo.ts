@@ -608,5 +608,5 @@ export async function buildSitemapXml(url: URL): Promise<string> {
 
 export function buildRobotsTxt(url: URL): string {
   const origin = resolveOrigin(url);
-  return `User-agent: *\nAllow: /\nAllow: /blog\nAllow: /blog/\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
+  return `User-agent: Mediapartners-Google\nAllow: /\n\nUser-agent: *\nAllow: /\nAllow: /blog\nAllow: /blog/\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
 }
