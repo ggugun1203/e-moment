@@ -73,7 +73,7 @@ export function buildDefaultMarketplaceKit(
     customTitleShopee: '',
     customTitleTokopedia: '',
     customDescription: '',
-    whatsappOrderNote: `Kunjungi demo resmi di ${cleanDomain}`,
+    whatsappOrderNote: 'Chat admin toko untuk melihat contoh/preview tema ini sebelum checkout.',
     packageTiersNote:
       'Varian Reguler: Link Aktif 6 Bulan + Unlimited Tamu\nVarian Premium: Link Aktif 1 Tahun + Musik + Amplop QR\nVarian Express: Prioritas Pengerjaan < 3 Jam + Free Konsultasi',
     customFiles: [],
@@ -161,26 +161,36 @@ export function generateMarketplaceCopywriting(
         '',
         `🛒 CARA ORDER DI ${platform === 'shopee' ? 'SHOPEE' : 'TOKOPEDIA'}:`,
         '1. Pilih tema & varian paket yang diinginkan, lalu klik Checkout.',
-        '2. Pesan via chat toko untuk menerima link formulir pengisian data mempelai.',
-        '3. Kirim data acara, foto, dan lagu (tidak perlu ongkir fisik / produk digital).',
-        '4. Link preview dikirim oleh admin, cek & revisi bila perlu, lalu siap disebar ke WhatsApp!',
+        '2. Hubungi chat toko untuk menerima formulir pengisian data mempelai.',
+        '3. Kirim data acara, foto, dan request lagu (produk digital, tanpa ongkir fisik).',
+        '4. Admin kirim link preview — cek & revisi bila perlu, lalu siap disebar ke tamu!',
         '',
-        kit.whatsappOrderNote ? `ℹ️ Catatan: ${kit.whatsappOrderNote} (${cleanDomain})` : '',
+        (() => {
+          const note = (kit.whatsappOrderNote || '').trim();
+          if (!note) return '';
+          // Strip auto-generated external domain hints so descriptions stay safe for Shopee/Tokopedia
+          if (note.toLowerCase().includes(cleanDomain.toLowerCase())) {
+            return 'ℹ️ Info: Chat admin toko untuk melihat contoh/preview tema ini sebelum checkout.';
+          }
+          return `ℹ️ Catatan: ${note}`;
+        })(),
       ]
         .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
         .join('\n');
 
   const fullTextFile = [
-    `=== FILE COPYWRITING PRODUK ${platform.toUpperCase()} ===`,
+    `=== KONTEN UPLOAD PRODUK ${platform.toUpperCase()} ===`,
     `Toko      : ${kit.storeName}`,
     `Template  : ${template.name} (${template.id})`,
     `Kategori  : ${catLabel}`,
     `Harga     : ${priceLabel} (Harga Coret: ${strikeLabel})`,
+    `Catatan   : Deskripsi di bawah sudah aman tanpa tautan luar untuk diupload ke ${platform === 'shopee' ? 'Shopee Seller Centre' : 'Tokopedia Seller'}.`,
+    `Ref Admin : ${cleanDomain} (internal, jangan tempel di deskripsi marketplace)`,
     '',
     '--- JUDUL PRODUK SEO ---',
     title,
     '',
-    '--- DESKRIPSI LENGKAP (SIAP COPY-PASTE) ---',
+    '--- DESKRIPSI LENGKAP (SIAP TEMPEL) ---',
     baseBody,
     '',
     '--- TAG / KATA KUNCI ---',
@@ -229,12 +239,17 @@ function wrapLines(
     const test = `${current} ${words[i]}`;
     if (ctx.measureText(test).width <= maxWidth) {
       current = test;
-    } else {
+    } else if (lines.length < maxLines - 1) {
       lines.push(current);
       current = words[i];
-      if (lines.length >= maxLines - 1) {
-        break;
+    } else {
+      // Truncate cleanly with ellipsis on the final allowed line
+      let clipped = `${current} ${words[i]}`;
+      while (clipped.length > 1 && ctx.measureText(`${clipped}…`).width > maxWidth) {
+        clipped = clipped.slice(0, -1).trimEnd();
       }
+      lines.push(`${clipped}…`);
+      return lines;
     }
   }
   lines.push(current);
@@ -291,6 +306,28 @@ function getRelativeLuminance(hex: string): number {
   return 0.2126 * norm[0] + 0.7152 * norm[1] + 0.0722 * norm[2];
 }
 
+function getContrastRatio(hexA: string, hexB: string): number {
+  const l1 = getRelativeLuminance(hexA);
+  const l2 = getRelativeLuminance(hexB);
+  const bright = Math.max(l1, l2);
+  const dark = Math.min(l1, l2);
+  return (bright + 0.05) / (dark + 0.05);
+}
+
+function pickReadableAccent(
+  candidates: string[],
+  bgHex: string,
+  isDark: boolean,
+  minRatio = 4.2
+): string {
+  for (const hex of candidates) {
+    if (hex && getContrastRatio(hex, bgHex) >= minRatio) {
+      return hex;
+    }
+  }
+  return isDark ? '#F3DFC1' : '#3E3224';
+}
+
 export async function renderMarketplaceSlideBlob(params: {
   template: TemplateConfig;
   kit: MarketplaceKitDoc;
@@ -298,7 +335,7 @@ export async function renderMarketplaceSlideBlob(params: {
   platform: MarketplacePlatform;
   siteDomain: string;
 }): Promise<Blob> {
-  const { template, kit, kind, platform, siteDomain } = params;
+  const { template, kit, kind, platform } = params;
   const size = 1080;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -314,36 +351,40 @@ export async function renderMarketplaceSlideBlob(params: {
   const textMain = template.theme.text || (isDark ? '#FAF5EC' : '#1E1B18');
   const textMuted = template.theme.mutedText || (isDark ? '#C8BEB2' : '#5F564D');
 
-  // Ensure kicker/label accent has high contrast against both light and dark backgrounds
-  const readableAccent = isDark
-    ? getRelativeLuminance(accent) < 0.34
-      ? '#DFBA74'
-      : accent
-    : getRelativeLuminance(accent) > 0.36
-      ? getRelativeLuminance(primary) < 0.4
-        ? primary
-        : '#6F5123'
-      : accent;
+  // Ensure kicker, price, and footer accent text remain crisp (>= 4.2:1) on both cream & dark themes
+  const readableAccent = pickReadableAccent(
+    isDark
+      ? [accent, primary, '#E6C687', '#F3DFC1']
+      : [primary, accent, '#6F5123', '#4E3B20'],
+    bgBase,
+    isDark,
+    4.2
+  );
+  const readablePriceAccent = pickReadableAccent(
+    isDark
+      ? [accent, primary, '#E6C687', '#F3DFC1']
+      : [primary, '#5E441F', '#2E2316'],
+    isDark ? '#26211D' : '#FFFFFF',
+    isDark,
+    4.5
+  );
 
   const marketColor = platform === 'shopee' ? '#EE4D2D' : '#03AC0E';
-  const marketLabel = platform === 'shopee' ? 'READY DI SHOPEE' : 'READY DI TOKOPEDIA';
+  const marketLabel = 'PRODUK DIGITAL';
   const catLabel = TEMPLATE_CATEGORY_LABELS[template.category] || template.category;
-  const cleanDomain = (siteDomain || 'e-moment.web.id')
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '');
 
   // Background gradient
   const grad = ctx.createRadialGradient(size * 0.72, size * 0.24, 60, size * 0.5, size * 0.5, size * 0.85);
-  grad.addColorStop(0, hexToRgba(accent, isDark ? 0.24 : 0.26));
+  grad.addColorStop(0, hexToRgba(accent, isDark ? 0.22 : 0.22));
   grad.addColorStop(0.55, bgBase);
-  grad.addColorStop(1, isDark ? '#0D0B0A' : hexToRgba(primary, 0.12));
+  grad.addColorStop(1, isDark ? '#0D0B0A' : hexToRgba(primary, 0.14));
   ctx.fillStyle = bgBase;
   ctx.fillRect(0, 0, size, size);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
   // Outer editorial border frame (respecting marketplace safe zone)
-  ctx.strokeStyle = hexToRgba(readableAccent, 0.35);
+  ctx.strokeStyle = hexToRgba(readableAccent, 0.32);
   ctx.lineWidth = 2;
   drawRoundedRectPath(ctx, 44, 44, size - 88, size - 88, 36);
   ctx.stroke();
@@ -352,23 +393,25 @@ export async function renderMarketplaceSlideBlob(params: {
   const storeText = (kit.storeName || 'e-Moment Official').trim();
   ctx.font = '600 22px system-ui, -apple-system, sans-serif';
   const storePillW = Math.min(480, Math.max(240, Math.ceil(ctx.measureText(storeText).width) + 56));
-  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(30,27,24,0.07)';
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(30,27,24,0.08)';
   drawRoundedRectPath(ctx, 76, 76, storePillW, 52, 26);
   ctx.fill();
   ctx.fillStyle = textMain;
-  ctx.fillText(storeText, 104, 109, storePillW - 52);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(storeText, 104, 102, storePillW - 52);
 
-  // Top-Right Marketplace Badge Pill (auto-sized)
-  ctx.font = '700 20px system-ui, -apple-system, sans-serif';
-  const marketPillW = Math.max(268, Math.ceil(ctx.measureText(marketLabel).width) + 56);
+  // Top-Right Digital Product Badge Pill (marketplace-native & auto-sized)
+  ctx.font = '700 19px system-ui, -apple-system, sans-serif';
+  const marketPillW = Math.max(220, Math.ceil(ctx.measureText(marketLabel).width) + 56);
   const marketPillX = size - 76 - marketPillW;
   ctx.fillStyle = marketColor;
   drawRoundedRectPath(ctx, marketPillX, 76, marketPillW, 52, 26);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.textAlign = 'center';
-  ctx.fillText(marketLabel, marketPillX + marketPillW / 2, 109);
+  ctx.fillText(marketLabel, marketPillX + marketPillW / 2, 102);
   ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
 
   if (kind === 'cover') {
     const imgSrc = template.previewImage || template.thumbnail || template.background?.imageUrl || '';
@@ -448,26 +491,28 @@ export async function renderMarketplaceSlideBlob(params: {
       ctx.stroke();
     }
 
-    ctx.fillStyle = readableAccent;
+    ctx.fillStyle = readablePriceAccent;
     ctx.font = '800 54px system-ui, -apple-system, sans-serif';
-    ctx.fillText(formatRupiah(kit.promoPriceIdr), priceCardX + 30, priceCardY + 120, priceCardW - 60);
+    ctx.fillText(formatRupiah(kit.promoPriceIdr), priceCardX + 30, priceCardY + 118, priceCardW - 60);
 
-    // Dynamically sized CTA Pill inside Price Card so text fits cleanly with balanced padding
-    const noShipBadge = 'CHECKOUT LANGSUNG · TANPA ONGKIR';
-    ctx.font = '700 17px system-ui, sans-serif';
+    // Concise, dynamically sized CTA Pill inside Price Card (never clips or overflows)
+    const noShipBadge = 'SIAP PAKAI · TANPA ONGKIR';
+    ctx.font = '700 18px system-ui, -apple-system, sans-serif';
+    const maxPillW = priceCardW - 60;
     const badgeTextW = ctx.measureText(noShipBadge).width;
-    const badgePadX = 20;
-    const badgePillW = Math.min(priceCardW - 56, Math.ceil(badgeTextW) + badgePadX * 2);
+    const badgePillW = Math.min(maxPillW, Math.ceil(badgeTextW) + 48);
     const badgePillX = priceCardX + 30;
-    const badgePillY = priceCardY + 144;
-    const badgePillH = 42;
+    const badgePillY = priceCardY + 142;
+    const badgePillH = 44;
     ctx.fillStyle = marketColor;
-    drawRoundedRectPath(ctx, badgePillX, badgePillY, badgePillW, badgePillH, 14);
+    drawRoundedRectPath(ctx, badgePillX, badgePillY, badgePillW, badgePillH, 22);
     ctx.fill();
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
-    ctx.fillText(noShipBadge, badgePillX + badgePillW / 2, badgePillY + 27, badgePillW - 20);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(noShipBadge, badgePillX + badgePillW / 2, badgePillY + badgePillH / 2, badgePillW - 24);
     ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
 
     // Right Column Smartphone Mockup
     const phoneX = 592;
@@ -648,22 +693,22 @@ export async function renderMarketplaceSlideBlob(params: {
       {
         num: '1',
         title: `Checkout Tema "${template.name}"`,
-        desc: `Pilih varian masa aktif yang diinginkan lalu lakukan pembayaran di ${platform === 'shopee' ? 'Shopee' : 'Tokopedia'} (tanpa ongkir fisik).`,
+        desc: `Pilih varian masa aktif lalu lakukan pembayaran di ${platform === 'shopee' ? 'Shopee' : 'Tokopedia'} (tanpa ongkir fisik).`,
       },
       {
         num: '2',
-        title: 'Kirim Data & Foto via Chat',
-        desc: 'Admin mengirim link formulir data mempelai, jadwal akad/resepsi, lokasi maps, rekening & foto galeri.',
+        title: 'Kirim Data & Foto via Chat Toko',
+        desc: 'Admin mengirim formulir data mempelai, jadwal akad/resepsi, titik maps, rekening & foto galeri.',
       },
       {
         num: '3',
         title: 'Cek Preview & Gratis Revisi',
-        desc: 'Link undangan jadi akan dikirim ke chat. Anda bebas cek teks, foto & detail hingga benar-benar pas.',
+        desc: 'Link preview dikirim ke chat toko. Anda bebas cek teks, foto & detail hingga benar-benar pas.',
       },
       {
         num: '4',
         title: 'Undangan Siap Disebar ke Tamu',
-        desc: 'Gunakan fitur generator link nama tamu untuk disebar praktis ke WhatsApp keluarga & sahabat.',
+        desc: 'Terima link jadi lengkap dengan fitur nama tamu otomatis untuk dibagikan ke keluarga & sahabat.',
       },
     ];
 
@@ -786,14 +831,14 @@ export async function renderMarketplaceSlideBlob(params: {
     });
   }
 
-  // Bottom Store Footer Strip
+  // Bottom Store Footer Strip (marketplace-safe: no external domain or pixel dimension)
   ctx.fillStyle = textMuted;
-  ctx.font = '500 19px system-ui, sans-serif';
-  ctx.fillText(`Demo & Katalog Resmi: ${cleanDomain}`, 78, size - 68, 520);
+  ctx.font = '500 19px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Pemesanan & Preview Tema via Chat Toko', 78, size - 68, 520);
   ctx.textAlign = 'right';
   ctx.fillStyle = readableAccent;
-  ctx.font = '700 19px system-ui, sans-serif';
-  ctx.fillText(`${template.name} · 1080×1080`, size - 78, size - 68, 420);
+  ctx.font = '700 19px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`Tema ${template.name}`, size - 78, size - 68, 420);
   ctx.textAlign = 'left';
 
   return new Promise((resolve, reject) => {

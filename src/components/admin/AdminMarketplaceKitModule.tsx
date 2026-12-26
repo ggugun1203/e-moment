@@ -474,10 +474,10 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             <span>Kit Pemasaran Marketplace Multi-File per Template</span>
           </p>
           <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#1E1B18] mt-1">
-            Paket Gambar &amp; Deskripsi Produk Shopee &amp; Tokopedia
+            Konten Upload Produk Shopee &amp; Tokopedia
           </h2>
           <p className="text-xs sm:text-sm text-[#665C52] mt-0.5">
-            Siapkan 4 slide gambar 1080×1080 PNG, judul SEO &amp; deskripsi siap tempel, plus lampirkan file tambahan khusus tiap tema dalam 1 arsip <strong>.ZIP</strong>.
+            Siapkan 4 slide gambar produk &amp; deskripsi SEO siap diupload langsung ke Shopee Seller Centre / Tokopedia Seller (tanpa tautan luar), plus lampiran file tambahan dalam 1 arsip <strong>.ZIP</strong>.
           </p>
         </div>
 
@@ -711,11 +711,12 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
               </label>
 
               <label className="space-y-1 sm:col-span-2">
-                <span className="font-medium text-[#4A4138]">Catatan Demo / Order</span>
+                <span className="font-medium text-[#4A4138]">Catatan Pembeli (Aman Tanpa Link Luar)</span>
                 <input
                   type="text"
                   value={draft.whatsappOrderNote || ''}
                   onChange={(e) => setDraft((p) => ({ ...p, whatsappOrderNote: e.target.value }))}
+                  placeholder="Contoh: Chat admin toko untuk lihat preview tema"
                   className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white"
                 />
               </label>
@@ -739,10 +740,10 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-serif text-lg font-semibold text-[#1E1B18]">
-                  2. Galeri Slide Gambar Produk ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'} · 1080×1080 PNG)
+                  2. Slide Foto Produk Siap Upload ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'} · 1080×1080 PNG)
                 </h3>
                 <p className="text-xs text-[#756B61]">
-                  Unduh satuan atau gabungkan ke paket .ZIP — sudah diatur agar tidak terpotong stiker pojok marketplace.
+                  Sudah diformat khusus untuk diupload ke galeri produk marketplace — kontras tajam, tanpa URL luar, dan aman dari stiker pojok.
                 </p>
               </div>
               {renderingSlides && (
@@ -936,10 +937,10 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-serif text-lg font-semibold text-[#1E1B18]">
-                    4. Copywriting Produk &amp; Judul SEO ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'})
+                    4. Judul SEO &amp; Deskripsi Siap Upload ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'})
                   </h3>
                   <p className="text-xs text-[#756B61]">
-                    File teks siap tempel untuk listing produk di {platform === 'shopee' ? 'Shopee Seller Centre' : 'Tokopedia Seller'} (harga saat ini {formatRupiah(draft.promoPriceIdr)}).
+                    Teks aman tanpa tautan luar, siap langsung ditempel saat upload produk di {platform === 'shopee' ? 'Shopee Seller Centre' : 'Tokopedia Seller'} (harga saat ini {formatRupiah(draft.promoPriceIdr)}).
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
