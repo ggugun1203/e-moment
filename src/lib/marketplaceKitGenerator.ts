@@ -6,39 +6,80 @@ import {
 } from '../types';
 import { TEMPLATE_CATEGORY_LABELS } from '../data/templateRegistry';
 
-export type MarketplaceSlideKind = 'cover' | 'features' | 'how_to_order' | 'variants';
+export type MarketplaceSlideKind =
+  | 'cover'
+  | 'focus_feature'
+  | 'plain_bg'
+  | 'selling_points'
+  | 'features'
+  | 'how_to_order'
+  | 'variants';
 
 export interface GeneratedSlideMeta {
   kind: MarketplaceSlideKind;
   fileName: string;
   label: string;
   subtitle: string;
+  group: 'enhancement' | 'gallery';
+  shopeeSlot: string;
 }
 
 export const MARKETPLACE_SLIDE_SPECS: GeneratedSlideMeta[] = [
   {
+    kind: 'focus_feature',
+    fileName: '01-fokus-fitur-utama.png',
+    label: 'Fokus Fitur Utama',
+    subtitle: 'Close-up mockup asli tema di latar studio bersih (1080×1080 PNG)',
+    group: 'enhancement',
+    shopeeSlot: 'Foto yang fokus ke fitur utama produk',
+  },
+  {
+    kind: 'plain_bg',
+    fileName: '02-background-polos-putih.png',
+    label: 'Background Polos Putih',
+    subtitle: 'Mockup HP tema asli di kanvas #FFFFFF murni tanpa teks (1080×1080 PNG)',
+    group: 'enhancement',
+    shopeeSlot: 'Foto dengan background polos',
+  },
+  {
+    kind: 'selling_points',
+    fileName: '03-poin-utama-penjualan.png',
+    label: 'Poin Utama Penjualan',
+    subtitle: 'Infografis keunggulan produk + preview tema asli (1080×1080 PNG)',
+    group: 'enhancement',
+    shopeeSlot: 'Foto dengan poin utama penjualan',
+  },
+  {
     kind: 'cover',
-    fileName: '01-sampul-shopee-tokopedia.png',
+    fileName: '04-sampul-utama-promo.png',
     label: 'Slide 1 · Sampul Utama',
-    subtitle: 'Mockup HP tema, badge promo & harga (1080×1080 PNG)',
+    subtitle: 'Mockup HP tema asli, badge promo & harga (1080×1080 PNG)',
+    group: 'gallery',
+    shopeeSlot: 'Cover Produk / Foto lainnya',
   },
   {
     kind: 'features',
-    fileName: '02-fitur-unggulan-undangan.png',
-    label: 'Slide 2 · Fitur Unggulan',
+    fileName: '05-fitur-unggulan-undangan.png',
+    label: 'Slide 2 · Fitur Lengkap',
     subtitle: '6 keunggulan undangan digital siap jual (1080×1080 PNG)',
+    group: 'gallery',
+    shopeeSlot: 'Foto lainnya',
   },
   {
     kind: 'how_to_order',
-    fileName: '03-cara-order-marketplace.png',
+    fileName: '06-cara-order-marketplace.png',
     label: 'Slide 3 · Alur Pemesanan',
     subtitle: '4 langkah checkout hingga sebar WA (1080×1080 PNG)',
+    group: 'gallery',
+    shopeeSlot: 'Foto lainnya',
   },
   {
     kind: 'variants',
-    fileName: '04-paket-varian-harga.png',
+    fileName: '07-paket-varian-harga.png',
     label: 'Slide 4 · Paket & Varian',
     subtitle: 'Pilihan varian checkout & garansi revisi (1080×1080 PNG)',
+    group: 'gallery',
+    shopeeSlot: 'Foto lainnya',
   },
 ];
 
@@ -328,14 +369,411 @@ function pickReadableAccent(
   return isDark ? '#F3DFC1' : '#3E3224';
 }
 
+interface PhoneMockupParams {
+  ctx: CanvasRenderingContext2D;
+  template: TemplateConfig;
+  coverImg: HTMLImageElement | null;
+  screenImg?: HTMLImageElement | null;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function drawObjectCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  focusY = 0.42
+) {
+  const scale = Math.max(dw / img.width, dh / img.height);
+  const sw = img.width * scale;
+  const sh = img.height * scale;
+  const ox = dx + (dw - sw) / 2;
+  const oy = dy + (dh - sh) * focusY;
+  ctx.drawImage(img, ox, oy, sw, sh);
+}
+
+/**
+ * Renders a smartphone mockup faithful to the actual selected template's layout,
+ * paper/background color, typography contrast, and cover photograph (no universal
+ * black scrim slapped over light editorial templates).
+ */
+function drawTemplatePhoneMockup(params: PhoneMockupParams) {
+  const { ctx, template, coverImg, screenImg, x, y, w, h } = params;
+  const s = w / 412; // Scale factor relative to standard 412px phone width
+  const bezel = Math.round(13 * s);
+  const outerR = Math.round(48 * s);
+  const innerR = Math.round(37 * s);
+  const sx = x + bezel;
+  const sy = y + bezel;
+  const sw = w - bezel * 2;
+  const sh = h - bezel * 2;
+  const cx = x + w / 2;
+
+  const isDark = template.theme.isDark;
+  const bg = template.theme.background || (isDark ? '#181412' : '#F8F5EF');
+  const surface = template.theme.surface || (isDark ? '#241F1B' : '#FFFFFF');
+  const primary = template.theme.primary || '#2F4A3C';
+  const accent = template.theme.accent || '#A8864C';
+  const border = template.theme.border || (isDark ? '#3E352B' : '#DED8CC');
+  const textMain = template.theme.text || (isDark ? '#FAF5EC' : '#1E1B18');
+  const textMuted = template.theme.mutedText || (isDark ? '#C8BEB2' : '#60655E');
+  const variant = template.layout.heroVariant;
+
+  const isRiviera = variant === 'riviera-editorial';
+  const isFullBleedDark =
+    isDark || variant === 'fullbleed-modern' || variant === 'noir-aysha-spotlight';
+
+  // Soft realistic device shadow + aluminum bezel frame
+  ctx.save();
+  ctx.shadowColor = isDark ? 'rgba(0,0,0,0.45)' : 'rgba(20,18,15,0.22)';
+  ctx.shadowBlur = Math.round(42 * s);
+  ctx.shadowOffsetY = Math.round(20 * s);
+  ctx.fillStyle = isDark ? '#161412' : '#1E1C1A';
+  drawRoundedRectPath(ctx, x, y, w, h, outerR);
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle metallic outer rim highlight
+  ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.26)';
+  ctx.lineWidth = Math.max(1, 1.5 * s);
+  drawRoundedRectPath(ctx, x + 1, y + 1, w - 2, h - 2, outerR);
+  ctx.stroke();
+
+  // Clip inner phone screen
+  ctx.save();
+  drawRoundedRectPath(ctx, sx, sy, sw, sh, innerR);
+  ctx.clip();
+
+  if (screenImg && screenImg.naturalWidth > 0 && screenImg.naturalHeight > 0) {
+    // Draw authentic pixel-exact screenshot of the live rendered invitation theme!
+    ctx.fillStyle = bg;
+    ctx.fillRect(sx, sy, sw, sh);
+    drawObjectCover(ctx, screenImg, sx, sy, sw, sh, 0);
+
+    // Subtle glass inner-edge reflection so screenshot feels seated inside the display
+    const sheen = ctx.createLinearGradient(sx, sy, sx + sw * 0.65, sy + sh * 0.35);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.08)');
+    sheen.addColorStop(0.5, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(sx, sy, sw, sh);
+
+    ctx.restore();
+
+    // Minimalist tiny top speaker pill so top masthead of real screenshots remains readable
+    const notchW = Math.round(86 * s);
+    const notchH = Math.round(14 * s);
+    ctx.fillStyle = 'rgba(15,13,12,0.82)';
+    drawRoundedRectPath(ctx, cx - notchW / 2, sy + Math.round(6 * s), notchW, notchH, Math.round(7 * s));
+    ctx.fill();
+    return;
+  }
+
+  if (isRiviera) {
+    // Authentic Maison Riviera — Editorial Broadsheet cream front page
+    const paperBg = '#F5F2EC';
+    const plateBg = '#FCFBF8';
+    const ink = '#1D211F';
+    const cypress = '#2F4A3C';
+    const brass = '#A8864C';
+    const rule = '#DED8CC';
+
+    ctx.fillStyle = paperBg;
+    ctx.fillRect(sx, sy, sw, sh);
+
+    // Top double-ruled masthead
+    const mx = sx + 22 * s;
+    const mw = sw - 44 * s;
+    const my = sy + 52 * s;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = Math.max(1.5, 2 * s);
+    ctx.beginPath();
+    ctx.moveTo(mx, my);
+    ctx.lineTo(mx + mw, my);
+    ctx.stroke();
+    ctx.lineWidth = Math.max(0.8, 1 * s);
+    ctx.beginPath();
+    ctx.moveTo(mx, my + 32 * s);
+    ctx.lineTo(mx + mw, my + 32 * s);
+    ctx.stroke();
+
+    ctx.fillStyle = ink;
+    ctx.font = `700 ${Math.round(10 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillText('MAISON RIVIERA', mx, my + 20 * s);
+    ctx.fillStyle = '#60655E';
+    ctx.font = `500 ${Math.round(9.5 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.fillText('NO. 01 · JAN 2027', mx + mw, my + 20 * s);
+
+    // Inner monograph plate card
+    const px = sx + 22 * s;
+    const py = sy + 102 * s;
+    const pw = sw - 44 * s;
+    const ph = sh - 128 * s;
+    ctx.fillStyle = plateBg;
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = rule;
+    ctx.lineWidth = Math.max(1, 1.2 * s);
+    ctx.strokeRect(px, py, pw, ph);
+
+    // Corner registration marks
+    const mark = 10 * s;
+    ctx.strokeStyle = brass;
+    ctx.lineWidth = Math.max(1, 1.2 * s);
+    const drawCorner = (ox: number, oy: number, dx: number, dy: number) => {
+      ctx.beginPath();
+      ctx.moveTo(ox, oy + dy * mark);
+      ctx.lineTo(ox, oy);
+      ctx.lineTo(ox + dx * mark, oy);
+      ctx.stroke();
+    };
+    drawCorner(px + 9 * s, py + 9 * s, 1, 1);
+    drawCorner(px + pw - 9 * s, py + 9 * s, -1, 1);
+    drawCorner(px + 9 * s, py + ph - 9 * s, 1, -1);
+    drawCorner(px + pw - 9 * s, py + ph - 9 * s, -1, -1);
+
+    // Masthead title above the photo (matching actual RivieraEditorialTemplate)
+    ctx.textAlign = 'center';
+    ctx.fillStyle = brass;
+    ctx.font = `600 ${Math.round(10 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('THE WEDDING ISSUE', cx, py + 38 * s);
+
+    ctx.fillStyle = ink;
+    ctx.font = `600 ${Math.round(32 * s)}px Georgia, serif`;
+    ctx.fillText('Rizky', cx - 54 * s, py + 76 * s);
+    ctx.fillStyle = brass;
+    ctx.font = `italic ${Math.round(28 * s)}px Georgia, serif`;
+    ctx.fillText('&', cx, py + 76 * s);
+    ctx.fillStyle = ink;
+    ctx.font = `600 ${Math.round(32 * s)}px Georgia, serif`;
+    ctx.fillText('Sinta', cx + 52 * s, py + 76 * s);
+
+    // Framed clean photograph (NO dark scrim covering faces!)
+    const imgX = px + 18 * s;
+    const imgY = py + 98 * s;
+    const imgW = pw - 36 * s;
+    const imgH = Math.round(380 * s);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(imgX, imgY, imgW, imgH);
+    ctx.clip();
+    if (coverImg) {
+      drawObjectCover(ctx, coverImg, imgX, imgY, imgW, imgH, 0.55);
+    } else {
+      ctx.fillStyle = '#E6E0D3';
+      ctx.fillRect(imgX, imgY, imgW, imgH);
+    }
+    ctx.restore();
+    ctx.strokeStyle = rule;
+    ctx.lineWidth = Math.max(1, 1 * s);
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    // Date & venue line below photo
+    ctx.fillStyle = '#60655E';
+    ctx.font = `600 ${Math.round(11 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('SENIN · 25 JANUARI 2027', cx, imgY + imgH + 28 * s);
+
+    // Thin hairline divider
+    ctx.strokeStyle = rule;
+    ctx.beginPath();
+    ctx.moveTo(px + 54 * s, imgY + imgH + 42 * s);
+    ctx.lineTo(px + pw - 54 * s, imgY + imgH + 42 * s);
+    ctx.stroke();
+
+    // Guest caption + Cypress Green editorial button
+    ctx.fillStyle = ink;
+    ctx.font = `500 ${Math.round(12 * s)}px Georgia, serif`;
+    ctx.fillText('Kepada Yth. Bapak/Ibu/Saudara/i', cx, imgY + imgH + 66 * s);
+
+    const btnW = Math.round(216 * s);
+    const btnH = Math.round(42 * s);
+    const btnY = py + ph - 62 * s;
+    ctx.fillStyle = cypress;
+    ctx.fillRect(cx - btnW / 2, btnY, btnW, btnH);
+    ctx.fillStyle = '#FCFBF8';
+    ctx.font = `600 ${Math.round(12 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BUKA UNDANGAN', cx, btnY + btnH / 2);
+    ctx.textBaseline = 'alphabetic';
+  } else if (isFullBleedDark) {
+    // Dark / full-bleed modern template style using actual template colors
+    ctx.fillStyle = bg;
+    ctx.fillRect(sx, sy, sw, sh);
+
+    if (coverImg) {
+      drawObjectCover(ctx, coverImg, sx, sy, sw, sh, 0.42);
+      const scrim = ctx.createLinearGradient(0, sy, 0, sy + sh);
+      scrim.addColorStop(0, hexToRgba(bg, 0.48));
+      scrim.addColorStop(0.45, hexToRgba(bg, 0.16));
+      scrim.addColorStop(1, hexToRgba(bg, 0.88));
+      ctx.fillStyle = scrim;
+      ctx.fillRect(sx, sy, sw, sh);
+    }
+
+    // Subtle inner frame
+    ctx.strokeStyle = hexToRgba(accent, 0.35);
+    ctx.lineWidth = Math.max(1, 1.2 * s);
+    drawRoundedRectPath(ctx, sx + 18 * s, sy + 52 * s, sw - 36 * s, sh - 80 * s, 20 * s);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = accent;
+    ctx.font = `600 ${Math.round(12 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('THE WEDDING OF', cx, sy + 128 * s);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 ${Math.round(44 * s)}px Georgia, serif`;
+    ctx.fillText('Rizky', cx, sy + sh - 240 * s);
+    ctx.fillStyle = accent;
+    ctx.font = `italic ${Math.round(32 * s)}px Georgia, serif`;
+    ctx.fillText('&', cx, sy + sh - 196 * s);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 ${Math.round(44 * s)}px Georgia, serif`;
+    ctx.fillText('Sinta', cx, sy + sh - 148 * s);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.font = `500 ${Math.round(15 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('Senin, 25 Januari 2027', cx, sy + sh - 110 * s);
+
+    const btnBg = getRelativeLuminance(accent) > 0.35 ? accent : primary;
+    const btnText = getRelativeLuminance(btnBg) > 0.45 ? '#1E1B18' : '#FFFFFF';
+    const btnW = Math.round(218 * s);
+    const btnH = Math.round(46 * s);
+    ctx.fillStyle = btnBg;
+    drawRoundedRectPath(ctx, cx - btnW / 2, sy + sh - 82 * s, btnW, btnH, 23 * s);
+    ctx.fill();
+    ctx.fillStyle = btnText;
+    ctx.font = `700 ${Math.round(15 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Buka Undangan', cx, sy + sh - 59 * s);
+    ctx.textBaseline = 'alphabetic';
+  } else {
+    // Light classic / floral / botanical / minimalist / traditional / islamic template style
+    // Clean framed arch/card photo so the template's real paper color & identity show clearly!
+    ctx.fillStyle = bg;
+    ctx.fillRect(sx, sy, sw, sh);
+
+    // Subtle tinted backdrop wash
+    const wash = ctx.createRadialGradient(cx, sy + sh * 0.25, 20 * s, cx, sy + sh * 0.5, sw * 0.9);
+    wash.addColorStop(0, hexToRgba(accent, 0.16));
+    wash.addColorStop(1, hexToRgba(primary, 0.08));
+    ctx.fillStyle = wash;
+    ctx.fillRect(sx, sy, sw, sh);
+
+    // Inner editorial card frame
+    const cardPad = 18 * s;
+    const cx0 = sx + cardPad;
+    const cy0 = sy + 48 * s;
+    const cw = sw - cardPad * 2;
+    const ch = sh - 74 * s;
+    ctx.fillStyle = surface;
+    drawRoundedRectPath(ctx, cx0, cy0, cw, ch, 22 * s);
+    ctx.fill();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = Math.max(1, 1.4 * s);
+    ctx.stroke();
+
+    // Framed arch window for the template's real photo (NO dark muddying overlay!)
+    const imgW = cw - 52 * s;
+    const imgH = Math.round(330 * s);
+    const imgX = cx - imgW / 2;
+    const imgY = cy0 + 28 * s;
+    const archR = imgW / 2;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(imgX, imgY + imgH);
+    ctx.lineTo(imgX, imgY + archR);
+    ctx.arc(cx, imgY + archR, archR, Math.PI, 0, false);
+    ctx.lineTo(imgX + imgW, imgY + imgH);
+    ctx.closePath();
+    ctx.clip();
+    if (coverImg) {
+      drawObjectCover(ctx, coverImg, imgX, imgY, imgW, imgH, 0.45);
+    } else {
+      ctx.fillStyle = hexToRgba(primary, 0.16);
+      ctx.fillRect(imgX, imgY, imgW, imgH);
+    }
+    ctx.restore();
+
+    // Delicate double-border arch accent
+    ctx.strokeStyle = hexToRgba(primary, 0.55);
+    ctx.lineWidth = Math.max(1, 1.8 * s);
+    ctx.beginPath();
+    ctx.moveTo(imgX - 4 * s, imgY + imgH + 4 * s);
+    ctx.lineTo(imgX - 4 * s, imgY + archR);
+    ctx.arc(cx, imgY + archR, archR + 4 * s, Math.PI, 0, false);
+    ctx.lineTo(imgX + imgW + 4 * s, imgY + imgH + 4 * s);
+    ctx.closePath();
+    ctx.stroke();
+
+    const textStartY = imgY + imgH + 38 * s;
+    const readablePrimary = pickReadableAccent([primary, accent, '#3E3224'], surface, false, 4.0);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = readablePrimary;
+    ctx.font = `700 ${Math.round(11 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('THE WEDDING OF', cx, textStartY);
+
+    ctx.fillStyle = textMain;
+    ctx.font = `700 ${Math.round(38 * s)}px Georgia, serif`;
+    ctx.fillText('Rizky & Sinta', cx, textStartY + 46 * s, cw - 30 * s);
+
+    ctx.fillStyle = textMuted;
+    ctx.font = `500 ${Math.round(13.5 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('Senin, 25 Januari 2027', cx, textStartY + 76 * s);
+
+    // Subtle hairline ornament
+    ctx.strokeStyle = hexToRgba(readablePrimary, 0.32);
+    ctx.lineWidth = Math.max(1, 1 * s);
+    ctx.beginPath();
+    ctx.moveTo(cx - 50 * s, textStartY + 96 * s);
+    ctx.lineTo(cx + 50 * s, textStartY + 96 * s);
+    ctx.stroke();
+
+    ctx.fillStyle = textMuted;
+    ctx.font = `500 ${Math.round(11.5 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('Kepada Yth. Nama Tamu', cx, textStartY + 120 * s);
+
+    const btnBg = getRelativeLuminance(primary) > 0.5 ? '#2E2316' : primary;
+    const btnText = getRelativeLuminance(btnBg) > 0.5 ? '#1E1B18' : '#FFFFFF';
+    const btnW = Math.round(212 * s);
+    const btnH = Math.round(44 * s);
+    const btnY = cy0 + ch - 68 * s;
+    ctx.fillStyle = btnBg;
+    drawRoundedRectPath(ctx, cx - btnW / 2, btnY, btnW, btnH, 22 * s);
+    ctx.fill();
+    ctx.fillStyle = btnText;
+    ctx.font = `700 ${Math.round(13.5 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Buka Undangan', cx, btnY + btnH / 2);
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  ctx.textAlign = 'left';
+  ctx.restore();
+
+  // Subtle dynamic island notch
+  const notchW = Math.round(108 * s);
+  const notchH = Math.round(22 * s);
+  ctx.fillStyle = '#0F0D0C';
+  drawRoundedRectPath(ctx, cx - notchW / 2, y + Math.round(24 * s), notchW, notchH, Math.round(11 * s));
+  ctx.fill();
+}
+
 export async function renderMarketplaceSlideBlob(params: {
   template: TemplateConfig;
   kit: MarketplaceKitDoc;
   kind: MarketplaceSlideKind;
   platform: MarketplacePlatform;
   siteDomain: string;
+  screenCaptureSrc?: string | null;
 }): Promise<Blob> {
-  const { template, kit, kind, platform } = params;
+  const { template, kit, kind, platform, screenCaptureSrc } = params;
   const size = 1080;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -345,13 +783,11 @@ export async function renderMarketplaceSlideBlob(params: {
 
   const isDark = template.theme.isDark;
   const bgBase = template.theme.background || (isDark ? '#181412' : '#FAF6EE');
-  const surface = template.theme.surface || (isDark ? '#241F1B' : '#FFFFFF');
   const primary = template.theme.primary || '#9E7339';
   const accent = template.theme.accent || '#DFBA74';
   const textMain = template.theme.text || (isDark ? '#FAF5EC' : '#1E1B18');
   const textMuted = template.theme.mutedText || (isDark ? '#C8BEB2' : '#5F564D');
 
-  // Ensure kicker, price, and footer accent text remain crisp (>= 4.2:1) on both cream & dark themes
   const readableAccent = pickReadableAccent(
     isDark
       ? [accent, primary, '#E6C687', '#F3DFC1']
@@ -373,9 +809,49 @@ export async function renderMarketplaceSlideBlob(params: {
   const marketLabel = 'PRODUK DIGITAL';
   const catLabel = TEMPLATE_CATEGORY_LABELS[template.category] || template.category;
 
-  // Background gradient
+  // === PURE WHITE BACKGROUND SLOT (Shopee: "Foto dengan background polos") ===
+  if (kind === 'plain_bg') {
+    const screenImg = screenCaptureSrc ? await loadImageSafe(screenCaptureSrc) : null;
+    const imgSrc = template.previewImage || template.thumbnail || template.background?.imageUrl || '';
+    const coverImg = screenImg ? null : await loadImageSafe(imgSrc);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle natural floor contact shadow beneath device
+    const phoneW = 472;
+    const phoneH = 910;
+    const phoneX = Math.round((size - phoneW) / 2);
+    const phoneY = Math.round((size - phoneH) / 2);
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    ctx.beginPath();
+    ctx.ellipse(size / 2, phoneY + phoneH + 14, phoneW * 0.42, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    drawTemplatePhoneMockup({
+      ctx,
+      template,
+      coverImg,
+      screenImg,
+      x: phoneX,
+      y: phoneY,
+      w: phoneW,
+      h: phoneH,
+    });
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) reject(new Error('Gagal menghasilkan PNG background polos.'));
+        else resolve(blob);
+      }, 'image/png');
+    });
+  }
+
+  // Background gradient for studio/editorial slides
   const grad = ctx.createRadialGradient(size * 0.72, size * 0.24, 60, size * 0.5, size * 0.5, size * 0.85);
-  grad.addColorStop(0, hexToRgba(accent, isDark ? 0.22 : 0.22));
+  grad.addColorStop(0, hexToRgba(accent, isDark ? 0.22 : 0.2));
   grad.addColorStop(0.55, bgBase);
   grad.addColorStop(1, isDark ? '#0D0B0A' : hexToRgba(primary, 0.14));
   ctx.fillStyle = bgBase;
@@ -384,10 +860,107 @@ export async function renderMarketplaceSlideBlob(params: {
   ctx.fillRect(0, 0, size, size);
 
   // Outer editorial border frame (respecting marketplace safe zone)
-  ctx.strokeStyle = hexToRgba(readableAccent, 0.32);
+  ctx.strokeStyle = hexToRgba(readableAccent, 0.3);
   ctx.lineWidth = 2;
   drawRoundedRectPath(ctx, 44, 44, size - 88, size - 88, 36);
   ctx.stroke();
+
+  // === FOCUS FEATURE SLOT (Shopee: "Foto yang fokus ke fitur utama produk") ===
+  if (kind === 'focus_feature') {
+    const screenImg = screenCaptureSrc ? await loadImageSafe(screenCaptureSrc) : null;
+    const imgSrc = template.previewImage || template.thumbnail || template.background?.imageUrl || '';
+    const coverImg = screenImg ? null : await loadImageSafe(imgSrc);
+
+    // Subtle soft studio circular stage behind device
+    ctx.save();
+    ctx.fillStyle = isDark ? hexToRgba(accent, 0.12) : '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(365, 545, 345, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(readableAccent, 0.2);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Large hero phone mockup displaying the EXACT selected template screenshot
+    drawTemplatePhoneMockup({
+      ctx,
+      template,
+      coverImg,
+      screenImg,
+      x: 138,
+      y: 96,
+      w: 446,
+      h: 860,
+    });
+
+    // Clean, minimal right-side design callout (no promo price clutter!)
+    const rx = 640;
+    const rw = 368;
+    ctx.fillStyle = readableAccent;
+    ctx.font = '700 18px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`DESAIN ASLI · ${catLabel.toUpperCase()}`, rx, 270, rw);
+
+    const headlineText = kit.headlineOverride?.trim() || template.name;
+    ctx.fillStyle = textMain;
+    ctx.font = '700 46px Georgia, serif';
+    const titleLines = wrapLines(ctx, headlineText, rw, 3);
+    titleLines.forEach((ln, i) => {
+      ctx.fillText(ln, rx, 330 + i * 56, rw);
+    });
+
+    const descY = 330 + titleLines.length * 56 + 18;
+    ctx.fillStyle = textMuted;
+    ctx.font = '400 22px system-ui, -apple-system, sans-serif';
+    const descLines = wrapLines(ctx, template.description, rw, 4);
+    descLines.forEach((ln, i) => {
+      ctx.fillText(ln, rx, descY + i * 31, rw);
+    });
+
+    // Color palette swatches of the actual template
+    const swatchY = Math.min(735, descY + descLines.length * 31 + 42);
+    ctx.fillStyle = textMain;
+    ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+    ctx.fillText('PALET WARNA TEMA', rx, swatchY);
+    const swatches = [
+      template.theme.background,
+      template.theme.primary,
+      template.theme.accent,
+      template.theme.text,
+    ];
+    swatches.forEach((hex, idx) => {
+      const swx = rx + idx * 54;
+      ctx.fillStyle = hex;
+      ctx.beginPath();
+      ctx.arc(swx + 18, swatchY + 34, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.14)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    // Subtle quality note pill
+    const pillY = Math.min(855, swatchY + 92);
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.09)' : '#FFFFFF';
+    drawRoundedRectPath(ctx, rx, pillY, rw, 78, 20);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(readableAccent, 0.3);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = readableAccent;
+    ctx.font = '700 15px system-ui, -apple-system, sans-serif';
+    ctx.fillText('RESPONSIF DI SEMUA HP & DESKTOP', rx + 22, pillY + 32, rw - 44);
+    ctx.fillStyle = textMuted;
+    ctx.font = '500 16px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Tampilan bersih, cepat dibuka tamu', rx + 22, pillY + 57, rw - 44);
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) reject(new Error('Gagal menghasilkan PNG fokus fitur utama.'));
+        else resolve(blob);
+      }, 'image/png');
+    });
+  }
 
   // Top-Left Store Strip (auto-sized to store name width)
   const storeText = (kit.storeName || 'e-Moment Official').trim();
@@ -413,9 +986,74 @@ export async function renderMarketplaceSlideBlob(params: {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
-  if (kind === 'cover') {
+  if (kind === 'selling_points') {
+    // Shopee Slot: "Foto dengan poin utama penjualan"
+    const screenImg = screenCaptureSrc ? await loadImageSafe(screenCaptureSrc) : null;
     const imgSrc = template.previewImage || template.thumbnail || template.background?.imageUrl || '';
-    const coverImg = await loadImageSafe(imgSrc);
+    const coverImg = screenImg ? null : await loadImageSafe(imgSrc);
+
+    ctx.fillStyle = readableAccent;
+    ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+    ctx.fillText('KEUNGGULAN UTAMA PRODUK', 78, 188);
+
+    ctx.fillStyle = textMain;
+    ctx.font = '700 44px Georgia, serif';
+    ctx.fillText(`Kenapa Pilih ${template.name}?`, 78, 246, size - 156);
+
+    // Compact authentic phone preview on the left
+    drawTemplatePhoneMockup({
+      ctx,
+      template,
+      coverImg,
+      screenImg,
+      x: 78,
+      y: 288,
+      w: 332,
+      h: 640,
+    });
+
+    // 5 high-contrast selling point cards on the right
+    const usps = [
+      { title: 'Bebas Kirim Tamu Unlimited', desc: 'Tulis nama tamu personal otomatis tanpa batas.' },
+      { title: 'RSVP & Doa Tamu Real-Time', desc: 'Pantau kehadiran & ucapan langsung dari HP.' },
+      { title: 'Amplop Digital & Peta Maps', desc: 'Salin rekening 1 klik & navigasi lokasi akurat.' },
+      { title: 'Musik Auto-Play & Galeri Foto', desc: 'Atmosfer romantis lengkap kisah cinta mempelai.' },
+      { title: 'Gratis Revisi & Tanpa Ongkir', desc: 'Cek link preview dulu, aktif cepat siap sebar.' },
+    ];
+
+    usps.forEach((usp, idx) => {
+      const cy = 288 + idx * 130;
+      const cx0 = 446;
+      const cw = 556;
+      const ch = 112;
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF';
+      drawRoundedRectPath(ctx, cx0, cy, cw, ch, 22);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(readableAccent, 0.34);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = marketColor;
+      drawRoundedRectPath(ctx, cx0 + 22, cy + 30, 52, 52, 16);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 26px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('✓', cx0 + 48, cy + 65);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = textMain;
+      ctx.font = '700 24px Georgia, serif';
+      ctx.fillText(usp.title, cx0 + 94, cy + 48, cw - 116);
+
+      ctx.fillStyle = textMuted;
+      ctx.font = '400 19px system-ui, -apple-system, sans-serif';
+      ctx.fillText(usp.desc, cx0 + 94, cy + 80, cw - 116);
+    });
+  } else if (kind === 'cover') {
+    const screenImg = screenCaptureSrc ? await loadImageSafe(screenCaptureSrc) : null;
+    const imgSrc = template.previewImage || template.thumbnail || template.background?.imageUrl || '';
+    const coverImg = screenImg ? null : await loadImageSafe(imgSrc);
 
     // Left Column Copy & Price
     ctx.fillStyle = readableAccent;
@@ -424,22 +1062,17 @@ export async function renderMarketplaceSlideBlob(params: {
 
     const headlineText = kit.headlineOverride?.trim() || template.name;
     ctx.fillStyle = textMain;
-    ctx.font = '700 60px Georgia, serif';
+    ctx.font = '700 58px Georgia, serif';
     const headlineLines = wrapLines(ctx, headlineText, 480, 3);
     headlineLines.forEach((ln, idx) => {
-      ctx.fillText(ln, 78, 266 + idx * 70, 482);
+      ctx.fillText(ln, 78, 266 + idx * 68, 482);
     });
 
-    const afterTitleY = 266 + headlineLines.length * 70 + 12;
+    const afterTitleY = 266 + headlineLines.length * 68 + 12;
 
     ctx.fillStyle = textMuted;
     ctx.font = '500 23px system-ui, -apple-system, sans-serif';
-    const subLines = wrapLines(
-      ctx,
-      kit.badgeText || template.description,
-      468,
-      3
-    );
+    const subLines = wrapLines(ctx, kit.badgeText || template.description, 468, 3);
     subLines.forEach((ln, idx) => {
       ctx.fillText(ln, 78, afterTitleY + idx * 33, 470);
     });
@@ -495,7 +1128,6 @@ export async function renderMarketplaceSlideBlob(params: {
     ctx.font = '800 54px system-ui, -apple-system, sans-serif';
     ctx.fillText(formatRupiah(kit.promoPriceIdr), priceCardX + 30, priceCardY + 118, priceCardW - 60);
 
-    // Concise, dynamically sized CTA Pill inside Price Card (never clips or overflows)
     const noShipBadge = 'SIAP PAKAI · TANPA ONGKIR';
     ctx.font = '700 18px system-ui, -apple-system, sans-serif';
     const maxPillW = priceCardW - 60;
@@ -514,88 +1146,17 @@ export async function renderMarketplaceSlideBlob(params: {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    // Right Column Smartphone Mockup
-    const phoneX = 592;
-    const phoneY = 170;
-    const phoneW = 412;
-    const phoneH = 795;
-
-    // Phone drop shadow
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.34)';
-    ctx.shadowBlur = 36;
-    ctx.shadowOffsetY = 18;
-    ctx.fillStyle = '#171412';
-    drawRoundedRectPath(ctx, phoneX, phoneY, phoneW, phoneH, 48);
-    ctx.fill();
-    ctx.restore();
-
-    // Inner screen clip
-    ctx.save();
-    drawRoundedRectPath(ctx, phoneX + 14, phoneY + 14, phoneW - 28, phoneH - 28, 38);
-    ctx.clip();
-
-    if (coverImg) {
-      // Object-fit cover into phone screen
-      const innerW = phoneW - 28;
-      const innerH = phoneH - 28;
-      const scale = Math.max(innerW / coverImg.width, innerH / coverImg.height);
-      const dw = coverImg.width * scale;
-      const dh = coverImg.height * scale;
-      ctx.drawImage(
-        coverImg,
-        phoneX + 14 + (innerW - dw) / 2,
-        phoneY + 14 + (innerH - dh) / 2,
-        dw,
-        dh
-      );
-      const scrim = ctx.createLinearGradient(0, phoneY, 0, phoneY + phoneH);
-      scrim.addColorStop(0, 'rgba(15,12,10,0.52)');
-      scrim.addColorStop(0.5, 'rgba(15,12,10,0.34)');
-      scrim.addColorStop(1, 'rgba(15,12,10,0.84)');
-      ctx.fillStyle = scrim;
-      ctx.fillRect(phoneX + 14, phoneY + 14, innerW, innerH);
-    } else {
-      ctx.fillStyle = surface;
-      ctx.fillRect(phoneX + 14, phoneY + 14, phoneW - 28, phoneH - 28);
-    }
-
-    // Couple typography inside phone preview
-    ctx.textAlign = 'center';
-    const centerPhoneX = phoneX + phoneW / 2;
-    ctx.fillStyle = '#F3DFC1';
-    ctx.font = '600 18px system-ui, sans-serif';
-    ctx.fillText('THE WEDDING OF', centerPhoneX, phoneY + 230);
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 54px Georgia, serif';
-    ctx.fillText('Rizky', centerPhoneX, phoneY + 315);
-    ctx.fillStyle = '#DFBA74';
-    ctx.font = 'italic 42px Georgia, serif';
-    ctx.fillText('&', centerPhoneX, phoneY + 372);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 54px Georgia, serif';
-    ctx.fillText('Sinta', centerPhoneX, phoneY + 432);
-
-    ctx.fillStyle = '#EFE6D7';
-    ctx.font = '500 20px system-ui, sans-serif';
-    ctx.fillText('Senin, 25 Januari 2027', centerPhoneX, phoneY + 510);
-
-    // Open invitation pill on mockup
-    ctx.fillStyle = '#DFBA74';
-    drawRoundedRectPath(ctx, centerPhoneX - 115, phoneY + 650, 230, 52, 26);
-    ctx.fill();
-    ctx.fillStyle = '#1E1B18';
-    ctx.font = '700 19px system-ui, sans-serif';
-    ctx.fillText('Buka Undangan', centerPhoneX, phoneY + 683);
-
-    ctx.textAlign = 'left';
-    ctx.restore();
-
-    // Dynamic notch on phone
-    ctx.fillStyle = '#0F0D0C';
-    drawRoundedRectPath(ctx, phoneX + phoneW / 2 - 58, phoneY + 26, 116, 24, 12);
-    ctx.fill();
+    // Right Column Smartphone Mockup — authentic live screenshot of the selected template!
+    drawTemplatePhoneMockup({
+      ctx,
+      template,
+      coverImg,
+      screenImg,
+      x: 592,
+      y: 170,
+      w: 412,
+      h: 795,
+    });
   } else if (kind === 'features') {
     ctx.fillStyle = readableAccent;
     ctx.font = '700 22px system-ui, sans-serif';

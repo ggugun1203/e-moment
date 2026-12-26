@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
+  Camera,
   Check,
   Copy,
   Download,
@@ -10,6 +11,7 @@ import {
   Link2,
   Maximize2,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
@@ -20,7 +22,9 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { domToPng } from 'modern-screenshot';
 import {
+  InvitationDoc,
   MarketplaceKitCustomFile,
   MarketplaceKitDoc,
   MarketplacePlatform,
@@ -28,6 +32,11 @@ import {
   TemplateConfig,
 } from '../../types';
 import { TEMPLATE_CATEGORY_LABELS } from '../../data/templateRegistry';
+import {
+  DEFAULT_INVITATION_SECTIONS,
+  createDefaultInvitationContent,
+} from '../../data/defaultData';
+import { InvitationRenderer } from '../invitation/InvitationRenderer';
 import {
   adminFetchMarketplaceKits,
   adminSaveMarketplaceKit,
@@ -45,6 +54,16 @@ import {
   renderMarketplaceSlideBlob,
   slugifyTemplateName,
 } from '../../lib/marketplaceKitGenerator';
+
+const CAPTURE_WIDTH = 390;
+const CAPTURE_HEIGHT = 760;
+const SIGNATURE_COVER_VARIANTS = new Set([
+  'riviera-editorial',
+  'fullbleed-modern',
+  'korean-romance',
+]);
+const MOCKUP_SCREENSHOT_FILENAME = 'screenshot-mockup-utama.jpg';
+const MOCKUP_SCREENSHOT_DESC = 'Screenshot mockup utama (otomatis dipasang di banner)';
 
 interface AdminMarketplaceKitModuleProps {
   templates: TemplateConfig[];
@@ -102,6 +121,17 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
   const [processingUpload, setProcessingUpload] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Real template screenshot capture state
+  const [captureView, setCaptureView] = useState<'cover' | 'opened'>('cover');
+  const [autoCaptureUrl, setAutoCaptureUrl] = useState<string | null>(null);
+  const [capturingScreen, setCapturingScreen] = useState(false);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+  const [captureNonce, setCaptureNonce] = useState(0);
+  const captureNodeRef = useRef<HTMLDivElement | null>(null);
+  const captureCacheRef = useRef<Map<string, string>>(new Map());
+  const manualScreenInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingManualScreen, setUploadingManualScreen] = useState(false);
+
   const selectedTemplate = useMemo(
     () => templates.find((t) => t.id === selectedTemplateId) || templates[0],
     [templates, selectedTemplateId]
@@ -157,7 +187,156 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
     }
   }, [selectedTemplate?.id, savedKitsMap, siteDomain]);
 
-  // Debounced preview generator for the 4 canvas slides (1080x1080 PNG previews)
+  // Manual uploaded screenshot override stored cleanly inside draft.customFiles (no schema changes)
+  const manualScreenshotFile = useMemo(
+    () =>
+      (draft.customFiles || []).find(
+        (cf) =>
+          cf.fileType === 'image' &&
+          cf.urlOrContent.startsWith('data:image/') &&
+          (cf.description === MOCKUP_SCREENSHOT_DESC ||
+            cf.fileName === MOCKUP_SCREENSHOT_FILENAME)
+      ) || null,
+    [draft.customFiles]
+  );
+  const manualScreenshotUrl = manualScreenshotFile?.urlOrContent || null;
+  const activeScreenshotUrl = manualScreenshotUrl || autoCaptureUrl || null;
+
+  // Build authentic preview invitation matching TemplateGalleryView (signature templates use their curated cover photo)
+  const captureInvitation: InvitationDoc = useMemo(() => {
+    const baseContent = createDefaultInvitationContent('Rizky', 'Sinta');
+    const usesSignatureCover = selectedTemplate
+      ? SIGNATURE_COVER_VARIANTS.has(selectedTemplate.layout.heroVariant)
+      : false;
+    return {
+      id: 'marketplace-kit-capture',
+      ownerId: 'admin',
+      slug: 'rizky-sinta',
+      title: 'Rizky & Sinta',
+      templateId: selectedTemplate?.id || 'tpl-classic-ivory',
+      isPublished: true,
+      content: usesSignatureCover
+        ? {
+            ...baseContent,
+            coverPhoto: '',
+            groomPhoto: '',
+            bridePhoto: '',
+          }
+        : baseContent,
+      styleOverrides: {},
+      sections: DEFAULT_INVITATION_SECTIONS,
+      music: {
+        enabled: false,
+        trackTitle: 'Clair de Lune',
+        artist: 'e-Moment',
+        autoplayOnOpen: false,
+      },
+      viewCount: 0,
+    };
+  }, [selectedTemplate]);
+
+  // Automatically capture a pixel-exact screenshot of the REAL rendered React invitation template
+  useEffect(() => {
+    if (!selectedTemplate) return;
+    if (manualScreenshotUrl) {
+      setCapturingScreen(false);
+      setCaptureError(null);
+      return;
+    }
+
+    const cacheKey = `${selectedTemplate.id}:${captureView}`;
+    if (captureNonce === 0) {
+      const cached = captureCacheRef.current.get(cacheKey);
+      if (cached) {
+        setAutoCaptureUrl(cached);
+        setCapturingScreen(false);
+        setCaptureError(null);
+        return;
+      }
+    }
+
+    let cancelled = false;
+    setAutoCaptureUrl(null);
+    setCapturingScreen(true);
+    setCaptureError(null);
+
+    const runCapture = async () => {
+      try {
+        // Wait for DOM mount & initial React paint
+        await new Promise<void>((r) => window.setTimeout(r, 260));
+        if (cancelled) return;
+        const node = captureNodeRef.current;
+        if (!node) return;
+
+        // Wait for Google Fonts (max 2s)
+        if (document.fonts?.ready) {
+          await Promise.race([
+            document.fonts.ready,
+            new Promise<void>((r) => window.setTimeout(r, 2000)),
+          ]);
+        }
+        if (cancelled) return;
+
+        // Wait for all <img> inside the rendered template to finish decoding (max 4s)
+        const imgs = Array.from(node.querySelectorAll('img'));
+        await Promise.all(
+          imgs.map(
+            (img) =>
+              new Promise<void>((resolve) => {
+                if (img.complete) {
+                  resolve();
+                  return;
+                }
+                const done = () => {
+                  window.clearTimeout(to);
+                  img.removeEventListener('load', done);
+                  img.removeEventListener('error', done);
+                  resolve();
+                };
+                const to = window.setTimeout(done, 4000);
+                img.addEventListener('load', done);
+                img.addEventListener('error', done);
+              })
+          )
+        );
+        if (cancelled) return;
+
+        // Settle layout after images/fonts decode
+        await new Promise<void>((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(r, 140)))
+        );
+        if (cancelled) return;
+
+        const pngDataUrl = await domToPng(node, {
+          width: CAPTURE_WIDTH,
+          height: CAPTURE_HEIGHT,
+          scale: 2,
+          backgroundColor: selectedTemplate.theme.background || '#FFFFFF',
+          features: { removeControlCharacter: true },
+        });
+        if (cancelled) return;
+
+        captureCacheRef.current.set(cacheKey, pngDataUrl);
+        setAutoCaptureUrl(pngDataUrl);
+      } catch {
+        if (!cancelled) {
+          setCaptureError(
+            'Screenshot otomatis gagal dirender di browser ini. Anda bisa memakai tombol Upload Screenshot Sendiri.'
+          );
+          setAutoCaptureUrl(null);
+        }
+      } finally {
+        if (!cancelled) setCapturingScreen(false);
+      }
+    };
+
+    void runCapture();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTemplate?.id, captureView, captureNonce, manualScreenshotUrl]);
+
+  // Debounced preview generator for the 7 canvas slides (1080x1080 PNG previews)
   useEffect(() => {
     if (!selectedTemplate) return;
     let cancelled = false;
@@ -175,6 +354,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             kind: spec.kind,
             platform,
             siteDomain,
+            screenCaptureSrc: activeScreenshotUrl,
           });
           const objUrl = URL.createObjectURL(blob);
           objectUrls.push(objUrl);
@@ -193,7 +373,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
       } finally {
         if (!cancelled) setRenderingSlides(false);
       }
-    }, 320);
+    }, 240);
 
     return () => {
       cancelled = true;
@@ -204,6 +384,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
     selectedTemplate,
     platform,
     siteDomain,
+    activeScreenshotUrl,
     draft.storeName,
     draft.promoPriceIdr,
     draft.originalPriceIdr,
@@ -271,6 +452,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
         kind,
         platform,
         siteDomain,
+        screenCaptureSrc: activeScreenshotUrl,
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -281,6 +463,77 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Gagal mengunduh slide PNG.');
     }
+  };
+
+  const handleDownloadRawScreenshot = () => {
+    if (!selectedTemplate || !activeScreenshotUrl) return;
+    const a = document.createElement('a');
+    a.href = activeScreenshotUrl;
+    const ext = activeScreenshotUrl.startsWith('data:image/jpeg') ? 'jpg' : 'png';
+    a.download = `screenshot-asli-${slugifyTemplateName(selectedTemplate.name)}-${captureView}.${ext}`;
+    a.click();
+  };
+
+  const handleUploadManualScreenshot = async (ev: React.ChangeEvent<HTMLInputElement>) => {
+    const file = ev.target.files?.[0];
+    if (!file || !selectedTemplate) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('error', 'Pilih file screenshot gambar PNG, JPG, atau WebP.');
+      ev.target.value = '';
+      return;
+    }
+    setUploadingManualScreen(true);
+    try {
+      const compressed = await compressImageFileToDataUrl(file, 900, 98000);
+      const existingOthers = (draft.customFiles || []).filter(
+        (cf) =>
+          cf.description !== MOCKUP_SCREENSHOT_DESC &&
+          cf.fileName !== MOCKUP_SCREENSHOT_FILENAME
+      );
+      if (existingOthers.length >= 8) {
+        showToast(
+          'error',
+          'Slot file tambahan penuh (8/8). Hapus 1 file tambahan dulu untuk menyimpan screenshot kustom.'
+        );
+        return;
+      }
+      const nextItem: MarketplaceKitCustomFile = {
+        id: manualScreenshotFile?.id || makeId('kitf'),
+        fileName: MOCKUP_SCREENSHOT_FILENAME,
+        fileType: 'image',
+        channel: 'both',
+        description: MOCKUP_SCREENSHOT_DESC,
+        urlOrContent: compressed,
+        mimeType: 'image/jpeg',
+        createdAtIso: new Date().toISOString(),
+      };
+      const nextDraft: MarketplaceKitDoc = {
+        ...draft,
+        customFiles: [nextItem, ...existingOthers],
+      };
+      setDraft(nextDraft);
+      await handleSaveKit(nextDraft);
+    } catch (err) {
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Gagal memproses file screenshot unggahan.'
+      );
+    } finally {
+      setUploadingManualScreen(false);
+      ev.target.value = '';
+    }
+  };
+
+  const handleClearManualScreenshot = async () => {
+    const remaining = (draft.customFiles || []).filter(
+      (cf) =>
+        cf.description !== MOCKUP_SCREENSHOT_DESC &&
+        cf.fileName !== MOCKUP_SCREENSHOT_FILENAME
+    );
+    const nextDraft: MarketplaceKitDoc = { ...draft, customFiles: remaining };
+    setDraft(nextDraft);
+    setCaptureNonce((n) => n + 1);
+    await handleSaveKit(nextDraft);
   };
 
   const handleDownloadCopyFile = (targetPlatform: MarketplacePlatform) => {
@@ -303,7 +556,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
       const entries: Array<{ name: string; data: Uint8Array }> = [];
       const encoder = new TextEncoder();
 
-      // 1. Add 4 PNG slides for the selected marketplace
+      // 1. Add 7 PNG slides for the selected marketplace
       for (const spec of MARKETPLACE_SLIDE_SPECS) {
         const blob = await renderMarketplaceSlideBlob({
           template: selectedTemplate,
@@ -311,6 +564,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
           kind: spec.kind,
           platform,
           siteDomain,
+          screenCaptureSrc: activeScreenshotUrl,
         });
         const buf = new Uint8Array(await blob.arrayBuffer());
         entries.push({
@@ -477,7 +731,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             Konten Upload Produk Shopee &amp; Tokopedia
           </h2>
           <p className="text-xs sm:text-sm text-[#665C52] mt-0.5">
-            Siapkan 4 slide gambar produk &amp; deskripsi SEO siap diupload langsung ke Shopee Seller Centre / Tokopedia Seller (tanpa tautan luar), plus lampiran file tambahan dalam 1 arsip <strong>.ZIP</strong>.
+            Siapkan <strong>7 slide foto produk</strong> (termasuk slot Peningkatan Galeri Foto Shopee: Fokus Fitur, Background Polos Putih &amp; Poin Penjualan) + deskripsi SEO aman tanpa tautan luar dalam 1 arsip <strong>.ZIP</strong>.
           </p>
         </div>
 
@@ -527,7 +781,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             <span>
               {zipping
                 ? 'Mengemas ZIP...'
-                : `Unduh Semua File (.ZIP · ${6 + (draft.customFiles?.length || 0)} File)`}
+                : `Unduh Semua File (.ZIP · ${MARKETPLACE_SLIDE_SPECS.length + 2 + (draft.customFiles?.length || 0)} File)`}
             </span>
           </button>
         </div>
@@ -735,82 +989,314 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             </div>
           </section>
 
-          {/* 2. 4 Auto-Generated Marketplace Slides (1080x1080) */}
-          <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-4">
+          {/* 2. 7 Auto-Generated Marketplace Slides (1080x1080) */}
+          <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-serif text-lg font-semibold text-[#1E1B18]">
-                  2. Slide Foto Produk Siap Upload ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'} · 1080×1080 PNG)
+                  2. Slide Foto Produk &amp; Peningkatan Galeri ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'} · 1080×1080 PNG)
                 </h3>
                 <p className="text-xs text-[#756B61]">
-                  Sudah diformat khusus untuk diupload ke galeri produk marketplace — kontras tajam, tanpa URL luar, dan aman dari stiker pojok.
+                  Mockup HP diambil langsung dari <strong>screenshot asli tampilan tema {selectedTemplate?.name}</strong> agar persis dengan hasil undangan sebenarnya.
                 </p>
               </div>
-              {renderingSlides && (
-                <span className="text-[11px] font-medium text-[#9E7339]">Merender preview...</span>
+              {(renderingSlides || capturingScreen) && (
+                <span className="text-[11px] font-medium text-[#9E7339]">
+                  {capturingScreen ? 'Mengambil screenshot tema...' : 'Merender preview...'}
+                </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {MARKETPLACE_SLIDE_SPECS.map((spec) => {
-                const previewUrl = slidePreviews[spec.kind];
-                return (
-                  <div
-                    key={spec.kind}
-                    className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] overflow-hidden flex flex-col justify-between"
+            {/* Real Template Screenshot Source Bar */}
+            <div className="rounded-xl border border-[#DFD3C1] bg-[#FAF7F2] p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-[76px] rounded-lg border border-[#D3C4AD] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                  {activeScreenshotUrl ? (
+                    <img
+                      src={activeScreenshotUrl}
+                      alt={`Screenshot ${selectedTemplate?.name}`}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    <Camera className="w-4 h-4 text-[#9E7339]" />
+                  )}
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-semibold text-[#1E1B18] flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5 text-[#9E7339] shrink-0" />
+                    <span className="truncate">
+                      Sumber Gambar Mockup:{' '}
+                      {manualScreenshotUrl
+                        ? 'Screenshot Upload Sendiri'
+                        : `Screenshot Asli Tema (${captureView === 'cover' ? 'Sampul' : 'Isi'})`}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-[#665C52]">
+                    {captureError
+                      ? captureError
+                      : capturingScreen
+                        ? 'Sedang menangkap tampilan asli undangan (390×760 Retina)...'
+                        : manualScreenshotUrl
+                          ? 'Gambar screenshot kustom tersimpan di kit dan dipasang otomatis ke semua banner.'
+                          : 'Tangkapan layar asli otomatis dipasang ke semua slide HP. Anda juga bisa menggantinya dengan screenshot HP sendiri.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <input
+                  ref={manualScreenInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadManualScreenshot}
+                  className="hidden"
+                />
+                {!manualScreenshotUrl && (
+                  <div className="inline-flex rounded-lg border border-[#DFD3C1] bg-white p-0.5 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setCaptureView('cover')}
+                      className={`px-2.5 py-1 rounded-md transition-colors ${
+                        captureView === 'cover'
+                          ? 'bg-[#1E1B18] text-[#DFBA74]'
+                          : 'text-[#595047] hover:text-[#1E1B18]'
+                      }`}
+                    >
+                      Sampul
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCaptureView('opened')}
+                      className={`px-2.5 py-1 rounded-md transition-colors ${
+                        captureView === 'opened'
+                          ? 'bg-[#1E1B18] text-[#DFBA74]'
+                          : 'text-[#595047] hover:text-[#1E1B18]'
+                      }`}
+                    >
+                      Isi
+                    </button>
+                  </div>
+                )}
+
+                {!manualScreenshotUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setCaptureNonce((n) => n + 1)}
+                    disabled={capturingScreen}
+                    className="px-2.5 py-1.5 rounded-lg border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-[11px] font-semibold text-[#1E1B18] inline-flex items-center gap-1"
                   >
-                    <div className="relative aspect-square bg-[#EFE7DA] overflow-hidden group">
-                      {previewUrl ? (
-                        <img
-                          src={previewUrl}
-                          alt={spec.label}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[11px] text-[#756B61]">
-                          Memuat slide...
+                    <RefreshCw className={`w-3 h-3 text-[#B8894A] ${capturingScreen ? 'animate-spin' : ''}`} />
+                    <span>Ambil Ulang</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleClearManualScreenshot}
+                    className="px-2.5 py-1.5 rounded-lg border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-[11px] font-semibold text-[#1E1B18] inline-flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3 h-3 text-[#B8894A]" />
+                    <span>Pakai Otomatis</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => manualScreenInputRef.current?.click()}
+                  disabled={uploadingManualScreen}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#B8894A] hover:bg-[#9E7339] disabled:opacity-60 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                >
+                  <Upload className="w-3 h-3" />
+                  <span>{uploadingManualScreen ? 'Mengunggah...' : 'Upload Screenshot'}</span>
+                </button>
+
+                {activeScreenshotUrl && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadRawScreenshot}
+                    title="Unduh file screenshot mentah"
+                    className="p-1.5 rounded-lg border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-[#1E1B18]"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#8E652B]" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* A. Shopee Peningkatan Galeri Foto Slots */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE7DA] pb-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#EE4D2D]">
+                  A. Slot Peningkatan Galeri Foto Shopee (Disarankan)
+                </p>
+                <span className="text-[10.5px] text-[#756B61]">
+                  Slot &ldquo;Coba Virtual&rdquo; khusus produk fashion — lewati untuk undangan digital
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                {MARKETPLACE_SLIDE_SPECS.filter((s) => s.group === 'enhancement').map((spec) => {
+                  const previewUrl = slidePreviews[spec.kind];
+                  return (
+                    <div
+                      key={spec.kind}
+                      className="rounded-xl border border-[#EE4D2D]/30 bg-[#FFFBF8] overflow-hidden flex flex-col justify-between"
+                    >
+                      <div className="relative aspect-square bg-white overflow-hidden border-b border-[#EFE7DA]">
+                        {previewUrl ? (
+                          <img
+                            src={previewUrl}
+                            alt={spec.label}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[11px] text-[#756B61]">
+                            Memuat slide...
+                          </div>
+                        )}
+                        {previewUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setZoomedSlide({
+                                kind: spec.kind,
+                                title: `${spec.label} — ${selectedTemplate?.name}`,
+                                url: previewUrl,
+                              })
+                            }
+                            className="absolute top-2 right-2 p-2 rounded-lg bg-black/65 text-white opacity-90 hover:opacity-100 transition-opacity"
+                            title="Perbesar Preview"
+                          >
+                            <Maximize2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="p-3 space-y-2">
+                        <div>
+                          <span className="inline-block text-[10px] font-bold text-[#C7391D] bg-[#EE4D2D]/10 px-2 py-0.5 rounded mb-1">
+                            Upload ke: {spec.shopeeSlot}
+                          </span>
+                          <p className="text-xs font-semibold text-[#1E1B18] leading-snug">
+                            {spec.label}
+                          </p>
+                          <p className="text-[10.5px] text-[#756B61] leading-snug mt-0.5">
+                            {spec.subtitle}
+                          </p>
                         </div>
-                      )}
-                      {previewUrl && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setZoomedSlide({
-                              kind: spec.kind,
-                              title: `${spec.label} — ${selectedTemplate?.name}`,
-                              url: previewUrl,
-                            })
-                          }
-                          className="absolute top-2 right-2 p-2 rounded-lg bg-black/65 text-white opacity-90 hover:opacity-100 transition-opacity"
-                          title="Perbesar Preview"
+                          onClick={() => handleDownloadSingleSlide(spec.kind, spec.fileName)}
+                          className="w-full py-1.5 px-2.5 rounded-lg bg-[#EE4D2D] hover:bg-[#D63F20] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
                         >
-                          <Maximize2 className="w-3.5 h-3.5" />
+                          <Download className="w-3 h-3" />
+                          <span>Unduh PNG</span>
                         </button>
-                      )}
-                    </div>
-
-                    <div className="p-3 space-y-2">
-                      <div>
-                        <p className="text-xs font-semibold text-[#1E1B18] leading-snug">
-                          {spec.label}
-                        </p>
-                        <p className="text-[10.5px] text-[#756B61] leading-snug mt-0.5">
-                          {spec.subtitle}
-                        </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadSingleSlide(spec.kind, spec.fileName)}
-                        className="w-full py-1.5 px-2.5 rounded-lg bg-[#1E1B18] hover:bg-[#322C27] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
-                      >
-                        <Download className="w-3 h-3 text-[#DFBA74]" />
-                        <span>Unduh PNG</span>
-                      </button>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
+
+            {/* B. Standard Cover & Gallery Slides */}
+            <div className="space-y-3 pt-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#8E652B] border-b border-[#EFE7DA] pb-2">
+                B. Cover Produk &amp; Slot &ldquo;Foto Lainnya&rdquo;
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {MARKETPLACE_SLIDE_SPECS.filter((s) => s.group === 'gallery').map((spec) => {
+                  const previewUrl = slidePreviews[spec.kind];
+                  return (
+                    <div
+                      key={spec.kind}
+                      className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] overflow-hidden flex flex-col justify-between"
+                    >
+                      <div className="relative aspect-square bg-[#EFE7DA] overflow-hidden group">
+                        {previewUrl ? (
+                          <img
+                            src={previewUrl}
+                            alt={spec.label}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[11px] text-[#756B61]">
+                            Memuat slide...
+                          </div>
+                        )}
+                        {previewUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setZoomedSlide({
+                                kind: spec.kind,
+                                title: `${spec.label} — ${selectedTemplate?.name}`,
+                                url: previewUrl,
+                              })
+                            }
+                            className="absolute top-2 right-2 p-2 rounded-lg bg-black/65 text-white opacity-90 hover:opacity-100 transition-opacity"
+                            title="Perbesar Preview"
+                          >
+                            <Maximize2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="p-3 space-y-2">
+                        <div>
+                          <p className="text-xs font-semibold text-[#1E1B18] leading-snug">
+                            {spec.label}
+                          </p>
+                          <p className="text-[10.5px] text-[#756B61] leading-snug mt-0.5">
+                            {spec.subtitle}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSingleSlide(spec.kind, spec.fileName)}
+                          className="w-full py-1.5 px-2.5 rounded-lg bg-[#1E1B18] hover:bg-[#322C27] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                        >
+                          <Download className="w-3 h-3 text-[#DFBA74]" />
+                          <span>Unduh PNG</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Quick Prefilled Buyer Order Form Link */}
+            {selectedTemplate && (
+              <div className="rounded-xl border border-[#DFC9A4] bg-[#FAF4E8] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-[#8E652B] uppercase tracking-wider">
+                    Link Form Order Pembeli ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'}) — Kirim via Chat Setelah Checkout
+                  </p>
+                  <p className="text-xs text-[#24201C] font-mono break-all mt-0.5">
+                    {`https://${siteDomain}/form-order?template=${encodeURIComponent(selectedTemplate.id)}&channel=${platform}`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopyText(
+                      'order_link',
+                      `https://${siteDomain}/form-order?template=${encodeURIComponent(selectedTemplate.id)}&channel=${platform}`
+                    )
+                  }
+                  className="px-3.5 py-2 rounded-lg bg-[#1E1B18] hover:bg-[#322C27] text-[#DFBA74] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                >
+                  {copiedKey === 'order_link' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" /> Tersalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" /> Salin Link Form
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </section>
 
           {/* 3. Custom Extra Files per Template */}
@@ -1247,6 +1733,29 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
               </button>
             </div>
             <img src={zoomedSlide.url} alt={zoomedSlide.title} className="w-full h-auto" />
+          </div>
+        </div>
+      )}
+      {/* Hidden Off-Screen Real Template Capture Stage (390x760 mobile viewport) */}
+      {selectedTemplate && !manualScreenshotUrl && (
+        <div
+          aria-hidden="true"
+          className="fixed -left-[9999px] top-0 pointer-events-none select-none overflow-hidden"
+          style={{ width: `${CAPTURE_WIDTH}px`, height: `${CAPTURE_HEIGHT}px` }}
+        >
+          <div
+            ref={captureNodeRef}
+            className="em-capture-freeze w-full h-full overflow-hidden bg-white"
+            style={{ width: `${CAPTURE_WIDTH}px`, height: `${CAPTURE_HEIGHT}px` }}
+          >
+            <InvitationRenderer
+              key={`kit-cap-${selectedTemplate.id}-${captureView}-${captureNonce}`}
+              invitation={captureInvitation}
+              template={selectedTemplate}
+              guestName="Nama Tamu"
+              mode="preview"
+              startOpened={captureView === 'opened'}
+            />
           </div>
         </div>
       )}

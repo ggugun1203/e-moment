@@ -463,6 +463,56 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidOrderSubmission(data) {
+      return data.keys().hasAll(['id', 'orderNumber', 'channel', 'packageName', 'buyerWhatsapp', 'templateId', 'templateName', 'groomName', 'groomFullName', 'brideName', 'brideFullName', 'weddingDateIso', 'ceremonyDate', 'ceremonyTime', 'ceremonyVenue', 'ceremonyAddress', 'giftAccounts', 'loveStory', 'galleryPhotos', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'orderNumber', 'channel', 'packageName', 'buyerWhatsapp', 'buyerEmail', 'templateId', 'templateName', 'desiredSlug', 'groomName', 'groomFullName', 'groomFather', 'groomMother', 'groomInstagram', 'brideName', 'brideFullName', 'brideFather', 'brideMother', 'brideInstagram', 'weddingDateIso', 'ceremonyDate', 'ceremonyTime', 'ceremonyVenue', 'ceremonyAddress', 'receptionDate', 'receptionTime', 'receptionVenue', 'receptionAddress', 'mapsUrl', 'openingQuote', 'musicRequest', 'giftAccounts', 'loveStory', 'coverPhoto', 'groomPhoto', 'bridePhoto', 'galleryPhotos', 'photoDriveLink', 'notes', 'status', 'adminNote', 'linkedInvitationId', 'linkedSlug', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.orderNumber is string && data.orderNumber.size() >= 2 && data.orderNumber.size() <= 80
+        && data.channel in ['shopee', 'tokopedia', 'whatsapp', 'other']
+        && data.packageName is string && data.packageName.size() >= 2 && data.packageName.size() <= 80
+        && data.buyerWhatsapp is string && data.buyerWhatsapp.size() >= 6 && data.buyerWhatsapp.size() <= 32
+        && isValidOptionalString(data, 'buyerEmail', 160)
+        && isValidId(data.templateId)
+        && data.templateName is string && data.templateName.size() >= 2 && data.templateName.size() <= 140
+        && isValidOptionalString(data, 'desiredSlug', 80)
+        && data.groomName is string && data.groomName.size() >= 1 && data.groomName.size() <= 60
+        && data.groomFullName is string && data.groomFullName.size() >= 1 && data.groomFullName.size() <= 140
+        && isValidOptionalString(data, 'groomFather', 120)
+        && isValidOptionalString(data, 'groomMother', 120)
+        && isValidOptionalString(data, 'groomInstagram', 80)
+        && data.brideName is string && data.brideName.size() >= 1 && data.brideName.size() <= 60
+        && data.brideFullName is string && data.brideFullName.size() >= 1 && data.brideFullName.size() <= 140
+        && isValidOptionalString(data, 'brideFather', 120)
+        && isValidOptionalString(data, 'brideMother', 120)
+        && isValidOptionalString(data, 'brideInstagram', 80)
+        && data.weddingDateIso is string && data.weddingDateIso.size() >= 8 && data.weddingDateIso.size() <= 40
+        && data.ceremonyDate is string && data.ceremonyDate.size() >= 2 && data.ceremonyDate.size() <= 100
+        && data.ceremonyTime is string && data.ceremonyTime.size() >= 2 && data.ceremonyTime.size() <= 80
+        && data.ceremonyVenue is string && data.ceremonyVenue.size() >= 2 && data.ceremonyVenue.size() <= 160
+        && data.ceremonyAddress is string && data.ceremonyAddress.size() >= 4 && data.ceremonyAddress.size() <= 400
+        && isValidOptionalString(data, 'receptionDate', 100)
+        && isValidOptionalString(data, 'receptionTime', 80)
+        && isValidOptionalString(data, 'receptionVenue', 160)
+        && isValidOptionalString(data, 'receptionAddress', 400)
+        && isValidOptionalString(data, 'mapsUrl', 600)
+        && isValidOptionalString(data, 'openingQuote', 800)
+        && isValidOptionalString(data, 'musicRequest', 160)
+        && data.giftAccounts is list && data.giftAccounts.size() <= 3 && (data.giftAccounts.size() == 0 || data.giftAccounts[0] is map)
+        && data.loveStory is list && data.loveStory.size() <= 6 && (data.loveStory.size() == 0 || data.loveStory[0] is map)
+        && isValidOptionalString(data, 'coverPhoto', 600)
+        && isValidOptionalString(data, 'groomPhoto', 600)
+        && isValidOptionalString(data, 'bridePhoto', 600)
+        && data.galleryPhotos is list && data.galleryPhotos.size() <= 8 && (data.galleryPhotos.size() == 0 || data.galleryPhotos[0] is string)
+        && isValidOptionalString(data, 'photoDriveLink', 600)
+        && isValidOptionalString(data, 'notes', 1200)
+        && data.status in ['new', 'processing', 'preview_sent', 'completed', 'cancelled']
+        && isValidOptionalString(data, 'adminNote', 600)
+        && isValidOptionalString(data, 'linkedInvitationId', 128)
+        && isValidOptionalString(data, 'linkedSlug', 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ==================== COLLECTION RULES ====================
 
     match /test/connection {
@@ -1014,6 +1064,27 @@ service cloud.firestore {
             && incoming().engagedViews <= existing().views)
         );
       allow delete: if isValidId(statId) && isAdmin();
+    }
+
+    match /orderSubmissions/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrderSubmission(incoming())
+        && incoming().id == orderId
+        && incoming().status == 'new'
+        && (!('adminNote' in incoming()) || incoming().adminNote == '')
+        && (!('linkedInvitationId' in incoming()) || incoming().linkedInvitationId == '')
+        && (!('linkedSlug' in incoming()) || incoming().linkedSlug == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isAdmin()
+        && isValidOrderSubmission(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'linkedInvitationId', 'linkedSlug', 'updatedAt']);
+      allow delete: if isValidId(orderId) && isAdmin();
     }
   }
 }

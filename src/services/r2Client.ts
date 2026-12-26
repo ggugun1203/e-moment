@@ -172,3 +172,45 @@ export async function uploadImageToR2(
     fileSizeBytes: data.fileSizeBytes || blob.size,
   };
 }
+
+export async function uploadOrderImageToR2(
+  input: File | Blob | string,
+  options?: { filename?: string; orderRef?: string }
+): Promise<R2UploadImageResponse> {
+  const blob = typeof input === 'string' ? dataUrlToBlob(input) : input;
+  const contentType =
+    blob.type && /^image\/(jpeg|jpg|png|webp)$/i.test(blob.type) ? blob.type : 'image/jpeg';
+  const defaultExt = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg';
+  const filename = (
+    options?.filename || (input instanceof File ? input.name : `foto-order.${defaultExt}`)
+  ).trim();
+  const orderRef = (options?.orderRef || 'order').trim().slice(0, 48);
+
+  const res = await fetch('/api/orders/upload-image', {
+    method: 'POST',
+    headers: {
+      'Content-Type': contentType,
+      'X-Image-Filename': encodeURIComponent(filename),
+      'X-Order-Ref': encodeURIComponent(orderRef),
+    },
+    body: blob,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Partial<R2UploadImageResponse> & {
+    error?: string;
+  };
+
+  if (!res.ok || !data.imageUrl || !data.r2Key) {
+    throw new Error(
+      data.error || `Gagal mengunggah foto (${res.status}). Anda bisa tempel tautan Google Drive.`
+    );
+  }
+
+  return {
+    r2Key: data.r2Key,
+    imageUrl: data.imageUrl,
+    mimeType: data.mimeType || contentType,
+    fileSizeBytes: data.fileSizeBytes || blob.size,
+  };
+}
+

@@ -798,3 +798,116 @@ export async function handleR2UploadImage(params: {
     };
   }
 }
+
+const MAX_ORDER_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
+
+/**
+ * Public upload endpoint for /form-order buyer photos (Shopee/Tokopedia buyers
+ * who are not signed into Google). Strictly validates JPEG/PNG/WebP magic bytes,
+ * caps file size at 2 MB, and stores under an isolated order-uploads/ prefix
+ * with unique random filenames so existing assets can never be overwritten.
+ */
+export async function handleR2UploadOrderImage(params: {
+  orderRefHeader?: string;
+  contentTypeHeader?: string;
+  filenameHeader?: string;
+  body: unknown;
+}): Promise<{ status: number; body: Record<string, unknown> }> {
+  const config = getR2Config();
+  if (!config) {
+    return {
+      status: 503,
+      body: {
+        error: 'Penyimpanan foto sementara belum tersedia. Anda dapat melampirkan tautan Google Drive sebagai alternatif.',
+      },
+    };
+  }
+
+  const imageBytes = toExactUint8Array(params.body);
+  if (!imageBytes) {
+    return { status: 400, body: { error: 'Data foto tidak diterima oleh server.' } };
+  }
+  if (imageBytes.byteLength < MIN_IMAGE_BYTES) {
+    return { status: 400, body: { error: 'File foto kosong atau terlalu kecil.' } };
+  }
+  if (imageBytes.byteLength > MAX_ORDER_IMAGE_BYTES) {
+    return { status: 413, body: { error: 'Ukuran foto melebihi batas maksimal 2 MB setelah kompresi.' } };
+  }
+
+  const detectedExt = detectImageFormatFromBytes(imageBytes);
+  if (!detectedExt) {
+    return {
+      status: 400,
+      body: { error: 'Format foto tidak valid. Gunakan JPG, PNG, atau WebP asli.' },
+    };
+  }
+
+  const originalName = decodeHeaderValue(params.filenameHeader);
+  const rawMime = (params.contentTypeHeader || '').split(';')[0].trim().toLowerCase();
+  const extFromName = (originalName.toLowerCase().match(/\.([a-z0-9]{2,5})$/) || [])[1] || '';
+  const extFromMime = IMAGE_EXT_BY_MIME[rawMime] || '';
+  if (
+    (extFromName && !ALLOWED_IMAGE_EXT.has(extFromName)) ||
+    (extFromMime && !ALLOWED_IMAGE_EXT.has(extFromMime))
+  ) {
+    return {
+      status: 400,
+      body: { error: 'Format foto harus JPG, PNG, atau WebP.' },
+    };
+  }
+
+  const rawRef = decodeHeaderValue(params.orderRefHeader);
+  const safeRef = slugifyAudioName(rawRef || 'order').slice(0, 32) || 'order';
+  const slug = slugifyAudioName(originalName || 'foto').slice(0, 28) || 'foto';
+  const rand = randomHex(5);
+  const contentType = IMAGE_MIME_BY_EXT[detectedExt] || 'image/jpeg';
+  const objectKey = `order-uploads/${safeRef}/${slug}-${Date.now().toString(36)}-${rand}.${detectedExt}`;
+
+  const payloadHash = await sha256Hex(imageBytes);
+  const signed = await signR2Request({
+    config,
+    method: 'PUT',
+    objectKey,
+    payloadHash,
+    contentType,
+    cacheControl: 'public, max-age=31536000, immutable',
+  });
+
+  try {
+    const r2Res = await fetch(signed.url, {
+      method: 'PUT',
+      headers: {
+        ...signed.headers,
+        'Content-Length': String(imageBytes.byteLength),
+      },
+      body: imageBytes,
+    });
+
+    if (!r2Res.ok) {
+      const errText = (await r2Res.text().catch(() => '')).slice(0, 200);
+      console.error('R2 order image PUT failed:', r2Res.status, errText);
+      return {
+        status: 502,
+        body: { error: 'Gagal menyimpan foto pesanan. Silakan coba lagi atau lampirkan link Google Drive.' },
+      };
+    }
+
+    const publicUrl = `${config.publicUrl}/${objectKey}`;
+    return {
+      status: 201,
+      body: {
+        r2Key: objectKey,
+        imageUrl: publicUrl,
+        mimeType: contentType,
+        fileSizeBytes: imageBytes.byteLength,
+      },
+    };
+  } catch (err) {
+    console.error('R2 order image upload error:', err);
+    return {
+      status: 502,
+      body: { error: 'Koneksi penyimpanan foto sedang sibuk. Silakan coba lagi.' },
+    };
+  }
+}
+

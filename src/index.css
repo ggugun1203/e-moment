@@ -1708,3 +1708,38 @@
   }
 }
 
+/* Scoped settled-frame freeze used when capturing real theme screenshots for Marketplace Kit */
+.em-capture-freeze,
+.em-capture-freeze * {
+  animation-duration: 0.001s !important;
+  animation-delay: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+.em-capture-freeze .kr-splash-up,
+.em-capture-freeze .lm-splash-1,
+.em-capture-freeze .lm-splash-2,
+.em-capture-freeze .lm-splash-3,
+.em-capture-freeze .lm-splash-4,
+.em-capture-freeze .em-splash-up,
+.em-capture-freeze .em-splash-down,
+.em-capture-freeze .em-splash-left,
+.em-capture-freeze .em-splash-right,
+.em-capture-freeze .em-splash-zoom,
+.em-capture-freeze .em-splash-clip,
+.em-capture-freeze .em-splash-tilt,
+.em-capture-freeze .em-splash-draw-x,
+.em-capture-freeze .kr-reveal,
+.em-capture-freeze .kr-line-draw,
+.em-capture-freeze .kr-thread-draw,
+.em-capture-freeze .lm-reveal,
+.em-capture-freeze [data-em-reveal] {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  clip-path: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+
+

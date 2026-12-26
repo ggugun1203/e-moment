@@ -67,6 +67,7 @@ import { PublicBlogPage } from './pages/BlogPages';
 import { PublicLegalPage } from './pages/LegalPages';
 import { PublicInvitationPage } from './pages/PublicInvitationPage';
 import { GiymicPricelistPage } from './pages/GiymicPricelistPage';
+import { OrderFormPage } from './pages/OrderFormPage';
 import { isValidLegalSlug, LegalSlug } from './data/legalDocs';
 import { DashboardOverview } from './components/dashboard/DashboardOverview';
 import { TemplateGalleryView } from './components/templates/TemplateGalleryView';
@@ -169,6 +170,11 @@ function parsePricelistRoute(): boolean {
   return /^\/giymic(?:\/pricelist)?\/?$/i.test(window.location.pathname);
 }
 
+function parseOrderFormRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  return /^\/(?:form-order|order-form|form-undangan)\/?$/i.test(window.location.pathname);
+}
+
 function AppInner() {
   const [publicRoute, setPublicRoute] = useState<{ slug: string; guestName?: string } | null>(
     parsePublicRoute
@@ -176,6 +182,7 @@ function AppInner() {
   const [blogRoute, setBlogRoute] = useState<{ slug?: string } | null>(parseBlogRoute);
   const [legalRoute, setLegalRoute] = useState<LegalSlug | null>(parseLegalRoute);
   const [pricelistRoute, setPricelistRoute] = useState<boolean>(parsePricelistRoute);
+  const [orderFormRoute, setOrderFormRoute] = useState<boolean>(parseOrderFormRoute);
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [showAuthScreen, setShowAuthScreen] = useState(false);
@@ -251,6 +258,7 @@ function AppInner() {
       setBlogRoute(parseBlogRoute());
       setLegalRoute(parseLegalRoute());
       setPricelistRoute(parsePricelistRoute());
+      setOrderFormRoute(parseOrderFormRoute());
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -513,6 +521,20 @@ function AppInner() {
         slug={publicRoute.slug}
         guestName={publicRoute.guestName}
         onBackToApp={exitPublicRoute}
+      />
+    );
+  }
+
+  // 1.5. Standalone Public Marketplace Buyer Order Form (/form-order)
+  if (orderFormRoute) {
+    return (
+      <OrderFormPage
+        templates={templates}
+        onBackHome={() => {
+          window.history.pushState({}, '', '/');
+          setOrderFormRoute(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
     );
   }

@@ -22,6 +22,7 @@ import {
   ScrollText,
   Search,
   Shield,
+  ShoppingBag,
   Tag,
   Users,
   X,
@@ -86,6 +87,7 @@ import { AdminPromoVideoStudio } from './AdminPromoVideoStudio';
 import { AdminBlogManager } from './AdminBlogManager';
 import { AdminMusicLibrary } from './AdminMusicLibrary';
 import { AdminPricelistManager } from './AdminPricelistManager';
+import { AdminOrderSubmissionsModule } from './AdminOrderSubmissionsModule';
 import { LuxuryLoader } from '../ui/LuxuryLoader';
 
 interface SuperAdminShellProps {
@@ -101,6 +103,7 @@ const ADMIN_NAV_ITEMS: Array<{ id: AdminNavSection; label: string; icon: React.C
   { id: 'admin-dashboard', label: 'Dasbor Admin', icon: LayoutDashboard },
   { id: 'admin-users', label: 'Manajemen Pengguna', icon: Users },
   { id: 'admin-invitations', label: 'Manajemen Undangan', icon: Heart },
+  { id: 'admin-orders', label: 'Form Order & Pesanan', icon: ShoppingBag },
   { id: 'admin-templates', label: 'Manajemen Template', icon: Layers },
   { id: 'admin-pricelist', label: 'Pricelist Giymic Potret', icon: Camera },
   { id: 'admin-promo-video', label: 'Studio Iklan & Kit Promo', icon: Film },
@@ -329,6 +332,14 @@ export const SuperAdminShell: React.FC<SuperAdminShellProps> = ({
                   invitations={invitations}
                   onOpenPublicSlug={onOpenPublicSlug}
                   onRefresh={loadAll}
+                />
+              )}
+              {section === 'admin-orders' && (
+                <AdminOrderSubmissionsModule
+                  actor={user}
+                  platformSettings={settings}
+                  onOpenPublicSlug={onOpenPublicSlug}
+                  onRefreshParent={loadAll}
                 />
               )}
               {section === 'admin-templates' && (

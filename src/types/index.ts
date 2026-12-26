@@ -749,6 +749,7 @@ export type AdminNavSection =
   | 'admin-music'
   | 'admin-pricelist'
   | 'admin-media'
+  | 'admin-orders'
   | 'admin-support'
   | 'admin-logs'
   | 'admin-roles';
@@ -889,4 +890,73 @@ export interface BlogAnalyticsDailyDoc {
   deviceDesktop: number;
   updatedAt?: string;
 }
+
+export type OrderSubmissionChannel = 'shopee' | 'tokopedia' | 'whatsapp' | 'other';
+export type OrderSubmissionStatus =
+  | 'new'
+  | 'processing'
+  | 'preview_sent'
+  | 'completed'
+  | 'cancelled';
+
+export interface OrderSubmissionGiftAccount {
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+}
+
+export interface OrderSubmissionStoryItem {
+  year: string;
+  title: string;
+  description: string;
+}
+
+export interface OrderSubmissionDoc {
+  id: string;
+  orderNumber: string;
+  channel: OrderSubmissionChannel;
+  packageName: string;
+  buyerWhatsapp: string;
+  buyerEmail?: string;
+  templateId: string;
+  templateName: string;
+  desiredSlug?: string;
+  groomName: string;
+  groomFullName: string;
+  groomFather?: string;
+  groomMother?: string;
+  groomInstagram?: string;
+  brideName: string;
+  brideFullName: string;
+  brideFather?: string;
+  brideMother?: string;
+  brideInstagram?: string;
+  weddingDateIso: string; // YYYY-MM-DDTHH:mm
+  ceremonyDate: string;
+  ceremonyTime: string;
+  ceremonyVenue: string;
+  ceremonyAddress: string;
+  receptionDate?: string;
+  receptionTime?: string;
+  receptionVenue?: string;
+  receptionAddress?: string;
+  mapsUrl?: string;
+  openingQuote?: string;
+  musicRequest?: string;
+  giftAccounts: OrderSubmissionGiftAccount[];
+  loveStory: OrderSubmissionStoryItem[];
+  coverPhoto?: string;
+  groomPhoto?: string;
+  bridePhoto?: string;
+  galleryPhotos: string[];
+  photoDriveLink?: string;
+  notes?: string;
+  status: OrderSubmissionStatus;
+  adminNote?: string;
+  linkedInvitationId?: string;
+  linkedSlug?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 

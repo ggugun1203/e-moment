@@ -488,6 +488,59 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "dateKey", "slug", "title", "category", "views", "engagedViews", "organicSearch", "social", "direct", "referral", "deviceMobile", "deviceDesktop", "updatedAt"]
+    },
+    "OrderSubmission": {
+      "title": "OrderSubmission",
+      "description": "Publicly submittable buyer order form data from Shopee/Tokopedia/WhatsApp with admin-only read/update access to protect buyer PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 80 },
+        "channel": { "type": "string", "enum": ["shopee", "tokopedia", "whatsapp", "other"] },
+        "packageName": { "type": "string", "maxLength": 80 },
+        "buyerWhatsapp": { "type": "string", "maxLength": 32 },
+        "buyerEmail": { "type": "string", "maxLength": 160 },
+        "templateId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "templateName": { "type": "string", "maxLength": 140 },
+        "desiredSlug": { "type": "string", "maxLength": 80 },
+        "groomName": { "type": "string", "maxLength": 60 },
+        "groomFullName": { "type": "string", "maxLength": 140 },
+        "groomFather": { "type": "string", "maxLength": 120 },
+        "groomMother": { "type": "string", "maxLength": 120 },
+        "groomInstagram": { "type": "string", "maxLength": 80 },
+        "brideName": { "type": "string", "maxLength": 60 },
+        "brideFullName": { "type": "string", "maxLength": 140 },
+        "brideFather": { "type": "string", "maxLength": 120 },
+        "brideMother": { "type": "string", "maxLength": 120 },
+        "brideInstagram": { "type": "string", "maxLength": 80 },
+        "weddingDateIso": { "type": "string", "maxLength": 40 },
+        "ceremonyDate": { "type": "string", "maxLength": 100 },
+        "ceremonyTime": { "type": "string", "maxLength": 80 },
+        "ceremonyVenue": { "type": "string", "maxLength": 160 },
+        "ceremonyAddress": { "type": "string", "maxLength": 400 },
+        "receptionDate": { "type": "string", "maxLength": 100 },
+        "receptionTime": { "type": "string", "maxLength": 80 },
+        "receptionVenue": { "type": "string", "maxLength": 160 },
+        "receptionAddress": { "type": "string", "maxLength": 400 },
+        "mapsUrl": { "type": "string", "maxLength": 600 },
+        "openingQuote": { "type": "string", "maxLength": 800 },
+        "musicRequest": { "type": "string", "maxLength": 160 },
+        "giftAccounts": { "type": "array", "description": "Up to 3 gift bank/e-wallet accounts." },
+        "loveStory": { "type": "array", "description": "Up to 6 love story chapters." },
+        "coverPhoto": { "type": "string", "maxLength": 600 },
+        "groomPhoto": { "type": "string", "maxLength": 600 },
+        "bridePhoto": { "type": "string", "maxLength": 600 },
+        "galleryPhotos": { "type": "array", "description": "Up to 8 R2/URL gallery photos." },
+        "photoDriveLink": { "type": "string", "maxLength": 600 },
+        "notes": { "type": "string", "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["new", "processing", "preview_sent", "completed", "cancelled"] },
+        "adminNote": { "type": "string", "maxLength": 600 },
+        "linkedInvitationId": { "type": "string", "maxLength": 128 },
+        "linkedSlug": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderNumber", "channel", "packageName", "buyerWhatsapp", "templateId", "templateName", "groomName", "groomFullName", "brideName", "brideFullName", "weddingDateIso", "ceremonyDate", "ceremonyTime", "ceremonyVenue", "ceremonyAddress", "giftAccounts", "loveStory", "galleryPhotos", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -590,6 +643,10 @@
     "/blogAnalyticsDaily/{statId}": {
       "schema": { "$ref": "#/entities/BlogAnalyticsDaily" },
       "description": "Daily non-PII blog article visitor counters writable via strict +1 increments and readable exclusively by admins."
+    },
+    "/orderSubmissions/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderSubmission" },
+      "description": "Publicly submittable buyer order forms from Shopee/Tokopedia/WhatsApp with strict admin-only read/update/delete access."
     }
   }
 }

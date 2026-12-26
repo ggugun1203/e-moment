@@ -37,6 +37,7 @@ import {
   handleR2DeleteAudio,
   handleR2UploadAudio,
   handleR2UploadImage,
+  handleR2UploadOrderImage,
 } from '../server/r2Storage';
 
 interface WorkerEnv extends Record<string, unknown> {
@@ -197,6 +198,21 @@ async function handleApiRequest(request: Request, url: URL): Promise<Response> {
       const bytes = new Uint8Array(await request.arrayBuffer());
       const res = await handleR2UploadImage({
         authHeader: request.headers.get('authorization') || undefined,
+        contentTypeHeader: request.headers.get('content-type') || undefined,
+        filenameHeader: request.headers.get('x-image-filename') || undefined,
+        body: bytes,
+      });
+      return jsonResponse(res.status, res.body);
+    }
+
+    if (method === 'POST' && route === '/orders/upload-image') {
+      const contentLength = Number(request.headers.get('content-length') || 0);
+      if (contentLength > 3 * 1024 * 1024) {
+        return jsonResponse(413, { error: 'Ukuran foto melebihi batas maksimal 2 MB.' });
+      }
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      const res = await handleR2UploadOrderImage({
+        orderRefHeader: request.headers.get('x-order-ref') || undefined,
         contentTypeHeader: request.headers.get('content-type') || undefined,
         filenameHeader: request.headers.get('x-image-filename') || undefined,
         body: bytes,

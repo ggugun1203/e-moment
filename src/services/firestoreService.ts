@@ -48,6 +48,11 @@ import {
   MediaAssetDoc,
   MusicTrackCategory,
   MusicTrackDoc,
+  OrderSubmissionChannel,
+  OrderSubmissionDoc,
+  OrderSubmissionGiftAccount,
+  OrderSubmissionStatus,
+  OrderSubmissionStoryItem,
   PaymentDoc,
   PlatformSettingDoc,
   RsvpDoc,
@@ -2296,3 +2301,301 @@ export async function adminDeleteMarketplaceKit(templateId: string): Promise<voi
     handleFirestoreError(error, OperationType.DELETE, `marketplaceKits/${safeId}`);
   }
 }
+
+// ==================== MARKETPLACE ORDER SUBMISSIONS (/form-order) ====================
+
+export interface SubmitOrderFormInput {
+  orderNumber: string;
+  channel: OrderSubmissionChannel;
+  packageName: string;
+  buyerWhatsapp: string;
+  buyerEmail?: string;
+  templateId: string;
+  templateName: string;
+  desiredSlug?: string;
+  groomName: string;
+  groomFullName: string;
+  groomFather?: string;
+  groomMother?: string;
+  groomInstagram?: string;
+  brideName: string;
+  brideFullName: string;
+  brideFather?: string;
+  brideMother?: string;
+  brideInstagram?: string;
+  weddingDateIso: string;
+  ceremonyDate: string;
+  ceremonyTime: string;
+  ceremonyVenue: string;
+  ceremonyAddress: string;
+  receptionDate?: string;
+  receptionTime?: string;
+  receptionVenue?: string;
+  receptionAddress?: string;
+  mapsUrl?: string;
+  openingQuote?: string;
+  musicRequest?: string;
+  giftAccounts?: OrderSubmissionGiftAccount[];
+  loveStory?: OrderSubmissionStoryItem[];
+  coverPhoto?: string;
+  groomPhoto?: string;
+  bridePhoto?: string;
+  galleryPhotos?: string[];
+  photoDriveLink?: string;
+  notes?: string;
+}
+
+function sanitizeOptionalUrl(raw?: string): string {
+  const trimmed = (raw || '').trim().slice(0, 600);
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) return trimmed;
+  return '';
+}
+
+export async function submitOrderForm(input: SubmitOrderFormInput): Promise<OrderSubmissionDoc> {
+  const id = makeId('ord');
+  const safeTemplateId = (input.templateId || 'tpl-classic-ivory')
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 128) || 'tpl-classic-ivory';
+
+  const cleanGifts = (input.giftAccounts || [])
+    .map((g) => ({
+      bankName: (g.bankName || '').trim().slice(0, 60),
+      accountNumber: (g.accountNumber || '').trim().slice(0, 60),
+      accountHolder: (g.accountHolder || '').trim().slice(0, 100),
+    }))
+    .filter((g) => g.bankName && g.accountNumber)
+    .slice(0, 3);
+
+  const cleanStories = (input.loveStory || [])
+    .map((s) => ({
+      year: (s.year || '').trim().slice(0, 24),
+      title: (s.title || '').trim().slice(0, 100),
+      description: (s.description || '').trim().slice(0, 400),
+    }))
+    .filter((s) => s.title || s.description)
+    .slice(0, 6);
+
+  const cleanGallery = (input.galleryPhotos || [])
+    .map((u) => sanitizeOptionalUrl(u))
+    .filter(Boolean)
+    .slice(0, 8);
+
+  const payload = {
+    id,
+    orderNumber: (input.orderNumber || '').trim().slice(0, 80),
+    channel: input.channel,
+    packageName: (input.packageName || 'Reguler').trim().slice(0, 80),
+    buyerWhatsapp: (input.buyerWhatsapp || '').trim().slice(0, 32),
+    buyerEmail: (input.buyerEmail || '').trim().slice(0, 160),
+    templateId: safeTemplateId,
+    templateName: (input.templateName || 'Template Pilihan').trim().slice(0, 140),
+    desiredSlug: input.desiredSlug ? sanitizeSlug(input.desiredSlug).slice(0, 80) : '',
+    groomName: (input.groomName || '').trim().slice(0, 60),
+    groomFullName: (input.groomFullName || '').trim().slice(0, 140),
+    groomFather: (input.groomFather || '').trim().slice(0, 120),
+    groomMother: (input.groomMother || '').trim().slice(0, 120),
+    groomInstagram: (input.groomInstagram || '').trim().slice(0, 80),
+    brideName: (input.brideName || '').trim().slice(0, 60),
+    brideFullName: (input.brideFullName || '').trim().slice(0, 140),
+    brideFather: (input.brideFather || '').trim().slice(0, 120),
+    brideMother: (input.brideMother || '').trim().slice(0, 120),
+    brideInstagram: (input.brideInstagram || '').trim().slice(0, 80),
+    weddingDateIso: (input.weddingDateIso || '').trim().slice(0, 40),
+    ceremonyDate: (input.ceremonyDate || '').trim().slice(0, 100),
+    ceremonyTime: (input.ceremonyTime || '').trim().slice(0, 80),
+    ceremonyVenue: (input.ceremonyVenue || '').trim().slice(0, 160),
+    ceremonyAddress: (input.ceremonyAddress || '').trim().slice(0, 400),
+    receptionDate: (input.receptionDate || '').trim().slice(0, 100),
+    receptionTime: (input.receptionTime || '').trim().slice(0, 80),
+    receptionVenue: (input.receptionVenue || '').trim().slice(0, 160),
+    receptionAddress: (input.receptionAddress || '').trim().slice(0, 400),
+    mapsUrl: sanitizeOptionalUrl(input.mapsUrl),
+    openingQuote: (input.openingQuote || '').trim().slice(0, 800),
+    musicRequest: (input.musicRequest || '').trim().slice(0, 160),
+    giftAccounts: cleanGifts,
+    loveStory: cleanStories,
+    coverPhoto: sanitizeOptionalUrl(input.coverPhoto),
+    groomPhoto: sanitizeOptionalUrl(input.groomPhoto),
+    bridePhoto: sanitizeOptionalUrl(input.bridePhoto),
+    galleryPhotos: cleanGallery,
+    photoDriveLink: sanitizeOptionalUrl(input.photoDriveLink),
+    notes: (input.notes || '').trim().slice(0, 1200),
+    status: 'new' as OrderSubmissionStatus,
+    adminNote: '',
+    linkedInvitationId: '',
+    linkedSlug: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'orderSubmissions', id), payload);
+    return {
+      ...payload,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `orderSubmissions/${id}`);
+  }
+}
+
+export async function adminFetchOrderSubmissions(): Promise<OrderSubmissionDoc[]> {
+  try {
+    const q = query(
+      collection(db, 'orderSubmissions'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as OrderSubmissionDoc);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'orderSubmissions');
+  }
+}
+
+export async function adminUpdateOrderSubmissionStatus(
+  orderId: string,
+  updates: {
+    status: OrderSubmissionStatus;
+    adminNote?: string;
+    linkedInvitationId?: string;
+    linkedSlug?: string;
+  }
+): Promise<void> {
+  const safeId = orderId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  const payload: Record<string, unknown> = {
+    status: updates.status,
+    updatedAt: serverTimestamp(),
+  };
+  if (updates.adminNote !== undefined) {
+    payload.adminNote = updates.adminNote.trim().slice(0, 600);
+  }
+  if (updates.linkedInvitationId !== undefined) {
+    payload.linkedInvitationId = updates.linkedInvitationId.trim().slice(0, 128);
+  }
+  if (updates.linkedSlug !== undefined) {
+    payload.linkedSlug = updates.linkedSlug.trim().slice(0, 80);
+  }
+  try {
+    await updateDoc(doc(db, 'orderSubmissions', safeId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orderSubmissions/${safeId}`);
+  }
+}
+
+export async function adminDeleteOrderSubmission(orderId: string): Promise<void> {
+  const safeId = orderId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  try {
+    await deleteDoc(doc(db, 'orderSubmissions', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `orderSubmissions/${safeId}`);
+  }
+}
+
+export async function adminCreateInvitationFromOrder(
+  order: OrderSubmissionDoc,
+  ownerId: string
+): Promise<InvitationDoc> {
+  const invId = makeId('inv');
+  const rawSlug =
+    order.desiredSlug?.trim() || `${order.groomName}-${order.brideName}-${order.orderNumber.slice(-4)}`;
+  const slug = sanitizeSlug(rawSlug);
+  const baseContent = createDefaultInvitationContent(order.groomName, order.brideName);
+
+  const giftAccounts =
+    order.giftAccounts && order.giftAccounts.length > 0
+      ? order.giftAccounts.map((g, idx) => ({
+          id: `gift-${idx + 1}`,
+          bankName: g.bankName,
+          accountNumber: g.accountNumber,
+          accountHolder: g.accountHolder,
+        }))
+      : baseContent.giftAccounts;
+
+  const loveStory =
+    order.loveStory && order.loveStory.length > 0
+      ? order.loveStory.map((s, idx) => ({
+          id: `story-${idx + 1}`,
+          year: s.year || '',
+          title: s.title || '',
+          description: s.description || '',
+        }))
+      : baseContent.loveStory;
+
+  const coverPhoto = order.coverPhoto || order.galleryPhotos?.[0] || baseContent.coverPhoto;
+  const galleryPhotos =
+    order.galleryPhotos && order.galleryPhotos.length > 0
+      ? order.galleryPhotos
+      : baseContent.galleryPhotos;
+
+  const newInv: InvitationDoc = {
+    id: invId,
+    ownerId,
+    slug,
+    title: `${order.groomName} & ${order.brideName}`.slice(0, 140),
+    templateId: order.templateId || 'tpl-classic-ivory',
+    isPublished: true,
+    content: {
+      ...baseContent,
+      groomName: order.groomName,
+      groomFullName: order.groomFullName || baseContent.groomFullName,
+      groomFather: order.groomFather || baseContent.groomFather,
+      groomMother: order.groomMother || baseContent.groomMother,
+      groomInstagram: order.groomInstagram || '',
+      groomPhoto: order.groomPhoto || baseContent.groomPhoto,
+      brideName: order.brideName,
+      brideFullName: order.brideFullName || baseContent.brideFullName,
+      brideFather: order.brideFather || baseContent.brideFather,
+      brideMother: order.brideMother || baseContent.brideMother,
+      brideInstagram: order.brideInstagram || '',
+      bridePhoto: order.bridePhoto || baseContent.bridePhoto,
+      openingQuote: order.openingQuote || baseContent.openingQuote,
+      weddingDateIso: order.weddingDateIso || baseContent.weddingDateIso,
+      ceremonyDate: order.ceremonyDate || baseContent.ceremonyDate,
+      ceremonyTime: order.ceremonyTime || baseContent.ceremonyTime,
+      ceremonyVenue: order.ceremonyVenue || baseContent.ceremonyVenue,
+      ceremonyAddress: order.ceremonyAddress || baseContent.ceremonyAddress,
+      receptionDate: order.receptionDate || order.ceremonyDate || baseContent.receptionDate,
+      receptionTime: order.receptionTime || order.ceremonyTime || baseContent.receptionTime,
+      receptionVenue: order.receptionVenue || order.ceremonyVenue || baseContent.receptionVenue,
+      receptionAddress: order.receptionAddress || order.ceremonyAddress || baseContent.receptionAddress,
+      mapsUrl: order.mapsUrl || baseContent.mapsUrl,
+      mapsQuery: order.ceremonyVenue || baseContent.mapsQuery,
+      coverPhoto,
+      galleryPhotos,
+      giftAccounts,
+      loveStory,
+    },
+    styleOverrides: {},
+    sections: DEFAULT_INVITATION_SECTIONS,
+    music: {
+      enabled: true,
+      trackTitle: order.musicRequest || 'Clair de Lune (Piano Romance)',
+      artist: 'e-Moment Ensemble',
+      autoplayOnOpen: true,
+    },
+    seo: {
+      metaTitle: `The Wedding of ${order.groomName} & ${order.brideName}`,
+      metaDescription: `Undangan pernikahan ${order.groomName} & ${order.brideName} — ${order.ceremonyDate} di ${order.ceremonyVenue}.`,
+      ...(coverPhoto && /^https?:\/\//i.test(coverPhoto) ? { ogImage: coverPhoto } : {}),
+    },
+    viewCount: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'invitations', invId), newInv);
+    await adminUpdateOrderSubmissionStatus(order.id, {
+      status: 'processing',
+      linkedInvitationId: invId,
+      linkedSlug: slug,
+    });
+    return newInv;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `invitations/${invId}`);
+  }
+}
+
