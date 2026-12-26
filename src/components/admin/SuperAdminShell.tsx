@@ -106,7 +106,7 @@ const ADMIN_NAV_ITEMS: Array<{ id: AdminNavSection; label: string; icon: React.C
   { id: 'admin-orders', label: 'Form Order & Pesanan', icon: ShoppingBag },
   { id: 'admin-templates', label: 'Manajemen Template', icon: Layers },
   { id: 'admin-pricelist', label: 'Pricelist Giymic Potret', icon: Camera },
-  { id: 'admin-promo-video', label: 'Studio Iklan & Kit Promo', icon: Film },
+  { id: 'admin-promo-video', label: 'Kit Shopee & Studio Video', icon: Film },
   { id: 'admin-ai-providers', label: 'Penyedia AI', icon: Cpu },
   { id: 'admin-ai-usage', label: 'Pemantauan AI', icon: Activity },
   { id: 'admin-subscriptions', label: 'Manajemen Langganan', icon: Package },

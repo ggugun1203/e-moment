@@ -160,9 +160,11 @@ function useLuminaScroll(
     const queryAnimEls = () => Array.from(root.querySelectorAll<HTMLElement>('.lm-reveal'));
 
     const getScrollHost = (): HTMLElement | Window => {
+      const doc = root.ownerDocument || document;
+      const win = doc.defaultView || window;
       let cur: HTMLElement | null = root.parentElement;
-      while (cur) {
-        const style = window.getComputedStyle(cur);
+      while (cur && cur !== doc.body && cur !== doc.documentElement) {
+        const style = win.getComputedStyle(cur);
         if (
           (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
           cur.scrollHeight > cur.clientHeight + 20
@@ -171,19 +173,22 @@ function useLuminaScroll(
         }
         cur = cur.parentElement;
       }
-      return window;
+      return win;
     };
 
     const host = getScrollHost();
+    const hostEl = (host as Node)?.nodeType === 1 ? (host as HTMLElement) : null;
+    const ownerDoc = root.ownerDocument || document;
+    const ownerWin = ownerDoc.defaultView || window;
     const reduceMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      typeof ownerWin !== 'undefined' &&
+      ownerWin.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     if (reduceMotion) {
       queryAnimEls().forEach((el) => el.classList.add('lm-in'));
     }
 
-    const io = new IntersectionObserver(
+    const io = new (ownerWin.IntersectionObserver || IntersectionObserver)(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
@@ -192,7 +197,7 @@ function useLuminaScroll(
         });
       },
       {
-        root: host instanceof HTMLElement ? host : null,
+        root: hostEl,
         threshold: 0.08,
         rootMargin: '0px 0px -10% 0px',
       }
@@ -216,15 +221,13 @@ function useLuminaScroll(
         els.forEach((el) => el.classList.add('lm-in'));
         return;
       }
-      const triggerLine =
-        host instanceof HTMLElement
-          ? host.getBoundingClientRect().top + host.clientHeight * 0.88
-          : (window.innerHeight || 800) * 0.88;
-      const nearBottom =
-        host instanceof HTMLElement
-          ? host.scrollTop + host.clientHeight >= host.scrollHeight - 48
-          : window.scrollY + (window.innerHeight || 800) >=
-            document.documentElement.scrollHeight - 48;
+      const triggerLine = hostEl
+        ? hostEl.getBoundingClientRect().top + hostEl.clientHeight * 0.88
+        : (ownerWin.innerHeight || 800) * 0.88;
+      const nearBottom = hostEl
+        ? hostEl.scrollTop + hostEl.clientHeight >= hostEl.scrollHeight - 48
+        : ownerWin.scrollY + (ownerWin.innerHeight || 800) >=
+          ownerDoc.documentElement.scrollHeight - 48;
 
       els.forEach((el) => {
         if (el.classList.contains('lm-in')) return;
@@ -250,16 +253,14 @@ function useLuminaScroll(
     const onScroll = () => {
       revealVisible();
       const rootRect = root.getBoundingClientRect();
-      const vh = host instanceof Window ? window.innerHeight : host.clientHeight;
+      const vh = hostEl ? hostEl.clientHeight : ownerWin.innerHeight;
       const total = Math.max(1, root.scrollHeight - vh);
-      const scrolled =
-        host instanceof Window ? Math.max(0, -rootRect.top) : Math.max(0, host.scrollTop);
+      const scrolled = hostEl ? Math.max(0, hostEl.scrollTop) : Math.max(0, -rootRect.top);
       onProgress(Math.min(100, Math.max(0, (scrolled / total) * 100)));
 
-      const anchorY =
-        host instanceof Window
-          ? window.innerHeight * 0.36
-          : host.getBoundingClientRect().top + host.clientHeight * 0.36;
+      const anchorY = hostEl
+        ? hostEl.getBoundingClientRect().top + hostEl.clientHeight * 0.36
+        : ownerWin.innerHeight * 0.36;
       let current = 'home';
       for (const id of secIds) {
         const secEl = root.querySelector(`[data-lm-sec="${id}"]`) as HTMLElement | null;

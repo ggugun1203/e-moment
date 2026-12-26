@@ -192,11 +192,11 @@ export const AdminOrderSubmissionsModule: React.FC<AdminOrderSubmissionsModulePr
   };
 
   const shopeeAutoReplyTemplate = [
-    'Halo Kak! Terima kasih sudah order undangan digital di toko kami 🙏✨',
-    'Silakan isi data mempelai, jadwal acara, dan unggah foto langsung lewat formulir resmi berikut:',
+    'Halo Kak, terima kasih sudah order undangan digital di toko kami.',
+    'Silakan kirimkan alamat email aktif Kakak, atau langsung isi data mempelai, jadwal acara, dan foto melalui formulir resmi berikut:',
     formUrl,
     '',
-    'Jangan lupa cantumkan Nomor Pesanan Shopee Kakak di dalam form ya. Setelah data masuk, tim kami segera kirimkan link preview untuk dicek & revisi gratis. Terima kasih! 💛',
+    'Jangan lupa cantumkan Nomor Pesanan Shopee Kakak di dalam form ya. Setelah data masuk, tim kami segera kirimkan link preview untuk dicek dan revisi gratis. Terima kasih.',
   ].join('\n');
 
   const newCount = orders.filter((o) => o.status === 'new').length;

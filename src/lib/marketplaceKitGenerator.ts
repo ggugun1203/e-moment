@@ -121,6 +121,19 @@ export function buildDefaultMarketplaceKit(
   };
 }
 
+function stripMarketplaceSymbols(text: string): string {
+  return (text || '')
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/[\uFE0E\uFE0F\u200D]/g, '')
+    .replace(/[•·●▪▸►✓✔✅✦✨]/g, '-')
+    .replace(/[—–]/g, '-')
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/^[ \t]+/gm, '')
+    .trim();
+}
+
 export function generateMarketplaceCopywriting(
   template: TemplateConfig,
   kit: MarketplaceKitDoc,
@@ -138,6 +151,8 @@ export function generateMarketplaceCopywriting(
   const catLabel = TEMPLATE_CATEGORY_LABELS[template.category] || template.category;
   const priceLabel = formatRupiah(kit.promoPriceIdr);
   const strikeLabel = formatRupiah(kit.originalPriceIdr);
+  const marketName = platform === 'shopee' ? 'Shopee' : 'Tokopedia';
+  const marketNameUpper = marketName.toUpperCase();
 
   const defaultShopeeTitle =
     `Undangan Pernikahan Digital Website Tema ${template.name} Elegan Gratis Revisi Unlimited Tamu`.slice(
@@ -147,10 +162,11 @@ export function generateMarketplaceCopywriting(
   const defaultTokpedTitle =
     `Undangan Pernikahan Digital Website ${template.name} - ${catLabel} Siap Sebar WA`.slice(0, 100);
 
-  const title =
+  const rawTitle =
     platform === 'shopee'
       ? (kit.customTitleShopee?.trim() || defaultShopeeTitle).slice(0, 120)
       : (kit.customTitleTokopedia?.trim() || defaultTokpedTitle).slice(0, 100);
+  const title = stripMarketplaceSymbols(rawTitle);
 
   const hashtags =
     platform === 'shopee'
@@ -171,61 +187,66 @@ export function generateMarketplaceCopywriting(
           'Undangan Pernikahan Online',
           `Tema ${template.name}`,
           `Konsep ${catLabel}`,
-          'Gratis Revisi & Unlimited Tamu',
+          'Gratis Revisi dan Unlimited Tamu',
         ];
 
+  const defaultDescription = [
+    `UNDANGAN PERNIKAHAN DIGITAL WEBSITE - TEMA ${template.name.toUpperCase()} (${catLabel})`,
+    stripMarketplaceSymbols(template.description),
+    '',
+    `HARGA PROMO ${marketNameUpper}: ${priceLabel} (Normal ${strikeLabel})`,
+    '',
+    'KEUNGGULAN DAN FITUR LENGKAP:',
+    '- Bebas Tambah dan Kirim Nama Tamu Unlimited (Nama Tamu Otomatis)',
+    '- Desain Responsif Rapi di HP Android, iPhone, dan Desktop',
+    '- Musik Latar Romantis Auto-Play (Bisa Request Lagu)',
+    '- Hitung Mundur Hari H (Countdown Timer Otomatis)',
+    '- Peta Lokasi Google Maps Akurat (Akad dan Resepsi)',
+    '- Fitur RSVP Konfirmasi Kehadiran dan Kolom Ucapan Doa Tamu',
+    '- Amplop Digital (Nomor Rekening Bank dan E-Wallet)',
+    '- Galeri Foto Prewedding dan Kisah Cinta (Love Story)',
+    '- Pengerjaan Cepat dan Gratis Revisi Sampai Siap Sebar',
+    '',
+    'VARIAN PAKET TERSEDIA:',
+    ...(kit.packageTiersNote || '')
+      .split('\n')
+      .map((l) => stripMarketplaceSymbols(l.trim()))
+      .filter(Boolean)
+      .map((l) => `- ${l.replace(/^-+\s*/, '')}`),
+    '',
+    `CARA ORDER DI ${marketNameUpper}:`,
+    '1. Pilih tema dan varian paket yang diinginkan, lalu klik Checkout.',
+    `2. Setelah pembayaran selesai, kirimkan alamat EMAIL aktif Anda melalui chat ${marketName} agar admin dapat mengirimkan formulir undangan.`,
+    '3. Isi data mempelai, jadwal acara, foto, dan request lagu pada formulir yang kami kirimkan (produk digital, tanpa ongkir fisik).',
+    '4. Admin mengirimkan link preview untuk dicek dan revisi bila perlu, lalu undangan siap disebar ke tamu.',
+    '',
+    (() => {
+      const note = stripMarketplaceSymbols((kit.whatsappOrderNote || '').trim());
+      const emailHint = `Setelah checkout, silakan kirimkan alamat email aktif di chat ${marketName} untuk pengiriman formulir undangan.`;
+      if (!note) return `Catatan: ${emailHint}`;
+      if (note.toLowerCase().includes(cleanDomain.toLowerCase())) {
+        return `Catatan: Chat admin toko untuk melihat contoh atau preview tema ini sebelum checkout. ${emailHint}`;
+      }
+      if (note.toLowerCase().includes('email')) {
+        return `Catatan: ${note}`;
+      }
+      return `Catatan: ${note} ${emailHint}`;
+    })(),
+  ]
+    .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
+    .join('\n');
+
   const baseBody = kit.customDescription?.trim()
-    ? kit.customDescription.trim()
-    : [
-        `✨ UNDANGAN PERNIKAHAN DIGITAL WEBSITE — TEMA "${template.name.toUpperCase()}" (${catLabel}) ✨`,
-        `${template.description}`,
-        '',
-        `🔥 HARGA PROMO ${platform === 'shopee' ? 'SHOPEE' : 'TOKOPEDIA'}: ${priceLabel} (Normal ${strikeLabel})`,
-        '',
-        '📌 KEUNGGULAN & FITUR LENGKAP:',
-        '✅ Bebas Tambah & Kirim Nama Tamu Unlimited (?to=Nama+Tamu)',
-        '✅ Desain Responsif Rapi di HP Android, iPhone & Desktop',
-        '✅ Musik Latar Romantis Auto-Play (Bisa Request Lagu)',
-        '✅ Hitung Mundur Hari H (Countdown Timer Otomatis)',
-        '✅ Peta Lokasi Google Maps Akurat (Akad & Resepsi)',
-        '✅ Fitur RSVP Konfirmasi Kehadiran & Kolom Ucapan Doa Tamu',
-        '✅ Amplop Digital (Nomor Rekening Bank & E-Wallet)',
-        '✅ Galeri Foto Prewedding + Kisah Cinta (Love Story)',
-        '✅ Pengerjaan Cepat & Gratis Revisi Sampai Siap Sebar',
-        '',
-        '📦 VARIAN PAKET TERSEDIA:',
-        ...(kit.packageTiersNote || '')
-          .split('\n')
-          .map((l) => l.trim())
-          .filter(Boolean)
-          .map((l) => `• ${l}`),
-        '',
-        `🛒 CARA ORDER DI ${platform === 'shopee' ? 'SHOPEE' : 'TOKOPEDIA'}:`,
-        '1. Pilih tema & varian paket yang diinginkan, lalu klik Checkout.',
-        '2. Hubungi chat toko untuk menerima formulir pengisian data mempelai.',
-        '3. Kirim data acara, foto, dan request lagu (produk digital, tanpa ongkir fisik).',
-        '4. Admin kirim link preview — cek & revisi bila perlu, lalu siap disebar ke tamu!',
-        '',
-        (() => {
-          const note = (kit.whatsappOrderNote || '').trim();
-          if (!note) return '';
-          // Strip auto-generated external domain hints so descriptions stay safe for Shopee/Tokopedia
-          if (note.toLowerCase().includes(cleanDomain.toLowerCase())) {
-            return 'ℹ️ Info: Chat admin toko untuk melihat contoh/preview tema ini sebelum checkout.';
-          }
-          return `ℹ️ Catatan: ${note}`;
-        })(),
-      ]
-        .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
-        .join('\n');
+    ? stripMarketplaceSymbols(kit.customDescription)
+    : defaultDescription;
 
   const fullTextFile = [
-    `=== KONTEN UPLOAD PRODUK ${platform.toUpperCase()} ===`,
+    `=== KONTEN UPLOAD PRODUK ${marketNameUpper} ===`,
     `Toko      : ${kit.storeName}`,
     `Template  : ${template.name} (${template.id})`,
     `Kategori  : ${catLabel}`,
     `Harga     : ${priceLabel} (Harga Coret: ${strikeLabel})`,
-    `Catatan   : Deskripsi di bawah sudah aman tanpa tautan luar untuk diupload ke ${platform === 'shopee' ? 'Shopee Seller Centre' : 'Tokopedia Seller'}.`,
+    `Catatan   : Deskripsi di bawah sudah bersih tanpa emoji, simbol, atau tautan luar untuk diupload ke ${platform === 'shopee' ? 'Shopee Seller Centre' : 'Tokopedia Seller'}.`,
     `Ref Admin : ${cleanDomain} (internal, jangan tempel di deskripsi marketplace)`,
     '',
     '--- JUDUL PRODUK SEO ---',

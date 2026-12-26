@@ -7,9 +7,12 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Film,
   Image as ImageIcon,
+  Layers,
   Link2,
   Maximize2,
+  Play,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -17,6 +20,7 @@ import {
   Search,
   ShoppingBag,
   Sparkles,
+  Square,
   Trash2,
   Upload,
   Video,
@@ -54,9 +58,48 @@ import {
   renderMarketplaceSlideBlob,
   slugifyTemplateName,
 } from '../../lib/marketplaceKitGenerator';
+import {
+  AutoVideoAspect,
+  AutoVideoBackdrop,
+  AutoVideoRenderResult,
+  loadHtmlImage,
+  renderAutoTemplateVideo,
+  supportsAutoCanvasVideo,
+} from '../../lib/autoVideoRecorder';
+
+import { MobileViewportPortal } from './MobileViewportPortal';
+import { LiveTemplateVideoPanel } from './LiveTemplateVideoPanel';
 
 const CAPTURE_WIDTH = 390;
 const CAPTURE_HEIGHT = 760;
+const MAX_SCROLL_CAPTURE_HEIGHT = 4800;
+
+const TEXT_FLOW_TAGS = new Set([
+  'P',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'BLOCKQUOTE',
+  'FIGCAPTION',
+]);
+
+/**
+ * Prevent vertical text overlaps inside modern-screenshot SVG <foreignObject>
+ * when a webfont renders slightly wider than the frozen computed pixel height.
+ * Uses nodeType check so it works safely across the same-origin iframe realm.
+ */
+function relaxClonedTextHeights(cloned: Node) {
+  if (cloned.nodeType !== 1) return;
+  const el = cloned as HTMLElement;
+  if (TEXT_FLOW_TAGS.has(el.tagName?.toUpperCase?.() || '')) {
+    el.style.removeProperty('height');
+    el.style.removeProperty('block-size');
+    el.style.setProperty('text-wrap', 'wrap');
+  }
+}
 const SIGNATURE_COVER_VARIANTS = new Set([
   'riviera-editorial',
   'fullbleed-modern',
@@ -68,13 +111,16 @@ const MOCKUP_SCREENSHOT_DESC = 'Screenshot mockup utama (otomatis dipasang di ba
 interface AdminMarketplaceKitModuleProps {
   templates: TemplateConfig[];
   platformSettings: PlatformSettingDoc;
+  onOpenMultiShowcase?: () => void;
 }
 
 type AddFileMode = 'image' | 'video_link' | 'asset_link' | 'text_note';
+type KitWorkspaceTab = 'photos' | 'video' | 'copy' | 'files';
 
 export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps> = ({
   templates,
   platformSettings,
+  onOpenMultiShowcase,
 }) => {
   const siteDomain = (platformSettings.baseDomain || 'e-moment.web.id')
     .replace(/^https?:\/\//i, '')
@@ -131,6 +177,24 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
   const captureCacheRef = useRef<Map<string, string>>(new Map());
   const manualScreenInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingManualScreen, setUploadingManualScreen] = useState(false);
+
+  // Unified workspace tab & 1-click auto video recorder state
+  const [activeTab, setActiveTab] = useState<KitWorkspaceTab>('photos');
+  const [videoEngine, setVideoEngine] = useState<'live' | 'auto'>('live');
+  const [videoAspect, setVideoAspect] = useState<AutoVideoAspect>('9:16');
+  const [videoBackdrop, setVideoBackdrop] = useState<AutoVideoBackdrop>('theme');
+  const [videoDurationSec, setVideoDurationSec] = useState<number>(15);
+  const [videoShowPrice, setVideoShowPrice] = useState<boolean>(true);
+  const [generatingVideo, setGeneratingVideo] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoStatusLabel, setVideoStatusLabel] = useState('');
+  const [videoResult, setVideoResult] = useState<AutoVideoRenderResult | null>(null);
+  const [mountScrollStage, setMountScrollStage] = useState(false);
+  const [captureStageReady, setCaptureStageReady] = useState(false);
+  const scrollStageReadyRef = useRef(false);
+  const scrollCaptureNodeRef = useRef<HTMLDivElement | null>(null);
+  const videoCancelRef = useRef(false);
+  const scrollStripCacheRef = useRef<Map<string, string>>(new Map());
 
   const selectedTemplate = useMemo(
     () => templates.find((t) => t.id === selectedTemplateId) || templates[0],
@@ -244,7 +308,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
       return;
     }
 
-    const cacheKey = `${selectedTemplate.id}:${captureView}`;
+    const cacheKey = `mob390:${selectedTemplate.id}:${captureView}`;
     if (captureNonce === 0) {
       const cached = captureCacheRef.current.get(cacheKey);
       if (cached) {
@@ -255,6 +319,11 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
       }
     }
 
+    if (!captureStageReady) {
+      setCapturingScreen(true);
+      return;
+    }
+
     let cancelled = false;
     setAutoCaptureUrl(null);
     setCapturingScreen(true);
@@ -262,17 +331,18 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
 
     const runCapture = async () => {
       try {
-        // Wait for DOM mount & initial React paint
+        // Wait for DOM mount & initial React paint inside mobile iframe
         await new Promise<void>((r) => window.setTimeout(r, 260));
         if (cancelled) return;
         const node = captureNodeRef.current;
         if (!node) return;
+        const doc = node.ownerDocument || document;
 
-        // Wait for Google Fonts (max 2s)
-        if (document.fonts?.ready) {
+        // Wait for Google Fonts inside the iframe (max 2.5s)
+        if (doc.fonts?.ready) {
           await Promise.race([
-            document.fonts.ready,
-            new Promise<void>((r) => window.setTimeout(r, 2000)),
+            doc.fonts.ready,
+            new Promise<void>((r) => window.setTimeout(r, 2500)),
           ]);
         }
         if (cancelled) return;
@@ -302,8 +372,11 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
         if (cancelled) return;
 
         // Settle layout after images/fonts decode
+        const win = doc.defaultView || window;
         await new Promise<void>((r) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(r, 140)))
+          win.requestAnimationFrame(() =>
+            win.requestAnimationFrame(() => window.setTimeout(r, 160))
+          )
         );
         if (cancelled) return;
 
@@ -312,6 +385,8 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
           height: CAPTURE_HEIGHT,
           scale: 2,
           backgroundColor: selectedTemplate.theme.background || '#FFFFFF',
+          font: { preferredFormat: 'woff2' },
+          onCloneEachNode: relaxClonedTextHeights,
           features: { removeControlCharacter: true },
         });
         if (cancelled) return;
@@ -334,7 +409,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
     return () => {
       cancelled = true;
     };
-  }, [selectedTemplate?.id, captureView, captureNonce, manualScreenshotUrl]);
+  }, [selectedTemplate?.id, captureView, captureNonce, manualScreenshotUrl, captureStageReady]);
 
   // Debounced preview generator for the 7 canvas slides (1080x1080 PNG previews)
   useEffect(() => {
@@ -716,22 +791,221 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
     a.click();
   };
 
+  // Clean up generated video URL when switching template or unmounting
+  useEffect(() => {
+    return () => {
+      if (videoResult?.url) {
+        URL.revokeObjectURL(videoResult.url);
+      }
+    };
+  }, [videoResult?.url]);
+
+  useEffect(() => {
+    videoCancelRef.current = true;
+    setGeneratingVideo(false);
+    setVideoProgress(0);
+    setVideoStatusLabel('');
+    setVideoResult((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+  }, [selectedTemplate?.id]);
+
+  const handleGenerateAutoVideo = async () => {
+    if (!selectedTemplate) return;
+    if (!supportsAutoCanvasVideo()) {
+      showToast(
+        'info',
+        'Browser ini belum mendukung pembuatan video otomatis. Gunakan Mode Showcase Banyak Tema untuk rekam layar manual.'
+      );
+      return;
+    }
+
+    videoCancelRef.current = false;
+    setGeneratingVideo(true);
+    setVideoProgress(4);
+    setVideoStatusLabel('Menyiapkan tampilan penuh tema...');
+    setVideoResult((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+
+    try {
+      // 1. Capture or reuse full-page vertical scroll strip rendered at TRUE 390px mobile viewport
+      let scrollDataUrl = scrollStripCacheRef.current.get(selectedTemplate.id) || null;
+      if (!scrollDataUrl) {
+        scrollStageReadyRef.current = false;
+        setMountScrollStage(true);
+
+        // Wait until the mobile iframe mounts and syncs stylesheets/fonts (max 4.5s)
+        const readyDeadline = Date.now() + 4500;
+        while (!scrollStageReadyRef.current && Date.now() < readyDeadline) {
+          await new Promise<void>((r) => window.setTimeout(r, 100));
+          if (videoCancelRef.current) return;
+        }
+        await new Promise<void>((r) => window.setTimeout(r, 260));
+        if (videoCancelRef.current) return;
+
+        const scrollNode = scrollCaptureNodeRef.current;
+        if (scrollNode) {
+          const doc = scrollNode.ownerDocument || document;
+          if (doc.fonts?.ready) {
+            await Promise.race([
+              doc.fonts.ready,
+              new Promise<void>((r) => window.setTimeout(r, 2500)),
+            ]);
+          }
+          if (videoCancelRef.current) return;
+
+          const imgs = Array.from(scrollNode.querySelectorAll('img'));
+          await Promise.all(
+            imgs.map(
+              (img) =>
+                new Promise<void>((resolve) => {
+                  if (img.complete) {
+                    resolve();
+                    return;
+                  }
+                  const done = () => {
+                    window.clearTimeout(to);
+                    img.removeEventListener('load', done);
+                    img.removeEventListener('error', done);
+                    resolve();
+                  };
+                  const to = window.setTimeout(done, 4000);
+                  img.addEventListener('load', done);
+                  img.addEventListener('error', done);
+                })
+            )
+          );
+          if (videoCancelRef.current) return;
+
+          const win = doc.defaultView || window;
+          await new Promise<void>((r) =>
+            win.requestAnimationFrame(() =>
+              win.requestAnimationFrame(() => window.setTimeout(r, 180))
+            )
+          );
+          if (videoCancelRef.current) return;
+
+          const targetH = Math.min(
+            MAX_SCROLL_CAPTURE_HEIGHT,
+            Math.max(CAPTURE_HEIGHT, Math.ceil(scrollNode.scrollHeight))
+          );
+          setVideoProgress(14);
+          setVideoStatusLabel('Mengambil tangkapan layar penuh (mode HP 390px)...');
+          scrollDataUrl = await domToPng(scrollNode, {
+            width: CAPTURE_WIDTH,
+            height: targetH,
+            scale: 1.5,
+            backgroundColor: selectedTemplate.theme.background || '#FFFFFF',
+            font: { preferredFormat: 'woff2' },
+            onCloneEachNode: relaxClonedTextHeights,
+            features: { removeControlCharacter: true },
+          });
+          if (scrollDataUrl) {
+            scrollStripCacheRef.current.set(selectedTemplate.id, scrollDataUrl);
+          }
+        }
+        setMountScrollStage(false);
+        scrollStageReadyRef.current = false;
+      }
+
+      if (videoCancelRef.current) return;
+      setVideoProgress(20);
+      setVideoStatusLabel('Memulai perekaman otomatis tanpa popup...');
+
+      const [coverImg, scrollImg] = await Promise.all([
+        loadHtmlImage(activeScreenshotUrl),
+        loadHtmlImage(scrollDataUrl),
+      ]);
+
+      const result = await renderAutoTemplateVideo({
+        template: selectedTemplate,
+        platform,
+        coverImg,
+        scrollImg,
+        aspect: videoAspect,
+        backdrop: videoBackdrop,
+        durationSec: videoDurationSec,
+        storeName: draft.storeName || 'e-Moment Official',
+        priceLabel: formatRupiah(draft.promoPriceIdr),
+        showPriceBadge: videoShowPrice,
+        onProgress: (pct, label) => {
+          setVideoProgress(20 + Math.round(pct * 0.8));
+          setVideoStatusLabel(label);
+        },
+        shouldCancel: () => videoCancelRef.current,
+      });
+
+      if (videoCancelRef.current) {
+        URL.revokeObjectURL(result.url);
+        return;
+      }
+
+      setVideoResult(result);
+      setVideoProgress(100);
+      setVideoStatusLabel('Video selesai dan siap diunduh!');
+      showToast(
+        'success',
+        `Video ${videoAspect} (${result.ext.toUpperCase()}) untuk "${selectedTemplate.name}" selesai direkam!`
+      );
+    } catch (err) {
+      if (err instanceof Error && err.message === 'CANCELLED') {
+        showToast('info', 'Pembuatan video dibatalkan.');
+      } else {
+        showToast(
+          'error',
+          err instanceof Error
+            ? err.message
+            : 'Gagal membuat video otomatis. Coba Mode Showcase / Rekam Layar Manual.'
+        );
+      }
+    } finally {
+      setMountScrollStage(false);
+      setGeneratingVideo(false);
+    }
+  };
+
+  const handleCancelAutoVideo = () => {
+    videoCancelRef.current = true;
+    setGeneratingVideo(false);
+    setMountScrollStage(false);
+    setVideoProgress(0);
+    setVideoStatusLabel('');
+  };
+
+  const handleDownloadAutoVideo = () => {
+    if (!videoResult || !selectedTemplate) return;
+    const a = document.createElement('a');
+    a.href = videoResult.url;
+    a.download = `video-${platform}-${slugifyTemplateName(selectedTemplate.name)}-${videoAspect.replace(':', 'x')}.${videoResult.ext}`;
+    a.click();
+  };
+
   const savedKitCount = Object.keys(savedKitsMap).length;
+  const orderFormUrl = selectedTemplate
+    ? `https://${siteDomain}/form-order?template=${encodeURIComponent(selectedTemplate.id)}&channel=${platform}`
+    : '';
+  const zipFileCount =
+    MARKETPLACE_SLIDE_SPECS.length + 2 + (draft.customFiles?.length || 0);
 
   return (
-    <div className="space-y-5">
-      {/* Header Banner */}
-      <div className="rounded-2xl bg-[#FFFDF9] border border-[#E6DCCB] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9E7339] flex items-center gap-1.5">
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Kit Pemasaran Marketplace Multi-File per Template</span>
-          </p>
-          <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#1E1B18] mt-1">
-            Konten Upload Produk Shopee &amp; Tokopedia
-          </h2>
-          <p className="text-xs sm:text-sm text-[#665C52] mt-0.5">
-            Siapkan <strong>7 slide foto produk</strong> (termasuk slot Peningkatan Galeri Foto Shopee: Fokus Fitur, Background Polos Putih &amp; Poin Penjualan) + deskripsi SEO aman tanpa tautan luar dalam 1 arsip <strong>.ZIP</strong>.
+    <div className="space-y-4">
+      {/* Compact Single Unified Header */}
+      <div className="rounded-2xl bg-[#FFFDF9] border border-[#E6DCCB] px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-serif text-xl sm:text-2xl font-semibold text-[#1E1B18] flex items-center gap-2">
+              <ShoppingBag className="w-5 h-5 text-[#B8894A]" />
+              <span>Kit Shopee &amp; Studio Video</span>
+            </h1>
+            <span className="text-[11px] font-medium text-[#8E652B] bg-[#FAF3E6] border border-[#E6D6BC] px-2 py-0.5 rounded-md">
+              {templates.length} Tema
+            </span>
+          </div>
+          <p className="text-xs text-[#6B6156] mt-0.5">
+            Foto produk dari screenshot asli, video otomatis tanpa popup share screen, dan deskripsi bersih dalam satu tempat.
           </p>
         </div>
 
@@ -740,7 +1014,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             <button
               type="button"
               onClick={() => setPlatform('shopee')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 platform === 'shopee'
                   ? 'bg-[#EE4D2D] text-white shadow-xs'
                   : 'text-[#595047] hover:text-[#1E1B18]'
@@ -751,7 +1025,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             <button
               type="button"
               onClick={() => setPlatform('tokopedia')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 platform === 'tokopedia'
                   ? 'bg-[#03AC0E] text-white shadow-xs'
                   : 'text-[#595047] hover:text-[#1E1B18]'
@@ -761,35 +1035,43 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             </button>
           </div>
 
+          {onOpenMultiShowcase && (
+            <button
+              type="button"
+              onClick={onOpenMultiShowcase}
+              className="px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white hover:bg-[#F5EFE6] text-xs font-semibold text-[#24201C] inline-flex items-center gap-1.5"
+              title="Rekam beberapa tema sekaligus dalam 1 video Reels/TikTok"
+            >
+              <Layers className="w-3.5 h-3.5 text-[#A67C3D]" />
+              <span>Showcase Multi-Tema</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => handleSaveKit()}
             disabled={saving}
-            className="px-4 py-2.5 rounded-xl border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-xs font-semibold text-[#1E1B18] inline-flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl border border-[#DFD3C1] bg-white hover:bg-[#F5EFE6] text-xs font-semibold text-[#1E1B18] inline-flex items-center gap-1.5"
           >
             <Save className="w-3.5 h-3.5 text-[#B8894A]" />
-            <span>{saving ? 'Menyimpan...' : 'Simpan Kit'}</span>
+            <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
           </button>
 
           <button
             type="button"
             onClick={handleDownloadFullZip}
             disabled={zipping || !selectedTemplate}
-            className="px-4 py-2.5 rounded-xl bg-[#1E1B18] hover:bg-[#322C27] disabled:opacity-60 text-[#DFBA74] text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+            className="px-3.5 py-2 rounded-xl bg-[#1E1B18] hover:bg-[#322C27] disabled:opacity-60 text-[#DFBA74] text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
           >
-            <Archive className="w-4 h-4" />
-            <span>
-              {zipping
-                ? 'Mengemas ZIP...'
-                : `Unduh Semua File (.ZIP · ${MARKETPLACE_SLIDE_SPECS.length + 2 + (draft.customFiles?.length || 0)} File)`}
-            </span>
+            <Archive className="w-3.5 h-3.5" />
+            <span>{zipping ? 'Mengemas...' : `Unduh .ZIP (${zipFileCount})`}</span>
           </button>
         </div>
       </div>
 
       {notice && (
         <div
-          className={`px-4 py-3 rounded-xl text-xs font-medium border ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-medium border flex items-center justify-between gap-2 ${
             notice.type === 'error'
               ? 'bg-red-50 border-red-200 text-red-900'
               : notice.type === 'success'
@@ -797,34 +1079,43 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
                 : 'bg-[#FAF4E8] border-[#E6D6BC] text-[#594A33]'
           }`}
         >
-          {notice.text}
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="opacity-65 hover:opacity-100"
+            aria-label="Tutup notifikasi"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: TEMPLATE LIST */}
-        <aside className="xl:col-span-4 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-serif text-base font-semibold text-[#24201C]">
-              Pilih Template ({templates.length})
-            </h3>
-            <span className="text-[11px] font-medium text-[#8E652B]">
-              {loadingKits ? 'Memuat...' : `${savedKitCount} Kit Tersimpan`}
+      {/* Main 2-Column Sticky Workspace */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* LEFT COLUMN: COMPACT STICKY TEMPLATE LIST */}
+        <aside className="xl:col-span-3 xl:sticky xl:top-4 bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <h2 className="font-serif text-sm font-semibold text-[#24201C]">
+              Pilih Template
+            </h2>
+            <span className="text-[10.5px] font-medium text-[#8E652B]">
+              {loadingKits ? 'Memuat...' : `${savedKitCount} Tersimpan`}
             </span>
           </div>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#8C8073] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#8C8073] absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama atau kategori tema..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E4D9C7] bg-white text-xs"
+              placeholder="Cari tema..."
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E4D9C7] bg-white text-xs"
             />
           </div>
 
-          <div className="space-y-1.5 max-h-[640px] overflow-y-auto pr-1">
+          <div className="space-y-1 max-h-[260px] xl:max-h-[calc(100vh-230px)] overflow-y-auto pr-0.5">
             {filteredTemplates.map((tpl) => {
               const active = tpl.id === selectedTemplate?.id;
               const saved = savedKitsMap[tpl.id];
@@ -834,15 +1125,15 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
                   key={tpl.id}
                   type="button"
                   onClick={() => setSelectedTemplateId(tpl.id)}
-                  className={`w-full p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2.5 ${
+                  className={`w-full px-2.5 py-2 rounded-lg border text-left transition-all flex items-center justify-between gap-2 ${
                     active
                       ? 'bg-[#1E1B18] border-[#1E1B18] text-white'
-                      : 'bg-white border-[#EAE1D3] text-[#24201C] hover:border-[#C69C5D]'
+                      : 'bg-white border-transparent hover:border-[#DECDB3] hover:bg-[#FAF6EE] text-[#24201C]'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className="w-4 h-4 rounded-full shrink-0 border border-black/15"
+                      className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15"
                       style={{ backgroundColor: tpl.theme.primary }}
                     />
                     <div className="min-w-0">
@@ -859,14 +1150,11 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
 
                   {saved && (
                     <span
-                      className={`text-[10px] font-semibold px-2 py-0.5 rounded shrink-0 ${
-                        active
-                          ? 'bg-[#DFBA74]/20 text-[#DFBA74]'
-                          : 'bg-[#FAF3E6] text-[#8E652B] border border-[#E6D6BC]'
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        active ? 'bg-[#DFBA74]' : 'bg-[#B8894A]'
                       }`}
-                    >
-                      {extraCount > 0 ? `+${extraCount} file` : 'Tersimpan'}
-                    </span>
+                      title={extraCount > 0 ? `Tersimpan (+${extraCount} file)` : 'Tersimpan'}
+                    />
                   )}
                 </button>
               );
@@ -874,651 +1162,979 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
           </div>
         </aside>
 
-        {/* RIGHT WORKSPACE: MULTI-FILE KIT PER TEMPLATE */}
-        <div className="xl:col-span-8 space-y-5">
-          {/* 1. Settings & Pricing Form */}
-          <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-serif text-lg font-semibold text-[#1E1B18]">
-                  1. Pengaturan Toko &amp; Promo — {selectedTemplate?.name}
-                </h3>
-                <p className="text-xs text-[#756B61]">
-                  Ubah harga, nama toko, atau varian checkout sebelum mengunduh gambar &amp; teks kit.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleResetKitDefaults}
-                className="px-3 py-1.5 rounded-lg border border-[#E4D9C7] bg-white hover:bg-[#F3ECE1] text-[11px] font-medium text-[#595047] inline-flex items-center gap-1"
-              >
-                <RotateCcw className="w-3 h-3" /> Reset Standar
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <label className="space-y-1">
-                <span className="font-medium text-[#4A4138]">Nama Toko Marketplace</span>
-                <input
-                  type="text"
-                  value={draft.storeName}
-                  onChange={(e) => setDraft((p) => ({ ...p, storeName: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white"
-                />
-              </label>
-
-              <label className="space-y-1">
-                <span className="font-medium text-[#4A4138]">Harga Promo (Rp)</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={5000}
-                  value={draft.promoPriceIdr}
-                  onChange={(e) =>
-                    setDraft((p) => ({
-                      ...p,
-                      promoPriceIdr: Math.max(0, Number(e.target.value) || 0),
-                    }))
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white font-semibold tabular-nums"
-                />
-              </label>
-
-              <label className="space-y-1">
-                <span className="font-medium text-[#4A4138]">Harga Coret (Rp)</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={5000}
-                  value={draft.originalPriceIdr}
-                  onChange={(e) =>
-                    setDraft((p) => ({
-                      ...p,
-                      originalPriceIdr: Math.max(0, Number(e.target.value) || 0),
-                    }))
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white tabular-nums"
-                />
-              </label>
-
-              <label className="space-y-1">
-                <span className="font-medium text-[#4A4138]">Label Badge / Tagline</span>
-                <input
-                  type="text"
-                  value={draft.badgeText}
-                  onChange={(e) => setDraft((p) => ({ ...p, badgeText: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white"
-                />
-              </label>
-
-              <label className="space-y-1 sm:col-span-2">
-                <span className="font-medium text-[#4A4138]">
-                  Judul Tampilan Sampul (Kosongkan = Nama Template)
-                </span>
-                <input
-                  type="text"
-                  value={draft.headlineOverride || ''}
-                  onChange={(e) => setDraft((p) => ({ ...p, headlineOverride: e.target.value }))}
-                  placeholder={selectedTemplate?.name}
-                  className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white"
-                />
-              </label>
-
-              <label className="space-y-1 sm:col-span-2">
-                <span className="font-medium text-[#4A4138]">Catatan Pembeli (Aman Tanpa Link Luar)</span>
-                <input
-                  type="text"
-                  value={draft.whatsappOrderNote || ''}
-                  onChange={(e) => setDraft((p) => ({ ...p, whatsappOrderNote: e.target.value }))}
-                  placeholder="Contoh: Chat admin toko untuk lihat preview tema"
-                  className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white"
-                />
-              </label>
-
-              <label className="space-y-1 sm:col-span-2 lg:col-span-4">
-                <span className="font-medium text-[#4A4138]">
-                  Varian Paket Produk (1 baris per varian untuk Slide 4 &amp; Deskripsi)
-                </span>
-                <textarea
-                  rows={2}
-                  value={draft.packageTiersNote || ''}
-                  onChange={(e) => setDraft((p) => ({ ...p, packageTiersNote: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white leading-relaxed"
-                />
-              </label>
-            </div>
-          </section>
-
-          {/* 2. 7 Auto-Generated Marketplace Slides (1080x1080) */}
-          <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-serif text-lg font-semibold text-[#1E1B18]">
-                  2. Slide Foto Produk &amp; Peningkatan Galeri ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'} · 1080×1080 PNG)
-                </h3>
-                <p className="text-xs text-[#756B61]">
-                  Mockup HP diambil langsung dari <strong>screenshot asli tampilan tema {selectedTemplate?.name}</strong> agar persis dengan hasil undangan sebenarnya.
-                </p>
-              </div>
-              {(renderingSlides || capturingScreen) && (
-                <span className="text-[11px] font-medium text-[#9E7339]">
-                  {capturingScreen ? 'Mengambil screenshot tema...' : 'Merender preview...'}
-                </span>
-              )}
-            </div>
-
-            {/* Real Template Screenshot Source Bar */}
-            <div className="rounded-xl border border-[#DFD3C1] bg-[#FAF7F2] p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-[76px] rounded-lg border border-[#D3C4AD] bg-white overflow-hidden shrink-0 flex items-center justify-center">
-                  {activeScreenshotUrl ? (
-                    <img
-                      src={activeScreenshotUrl}
-                      alt={`Screenshot ${selectedTemplate?.name}`}
-                      className="w-full h-full object-cover object-top"
-                    />
-                  ) : (
-                    <Camera className="w-4 h-4 text-[#9E7339]" />
-                  )}
-                </div>
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-xs font-semibold text-[#1E1B18] flex items-center gap-1.5">
-                    <Camera className="w-3.5 h-3.5 text-[#9E7339] shrink-0" />
-                    <span className="truncate">
-                      Sumber Gambar Mockup:{' '}
-                      {manualScreenshotUrl
-                        ? 'Screenshot Upload Sendiri'
-                        : `Screenshot Asli Tema (${captureView === 'cover' ? 'Sampul' : 'Isi'})`}
-                    </span>
-                  </p>
-                  <p className="text-[11px] text-[#665C52]">
-                    {captureError
-                      ? captureError
-                      : capturingScreen
-                        ? 'Sedang menangkap tampilan asli undangan (390×760 Retina)...'
-                        : manualScreenshotUrl
-                          ? 'Gambar screenshot kustom tersimpan di kit dan dipasang otomatis ke semua banner.'
-                          : 'Tangkapan layar asli otomatis dipasang ke semua slide HP. Anda juga bisa menggantinya dengan screenshot HP sendiri.'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <input
-                  ref={manualScreenInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleUploadManualScreenshot}
-                  className="hidden"
-                />
-                {!manualScreenshotUrl && (
-                  <div className="inline-flex rounded-lg border border-[#DFD3C1] bg-white p-0.5 text-[11px] font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => setCaptureView('cover')}
-                      className={`px-2.5 py-1 rounded-md transition-colors ${
-                        captureView === 'cover'
-                          ? 'bg-[#1E1B18] text-[#DFBA74]'
-                          : 'text-[#595047] hover:text-[#1E1B18]'
-                      }`}
-                    >
-                      Sampul
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCaptureView('opened')}
-                      className={`px-2.5 py-1 rounded-md transition-colors ${
-                        captureView === 'opened'
-                          ? 'bg-[#1E1B18] text-[#DFBA74]'
-                          : 'text-[#595047] hover:text-[#1E1B18]'
-                      }`}
-                    >
-                      Isi
-                    </button>
-                  </div>
-                )}
-
-                {!manualScreenshotUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => setCaptureNonce((n) => n + 1)}
-                    disabled={capturingScreen}
-                    className="px-2.5 py-1.5 rounded-lg border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-[11px] font-semibold text-[#1E1B18] inline-flex items-center gap-1"
-                  >
-                    <RefreshCw className={`w-3 h-3 text-[#B8894A] ${capturingScreen ? 'animate-spin' : ''}`} />
-                    <span>Ambil Ulang</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleClearManualScreenshot}
-                    className="px-2.5 py-1.5 rounded-lg border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-[11px] font-semibold text-[#1E1B18] inline-flex items-center gap-1"
-                  >
-                    <RotateCcw className="w-3 h-3 text-[#B8894A]" />
-                    <span>Pakai Otomatis</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => manualScreenInputRef.current?.click()}
-                  disabled={uploadingManualScreen}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#B8894A] hover:bg-[#9E7339] disabled:opacity-60 text-white text-[11px] font-semibold inline-flex items-center gap-1"
-                >
-                  <Upload className="w-3 h-3" />
-                  <span>{uploadingManualScreen ? 'Mengunggah...' : 'Upload Screenshot'}</span>
-                </button>
-
-                {activeScreenshotUrl && (
-                  <button
-                    type="button"
-                    onClick={handleDownloadRawScreenshot}
-                    title="Unduh file screenshot mentah"
-                    className="p-1.5 rounded-lg border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-[#1E1B18]"
-                  >
-                    <Download className="w-3.5 h-3.5 text-[#8E652B]" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* A. Shopee Peningkatan Galeri Foto Slots */}
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE7DA] pb-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#EE4D2D]">
-                  A. Slot Peningkatan Galeri Foto Shopee (Disarankan)
-                </p>
-                <span className="text-[10.5px] text-[#756B61]">
-                  Slot &ldquo;Coba Virtual&rdquo; khusus produk fashion — lewati untuk undangan digital
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                {MARKETPLACE_SLIDE_SPECS.filter((s) => s.group === 'enhancement').map((spec) => {
-                  const previewUrl = slidePreviews[spec.kind];
-                  return (
-                    <div
-                      key={spec.kind}
-                      className="rounded-xl border border-[#EE4D2D]/30 bg-[#FFFBF8] overflow-hidden flex flex-col justify-between"
-                    >
-                      <div className="relative aspect-square bg-white overflow-hidden border-b border-[#EFE7DA]">
-                        {previewUrl ? (
-                          <img
-                            src={previewUrl}
-                            alt={spec.label}
-                            className="w-full h-full object-contain"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[11px] text-[#756B61]">
-                            Memuat slide...
-                          </div>
-                        )}
-                        {previewUrl && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setZoomedSlide({
-                                kind: spec.kind,
-                                title: `${spec.label} — ${selectedTemplate?.name}`,
-                                url: previewUrl,
-                              })
-                            }
-                            className="absolute top-2 right-2 p-2 rounded-lg bg-black/65 text-white opacity-90 hover:opacity-100 transition-opacity"
-                            title="Perbesar Preview"
-                          >
-                            <Maximize2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="p-3 space-y-2">
-                        <div>
-                          <span className="inline-block text-[10px] font-bold text-[#C7391D] bg-[#EE4D2D]/10 px-2 py-0.5 rounded mb-1">
-                            Upload ke: {spec.shopeeSlot}
-                          </span>
-                          <p className="text-xs font-semibold text-[#1E1B18] leading-snug">
-                            {spec.label}
-                          </p>
-                          <p className="text-[10.5px] text-[#756B61] leading-snug mt-0.5">
-                            {spec.subtitle}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadSingleSlide(spec.kind, spec.fileName)}
-                          className="w-full py-1.5 px-2.5 rounded-lg bg-[#EE4D2D] hover:bg-[#D63F20] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
-                        >
-                          <Download className="w-3 h-3" />
-                          <span>Unduh PNG</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* B. Standard Cover & Gallery Slides */}
-            <div className="space-y-3 pt-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#8E652B] border-b border-[#EFE7DA] pb-2">
-                B. Cover Produk &amp; Slot &ldquo;Foto Lainnya&rdquo;
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {MARKETPLACE_SLIDE_SPECS.filter((s) => s.group === 'gallery').map((spec) => {
-                  const previewUrl = slidePreviews[spec.kind];
-                  return (
-                    <div
-                      key={spec.kind}
-                      className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] overflow-hidden flex flex-col justify-between"
-                    >
-                      <div className="relative aspect-square bg-[#EFE7DA] overflow-hidden group">
-                        {previewUrl ? (
-                          <img
-                            src={previewUrl}
-                            alt={spec.label}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[11px] text-[#756B61]">
-                            Memuat slide...
-                          </div>
-                        )}
-                        {previewUrl && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setZoomedSlide({
-                                kind: spec.kind,
-                                title: `${spec.label} — ${selectedTemplate?.name}`,
-                                url: previewUrl,
-                              })
-                            }
-                            className="absolute top-2 right-2 p-2 rounded-lg bg-black/65 text-white opacity-90 hover:opacity-100 transition-opacity"
-                            title="Perbesar Preview"
-                          >
-                            <Maximize2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="p-3 space-y-2">
-                        <div>
-                          <p className="text-xs font-semibold text-[#1E1B18] leading-snug">
-                            {spec.label}
-                          </p>
-                          <p className="text-[10.5px] text-[#756B61] leading-snug mt-0.5">
-                            {spec.subtitle}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadSingleSlide(spec.kind, spec.fileName)}
-                          className="w-full py-1.5 px-2.5 rounded-lg bg-[#1E1B18] hover:bg-[#322C27] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
-                        >
-                          <Download className="w-3 h-3 text-[#DFBA74]" />
-                          <span>Unduh PNG</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Quick Prefilled Buyer Order Form Link */}
+        {/* RIGHT WORKSPACE: FOCUSED 4-TAB KIT */}
+        <div className="xl:col-span-9 space-y-4 min-w-0">
+          {/* Active Template Summary + Sub-Tabs Card */}
+          <div className="rounded-2xl bg-[#FFFDF9] border border-[#EAE1D3] overflow-hidden">
             {selectedTemplate && (
-              <div className="rounded-xl border border-[#DFC9A4] bg-[#FAF4E8] p-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-[#8E652B] uppercase tracking-wider">
-                    Link Form Order Pembeli ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'}) — Kirim via Chat Setelah Checkout
-                  </p>
-                  <p className="text-xs text-[#24201C] font-mono break-all mt-0.5">
-                    {`https://${siteDomain}/form-order?template=${encodeURIComponent(selectedTemplate.id)}&channel=${platform}`}
-                  </p>
+              <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-[#EFE7DA]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="w-9 h-9 rounded-xl border border-black/10 shrink-0 shadow-xs"
+                    style={{
+                      background: `linear-gradient(135deg, ${selectedTemplate.theme.primary}, ${selectedTemplate.theme.accent})`,
+                    }}
+                  />
+                  <div className="min-w-0">
+                    <h2 className="font-serif text-base sm:text-lg font-semibold text-[#1E1B18] truncate">
+                      {selectedTemplate.name}
+                    </h2>
+                    <p className="text-[11px] text-[#756B61] truncate">
+                      {TEMPLATE_CATEGORY_LABELS[selectedTemplate.category] || selectedTemplate.category} ·{' '}
+                      <strong className="text-[#8E652B] tabular-nums">
+                        {formatRupiah(draft.promoPriceIdr)}
+                      </strong>{' '}
+                      {draft.originalPriceIdr > draft.promoPriceIdr && (
+                        <span className="line-through opacity-65 tabular-nums">
+                          {formatRupiah(draft.originalPriceIdr)}
+                        </span>
+                      )}
+                    </p>
+                  </div>
                 </div>
+
                 <button
                   type="button"
-                  onClick={() =>
-                    handleCopyText(
-                      'order_link',
-                      `https://${siteDomain}/form-order?template=${encodeURIComponent(selectedTemplate.id)}&channel=${platform}`
-                    )
-                  }
-                  className="px-3.5 py-2 rounded-lg bg-[#1E1B18] hover:bg-[#322C27] text-[#DFBA74] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                  onClick={() => handleCopyText('order_link', orderFormUrl)}
+                  className="px-3 py-1.5 rounded-lg bg-[#FAF4E8] hover:bg-[#F3E8D4] border border-[#DFC9A4] text-[11px] font-semibold text-[#7A5622] inline-flex items-center gap-1.5 shrink-0"
                 >
                   {copiedKey === 'order_link' ? (
                     <>
-                      <Check className="w-3.5 h-3.5" /> Tersalin
+                      <Check className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Link Form Tersalin</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5" /> Salin Link Form
+                      <Link2 className="w-3.5 h-3.5" />
+                      <span>Salin Link Form Pembeli</span>
                     </>
                   )}
                 </button>
               </div>
             )}
-          </section>
 
-          {/* 3. Custom Extra Files per Template */}
-          <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="font-serif text-lg font-semibold text-[#1E1B18] flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#B8894A]" />
-                  <span>
-                    3. File Tambahan Kustom untuk {selectedTemplate?.name} ({draft.customFiles?.length || 0}/8)
-                  </span>
-                </h3>
-                <p className="text-xs text-[#756B61] mt-0.5">
-                  Lampirkan file ekstra per template (foto testimoni, banner voucher toko, link video MP4 Shopee/Tokped, file Canva/Drive, atau template balasan chat).
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(true)}
-                disabled={(draft.customFiles?.length || 0) >= 8}
-                className="px-4 py-2 rounded-xl bg-[#B8894A] hover:bg-[#9E7339] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Tambah File Kit</span>
-              </button>
+            {/* 4 Clean Workspace Tabs */}
+            <div className="px-3 py-2 bg-[#F8F3EB] flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'photos', label: `Foto Produk (${MARKETPLACE_SLIDE_SPECS.length})`, icon: ImageIcon },
+                  { id: 'video', label: 'Video Produk', icon: Film },
+                  { id: 'copy', label: 'Deskripsi & Harga', icon: FileText },
+                  {
+                    id: 'files',
+                    label: `File Tambahan (${draft.customFiles?.length || 0}/8)`,
+                    icon: Sparkles,
+                  },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                      active
+                        ? 'bg-[#1E1B18] text-[#DFBA74] shadow-xs'
+                        : 'text-[#595047] hover:bg-white/80 hover:text-[#1E1B18]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
+          </div>
 
-            {(draft.customFiles || []).length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#D8CBB8] bg-[#FAF7F2] p-6 text-center space-y-2">
-                <p className="text-xs font-medium text-[#4A4138]">
-                  Belum ada file tambahan khusus yang dilampirkan untuk tema{' '}
-                  <strong>{selectedTemplate?.name}</strong>.
-                </p>
-                <p className="text-[11px] text-[#756B61]">
-                  Klik <strong>Tambah File Kit</strong> untuk mengunggah banner tambahan, tautan video Shopee/Tokopedia, atau file catatan promo khusus tema ini.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {(draft.customFiles || []).map((cf) => {
-                  const Icon =
-                    cf.fileType === 'image'
-                      ? ImageIcon
-                      : cf.fileType === 'video_link'
-                        ? Video
-                        : cf.fileType === 'text_note'
-                          ? FileText
-                          : Link2;
-                  const channelLabel =
-                    cf.channel === 'both'
-                      ? 'Shopee & Tokopedia'
-                      : cf.channel === 'shopee'
-                        ? 'Khusus Shopee'
-                        : 'Khusus Tokopedia';
+          {/* TAB 1: FOTO PRODUK (7 SLIDES + SCREENSHOT ASLI) */}
+          {activeTab === 'photos' && (
+            <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-5">
+              {/* Real Template Screenshot Source Bar */}
+              <div className="rounded-xl border border-[#DFD3C1] bg-[#FAF7F2] p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-[76px] rounded-lg border border-[#D3C4AD] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                    {activeScreenshotUrl ? (
+                      <img
+                        src={activeScreenshotUrl}
+                        alt={`Screenshot ${selectedTemplate?.name}`}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <Camera className="w-4 h-4 text-[#9E7339]" />
+                    )}
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs font-semibold text-[#1E1B18] flex items-center gap-1.5">
+                      <Camera className="w-3.5 h-3.5 text-[#9E7339] shrink-0" />
+                      <span className="truncate">
+                        {manualScreenshotUrl
+                          ? 'Screenshot Upload Sendiri'
+                          : `Screenshot Asli Tema (${captureView === 'cover' ? 'Sampul' : 'Isi'})`}
+                      </span>
+                      {(renderingSlides || capturingScreen) && (
+                        <span className="text-[10px] font-medium text-[#9E7339]">
+                          ({capturingScreen ? 'menangkap...' : 'merender...'})
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-[11px] text-[#665C52]">
+                      {captureError
+                        ? captureError
+                        : 'Dipasang otomatis ke semua mockup HP. Ganti dengan upload screenshot HP Anda bila perlu.'}
+                    </p>
+                  </div>
+                </div>
 
-                  return (
-                    <div
-                      key={cf.id}
-                      className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] p-3.5 flex items-start justify-between gap-3"
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <input
+                    ref={manualScreenInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleUploadManualScreenshot}
+                    className="hidden"
+                  />
+                  {!manualScreenshotUrl && (
+                    <div className="inline-flex rounded-lg border border-[#DFD3C1] bg-white p-0.5 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setCaptureView('cover')}
+                        className={`px-2.5 py-1 rounded-md transition-colors ${
+                          captureView === 'cover'
+                            ? 'bg-[#1E1B18] text-[#DFBA74]'
+                            : 'text-[#595047] hover:text-[#1E1B18]'
+                        }`}
+                      >
+                        Sampul
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCaptureView('opened')}
+                        className={`px-2.5 py-1 rounded-md transition-colors ${
+                          captureView === 'opened'
+                            ? 'bg-[#1E1B18] text-[#DFBA74]'
+                            : 'text-[#595047] hover:text-[#1E1B18]'
+                        }`}
+                      >
+                        Isi
+                      </button>
+                    </div>
+                  )}
+
+                  {!manualScreenshotUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setCaptureNonce((n) => n + 1)}
+                      disabled={capturingScreen}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-[11px] font-semibold text-[#1E1B18] inline-flex items-center gap-1"
                     >
-                      <div className="flex items-start gap-3 min-w-0">
-                        {cf.fileType === 'image' && cf.urlOrContent.startsWith('data:image/') ? (
-                          <img
-                            src={cf.urlOrContent}
-                            alt={cf.fileName}
-                            className="w-12 h-12 rounded-lg object-cover border border-[#DFD3C1] shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-lg bg-[#1E1B18] text-[#DFBA74] flex items-center justify-center shrink-0">
-                            <Icon className="w-4 h-4" />
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-[#1E1B18] truncate">
-                            {cf.fileName}
-                          </p>
-                          <p className="text-[10.5px] font-medium text-[#8E652B]">
-                            {channelLabel}
-                          </p>
-                          {cf.description && (
-                            <p className="text-[11px] text-[#665C52] line-clamp-2 mt-0.5">
-                              {cf.description}
-                            </p>
+                      <RefreshCw
+                        className={`w-3 h-3 text-[#B8894A] ${capturingScreen ? 'animate-spin' : ''}`}
+                      />
+                      <span>Ambil Ulang</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleClearManualScreenshot}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-[11px] font-semibold text-[#1E1B18] inline-flex items-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3 text-[#B8894A]" />
+                      <span>Pakai Otomatis</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => manualScreenInputRef.current?.click()}
+                    disabled={uploadingManualScreen}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#B8894A] hover:bg-[#9E7339] disabled:opacity-60 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                  >
+                    <Upload className="w-3 h-3" />
+                    <span>{uploadingManualScreen ? 'Mengunggah...' : 'Upload'}</span>
+                  </button>
+
+                  {activeScreenshotUrl && (
+                    <button
+                      type="button"
+                      onClick={handleDownloadRawScreenshot}
+                      title="Unduh file screenshot mentah"
+                      className="p-1.5 rounded-lg border border-[#DFD3C1] bg-white hover:bg-[#F3ECE1] text-[#1E1B18]"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#8E652B]" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* A. Shopee Peningkatan Galeri Foto Slots */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE7DA] pb-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#EE4D2D]">
+                    A. Slot Peningkatan Galeri Foto Shopee
+                  </p>
+                  <span className="text-[10.5px] text-[#756B61]">
+                    Lewati slot &ldquo;Coba Virtual&rdquo; (khusus fashion)
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  {MARKETPLACE_SLIDE_SPECS.filter((s) => s.group === 'enhancement').map((spec) => {
+                    const previewUrl = slidePreviews[spec.kind];
+                    return (
+                      <div
+                        key={spec.kind}
+                        className="rounded-xl border border-[#EE4D2D]/25 bg-[#FFFBF8] overflow-hidden flex flex-col justify-between"
+                      >
+                        <div className="relative aspect-square bg-white overflow-hidden border-b border-[#EFE7DA]">
+                          {previewUrl ? (
+                            <img
+                              src={previewUrl}
+                              alt={spec.label}
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[11px] text-[#756B61]">
+                              Memuat slide...
+                            </div>
+                          )}
+                          {previewUrl && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setZoomedSlide({
+                                  kind: spec.kind,
+                                  title: `${spec.label} - ${selectedTemplate?.name}`,
+                                  url: previewUrl,
+                                })
+                              }
+                              className="absolute top-2 right-2 p-2 rounded-lg bg-black/65 text-white opacity-90 hover:opacity-100"
+                              title="Perbesar Preview"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5" />
+                            </button>
                           )}
                         </div>
+
+                        <div className="p-3 space-y-2">
+                          <div>
+                            <span className="inline-block text-[10px] font-bold text-[#C7391D] bg-[#EE4D2D]/10 px-2 py-0.5 rounded mb-1">
+                              {spec.shopeeSlot}
+                            </span>
+                            <p className="text-xs font-semibold text-[#1E1B18] leading-snug">
+                              {spec.label}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadSingleSlide(spec.kind, spec.fileName)}
+                            className="w-full py-1.5 px-2.5 rounded-lg bg-[#EE4D2D] hover:bg-[#D63F20] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Unduh PNG</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* B. Standard Cover & Gallery Slides */}
+              <div className="space-y-3 pt-1">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#8E652B] border-b border-[#EFE7DA] pb-2">
+                  B. Cover Produk &amp; Slot &ldquo;Foto Lainnya&rdquo;
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {MARKETPLACE_SLIDE_SPECS.filter((s) => s.group === 'gallery').map((spec) => {
+                    const previewUrl = slidePreviews[spec.kind];
+                    return (
+                      <div
+                        key={spec.kind}
+                        className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] overflow-hidden flex flex-col justify-between"
+                      >
+                        <div className="relative aspect-square bg-[#EFE7DA] overflow-hidden">
+                          {previewUrl ? (
+                            <img
+                              src={previewUrl}
+                              alt={spec.label}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[11px] text-[#756B61]">
+                              Memuat slide...
+                            </div>
+                          )}
+                          {previewUrl && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setZoomedSlide({
+                                  kind: spec.kind,
+                                  title: `${spec.label} - ${selectedTemplate?.name}`,
+                                  url: previewUrl,
+                                })
+                              }
+                              className="absolute top-2 right-2 p-2 rounded-lg bg-black/65 text-white opacity-90 hover:opacity-100"
+                              title="Perbesar Preview"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="p-2.5 space-y-2">
+                          <p className="text-[11.5px] font-semibold text-[#1E1B18] leading-snug truncate">
+                            {spec.label}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadSingleSlide(spec.kind, spec.fileName)}
+                            className="w-full py-1.5 px-2 rounded-lg bg-[#1E1B18] hover:bg-[#322C27] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                          >
+                            <Download className="w-3 h-3 text-[#DFBA74]" />
+                            <span>Unduh PNG</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* TAB 2: STUDIO VIDEO PRODUK (ANIMASI ASLI LIVE + OTOMATIS TANPA POPUP, MAX 60 DETIK) */}
+          {activeTab === 'video' && selectedTemplate && (
+            <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left Controls */}
+                <div className="lg:col-span-5 space-y-4">
+                  <div>
+                    <h3 className="font-serif text-lg font-semibold text-[#1E1B18] flex items-center gap-2">
+                      <Film className="w-4 h-4 text-[#B8894A]" />
+                      <span>Studio Video Produk</span>
+                    </h3>
+                    <p className="text-xs text-[#6B6156] mt-0.5 leading-relaxed">
+                      Pilih <strong>Animasi Asli (Live)</strong> agar seluruh animasi &amp; transisi tema berjalan nyata, atau <strong>Otomatis</strong> untuk render cepat tanpa popup izin layar.
+                    </p>
+                  </div>
+
+                  {/* Mode Toggle */}
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F2ECE2] border border-[#E4D9C7]">
+                    <button
+                      type="button"
+                      onClick={() => setVideoEngine('live')}
+                      disabled={generatingVideo}
+                      className={`py-2 px-2.5 rounded-lg text-[11px] font-semibold transition-all ${
+                        videoEngine === 'live'
+                          ? 'bg-[#1E1B18] text-[#DFBA74] shadow-xs'
+                          : 'text-[#595047] hover:text-[#1E1B18]'
+                      }`}
+                    >
+                      Animasi Asli (Live)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVideoEngine('auto')}
+                      disabled={generatingVideo}
+                      className={`py-2 px-2.5 rounded-lg text-[11px] font-semibold transition-all ${
+                        videoEngine === 'auto'
+                          ? 'bg-[#1E1B18] text-[#DFBA74] shadow-xs'
+                          : 'text-[#595047] hover:text-[#1E1B18]'
+                      }`}
+                    >
+                      Otomatis (Tanpa Popup)
+                    </button>
+                  </div>
+
+                  {/* Aspect Ratio */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B6156]">
+                      Rasio Video
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { id: '9:16' as const, title: '9:16 Vertikal', sub: 'Shopee Video / Reels / TikTok' },
+                          { id: '1:1' as const, title: '1:1 Persegi', sub: 'Video Produk Shopee' },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setVideoAspect(opt.id)}
+                          disabled={generatingVideo}
+                          className={`p-3 rounded-xl border text-left transition-all ${
+                            videoAspect === opt.id
+                              ? 'bg-[#1E1B18] border-[#1E1B18] text-white'
+                              : 'bg-white border-[#E4D9C7] text-[#24201C] hover:border-[#B8894A]'
+                          }`}
+                        >
+                          <p className="text-xs font-semibold">{opt.title}</p>
+                          <p
+                            className={`text-[10.5px] mt-0.5 ${
+                              videoAspect === opt.id ? 'text-[#C8BEB2]' : 'text-[#756B61]'
+                            }`}
+                          >
+                            {opt.sub}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Duration: 10–60 detik (Shopee max 60s) */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B6156]">
+                        Durasi Video
+                      </span>
+                      <span className="text-xs font-bold text-[#9E7339] tabular-nums">
+                        {videoDurationSec} detik <span className="font-normal text-[#8C8073]">(max 60 dtk)</span>
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={60}
+                      step={1}
+                      value={videoDurationSec}
+                      onChange={(e) => setVideoDurationSec(Number(e.target.value))}
+                      disabled={generatingVideo}
+                      className="w-full accent-[#B8894A]"
+                    />
+                    <div className="grid grid-cols-4 gap-2">
+                      {[15, 30, 45, 60].map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => setVideoDurationSec(sec)}
+                          disabled={generatingVideo}
+                          className={`py-2 rounded-xl border text-xs font-semibold tabular-nums transition-all ${
+                            videoDurationSec === sec
+                              ? 'bg-[#B8894A] border-[#B8894A] text-white'
+                              : 'bg-white border-[#E4D9C7] text-[#4A4138] hover:border-[#B8894A]'
+                          }`}
+                        >
+                          {sec} dtk
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Backdrop Style */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B6156]">
+                      Latar Studio
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          { id: 'theme' as const, label: 'Ikuti Tema' },
+                          { id: 'obsidian' as const, label: 'Obsidian Gold' },
+                          { id: 'ivory' as const, label: 'Ivory Linen' },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setVideoBackdrop(opt.id)}
+                          disabled={generatingVideo}
+                          className={`py-2 px-2.5 rounded-xl border text-xs font-semibold transition-all ${
+                            videoBackdrop === opt.id
+                              ? 'bg-[#1E1B18] border-[#1E1B18] text-[#DFBA74]'
+                              : 'bg-white border-[#E4D9C7] text-[#4A4138] hover:border-[#B8894A]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="inline-flex items-center gap-2 text-xs text-[#4A4138] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={videoShowPrice}
+                      onChange={(e) => setVideoShowPrice(e.target.checked)}
+                      disabled={generatingVideo}
+                      className="accent-[#B8894A]"
+                    />
+                    <span>Tampilkan harga promo ({formatRupiah(draft.promoPriceIdr)}) di video</span>
+                  </label>
+
+                  {/* Auto Mode Action Buttons */}
+                  {videoEngine === 'auto' && (
+                    <>
+                      <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                        {!generatingVideo ? (
+                          <button
+                            type="button"
+                            onClick={handleGenerateAutoVideo}
+                            disabled={!selectedTemplate}
+                            className="flex-1 min-w-[200px] py-3 px-4 rounded-xl bg-[#EE4D2D] hover:bg-[#D63F20] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs"
+                          >
+                            <Play className="w-4 h-4 fill-current" />
+                            <span>Buat Video Otomatis ({videoDurationSec}d)</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleCancelAutoVideo}
+                            className="flex-1 min-w-[200px] py-3 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2"
+                          >
+                            <Square className="w-3.5 h-3.5 fill-current" />
+                            <span>Batalkan ({videoProgress}%)</span>
+                          </button>
+                        )}
+
+                        {videoResult && !generatingVideo && (
+                          <button
+                            type="button"
+                            onClick={handleDownloadAutoVideo}
+                            className="py-3 px-4 rounded-xl bg-[#1E1B18] hover:bg-[#322C27] text-[#DFBA74] text-xs font-bold inline-flex items-center gap-1.5"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Unduh .{videoResult.ext.toUpperCase()}</span>
+                          </button>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      {(generatingVideo || videoProgress > 0) && (
+                        <div className="rounded-xl bg-[#FAF7F2] border border-[#E6DCCB] p-3 space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-medium text-[#4A4138]">{videoStatusLabel}</span>
+                            <span className="font-bold text-[#9E7339] tabular-nums">{videoProgress}%</span>
+                          </div>
+                          <div className="h-2 rounded-full bg-[#EAE1D3] overflow-hidden">
+                            <div
+                              className="h-full bg-[#B8894A] transition-all duration-150"
+                              style={{ width: `${videoProgress}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {onOpenMultiShowcase && (
+                    <div className="rounded-xl border border-dashed border-[#D8CBB8] bg-[#FAF7F2] p-3 flex items-center justify-between gap-3">
+                      <p className="text-[11px] text-[#665C52]">
+                        Ingin menggabungkan <strong>2–8 tema sekaligus</strong> dalam satu video?
+                      </p>
+                      <button
+                        type="button"
+                        onClick={onOpenMultiShowcase}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-[#DFD3C1] hover:border-[#B8894A] text-[11px] font-semibold text-[#1E1B18] shrink-0"
+                      >
+                        Showcase Multi
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Video Preview Stage */}
+                <div className="lg:col-span-7 flex flex-col items-center justify-center">
+                  {videoEngine === 'live' ? (
+                    <LiveTemplateVideoPanel
+                      template={selectedTemplate}
+                      invitation={captureInvitation}
+                      platform={platform}
+                      aspect={videoAspect}
+                      backdrop={videoBackdrop}
+                      durationSec={videoDurationSec}
+                      showPriceBadge={videoShowPrice}
+                      priceLabel={formatRupiah(draft.promoPriceIdr)}
+                      storeName={draft.storeName}
+                      onNotice={showToast}
+                    />
+                  ) : (
+                  <div
+                    className={`w-full rounded-2xl border border-[#E6DCCB] bg-[#171412] overflow-hidden flex items-center justify-center ${
+                      videoAspect === '9:16'
+                        ? 'max-w-[300px] aspect-[9/16]'
+                        : 'max-w-[420px] aspect-square'
+                    }`}
+                  >
+                    {videoResult ? (
+                      <video
+                        key={videoResult.url}
+                        src={videoResult.url}
+                        controls
+                        autoPlay
+                        loop
+                        playsInline
+                        className="w-full h-full object-contain bg-black"
+                      />
+                    ) : (
+                      <div className="p-6 text-center space-y-3">
+                        {activeScreenshotUrl ? (
+                          <div className="mx-auto w-28 aspect-[9/16] rounded-xl overflow-hidden border-2 border-[#DFBA74]/40 shadow-lg">
+                            <img
+                              src={activeScreenshotUrl}
+                              alt={`Preview ${selectedTemplate?.name}`}
+                              className="w-full h-full object-cover object-top"
+                            />
+                          </div>
+                        ) : (
+                          <div className="mx-auto w-14 h-14 rounded-2xl bg-[#DFBA74]/15 text-[#DFBA74] flex items-center justify-center">
+                            <Video className="w-6 h-6" />
+                          </div>
+                        )}
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold text-[#FAF5EC]">
+                            {generatingVideo
+                              ? 'Sedang Merekam Video...'
+                              : `Siap Rekam Tema ${selectedTemplate?.name}`}
+                          </p>
+                          <p className="text-[11px] text-[#A89E92]">
+                            {videoAspect === '9:16' ? '720×1280' : '1080×1080'} · {videoDurationSec} detik · Tanpa popup
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* TAB 3: DESKRIPSI BERSIH & PENGATURAN HARGA */}
+          {activeTab === 'copy' && (
+            <div className="space-y-4">
+              {/* Pricing & Store Settings */}
+              <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-serif text-base font-semibold text-[#1E1B18]">
+                      Pengaturan Toko, Harga &amp; Varian
+                    </h3>
+                    <p className="text-xs text-[#756B61]">
+                      Perubahan langsung memperbarui harga di banner, video, dan teks deskripsi.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetKitDefaults}
+                    className="px-3 py-1.5 rounded-lg border border-[#E4D9C7] bg-white hover:bg-[#F3ECE1] text-[11px] font-medium text-[#595047] inline-flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Reset Standar
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <label className="space-y-1">
+                    <span className="font-medium text-[#4A4138]">Nama Toko</span>
+                    <input
+                      type="text"
+                      value={draft.storeName}
+                      onChange={(e) => setDraft((p) => ({ ...p, storeName: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white"
+                    />
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="font-medium text-[#4A4138]">Harga Promo (Rp)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={5000}
+                      value={draft.promoPriceIdr}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          promoPriceIdr: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white font-semibold tabular-nums"
+                    />
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="font-medium text-[#4A4138]">Harga Coret (Rp)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={5000}
+                      value={draft.originalPriceIdr}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          originalPriceIdr: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white tabular-nums"
+                    />
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="font-medium text-[#4A4138]">Label Badge</span>
+                    <input
+                      type="text"
+                      value={draft.badgeText}
+                      onChange={(e) => setDraft((p) => ({ ...p, badgeText: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white"
+                    />
+                  </label>
+
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="font-medium text-[#4A4138]">Judul Sampul (Kosong = Nama Tema)</span>
+                    <input
+                      type="text"
+                      value={draft.headlineOverride || ''}
+                      onChange={(e) => setDraft((p) => ({ ...p, headlineOverride: e.target.value }))}
+                      placeholder={selectedTemplate?.name}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white"
+                    />
+                  </label>
+
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="font-medium text-[#4A4138]">Catatan Pembeli (Aman Tanpa Link Luar)</span>
+                    <input
+                      type="text"
+                      value={draft.whatsappOrderNote || ''}
+                      onChange={(e) => setDraft((p) => ({ ...p, whatsappOrderNote: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white"
+                    />
+                  </label>
+
+                  <label className="space-y-1 sm:col-span-2 lg:col-span-4">
+                    <span className="font-medium text-[#4A4138]">
+                      Varian Paket Produk (1 baris per varian)
+                    </span>
+                    <textarea
+                      rows={2}
+                      value={draft.packageTiersNote || ''}
+                      onChange={(e) => setDraft((p) => ({ ...p, packageTiersNote: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DFD3C1] bg-white leading-relaxed"
+                    />
+                  </label>
+                </div>
+              </section>
+
+              {/* Clean Shopee/Tokopedia SEO Copywriting */}
+              {activeCopywriting && (
+                <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-serif text-base font-semibold text-[#1E1B18]">
+                        Judul SEO &amp; Deskripsi Bersih ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'})
+                      </h3>
+                      <p className="text-xs text-[#756B61]">
+                        Bebas emoji, simbol khusus, dan link luar. Sudah mencantumkan instruksi kirim email di chat Shopee.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadCopyFile('shopee')}
+                        className="px-3 py-1.5 rounded-lg border border-[#EE4D2D]/35 bg-[#EE4D2D]/10 text-[#C7391D] text-xs font-semibold inline-flex items-center gap-1"
+                      >
+                        <Download className="w-3.5 h-3.5" /> .TXT Shopee
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadCopyFile('tokopedia')}
+                        className="px-3 py-1.5 rounded-lg border border-[#03AC0E]/35 bg-[#03AC0E]/10 text-[#02870B] text-xs font-semibold inline-flex items-center gap-1"
+                      >
+                        <Download className="w-3.5 h-3.5" /> .TXT Tokopedia
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 text-xs">
+                    <div className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] p-3.5 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#4A4138]">
+                          Judul Produk SEO ({activeCopywriting.title.length} karakter)
+                        </span>
                         <button
                           type="button"
-                          onClick={() => handleDownloadCustomFile(cf)}
-                          title={
-                            cf.fileType === 'video_link' || cf.fileType === 'asset_link'
-                              ? 'Buka Tautan'
-                              : 'Unduh File'
-                          }
-                          className="p-2 rounded-lg border border-[#E4D9C7] bg-white hover:bg-[#F3ECE1] text-[#1E1B18]"
+                          onClick={() => handleCopyText('title', activeCopywriting.title)}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-[#DFD3C1] text-[11px] font-semibold inline-flex items-center gap-1"
                         >
-                          {cf.fileType === 'video_link' || cf.fileType === 'asset_link' ? (
-                            <ExternalLink className="w-3.5 h-3.5" />
+                          {copiedKey === 'title' ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-700" /> Tersalin
+                            </>
                           ) : (
-                            <Download className="w-3.5 h-3.5" />
+                            <>
+                              <Copy className="w-3 h-3 text-[#B8894A]" /> Salin Judul
+                            </>
                           )}
                         </button>
+                      </div>
+                      <p className="font-medium text-[#1E1B18] select-all">
+                        {activeCopywriting.title}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#4A4138]">Deskripsi Lengkap (Siap Tempel)</span>
                         <button
                           type="button"
-                          onClick={() => handleDeleteCustomFile(cf.id)}
-                          title="Hapus File"
-                          className="p-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700"
+                          onClick={() => handleCopyText('desc', activeCopywriting.description)}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-[#DFD3C1] text-[11px] font-semibold inline-flex items-center gap-1"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {copiedKey === 'desc' ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-700" /> Tersalin
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3 text-[#B8894A]" /> Salin Deskripsi
+                            </>
+                          )}
                         </button>
                       </div>
+                      <pre className="whitespace-pre-wrap font-sans text-[11.5px] text-[#3B332C] leading-relaxed max-h-64 overflow-y-auto bg-white p-3 rounded-lg border border-[#EAE1D3]">
+                        {activeCopywriting.description}
+                      </pre>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
 
-          {/* 4. SEO Product Copywriting (.TXT Shopee & Tokopedia) */}
-          {activeCopywriting && (
+                    <div className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] p-3.5 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] text-[#595047]">
+                        <strong>Kata Kunci:</strong> {activeCopywriting.hashtags.join(' ')}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText('tags', activeCopywriting.hashtags.join(' '))}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-[#DFD3C1] text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
+                      >
+                        {copiedKey === 'tags' ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-700" /> Tersalin
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3 text-[#B8894A]" /> Salin Hashtag
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+
+          {/* TAB 4: FILE TAMBAHAN KUSTOM */}
+          {activeTab === 'files' && (
             <section className="bg-[#FFFDF9] border border-[#EAE1D3] rounded-2xl p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-serif text-lg font-semibold text-[#1E1B18]">
-                    4. Judul SEO &amp; Deskripsi Siap Upload ({platform === 'shopee' ? 'Shopee' : 'Tokopedia'})
+                  <h3 className="font-serif text-base font-semibold text-[#1E1B18] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#B8894A]" />
+                    <span>File Tambahan ({draft.customFiles?.length || 0}/8)</span>
                   </h3>
-                  <p className="text-xs text-[#756B61]">
-                    Teks aman tanpa tautan luar, siap langsung ditempel saat upload produk di {platform === 'shopee' ? 'Shopee Seller Centre' : 'Tokopedia Seller'} (harga saat ini {formatRupiah(draft.promoPriceIdr)}).
+                  <p className="text-xs text-[#756B61] mt-0.5">
+                    Lampirkan screenshot kustom, banner promo, link video MP4, Drive/Canva, atau catatan chat pembeli.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadCopyFile('shopee')}
-                    className="px-3 py-1.5 rounded-lg border border-[#EE4D2D]/35 bg-[#EE4D2D]/10 text-[#C7391D] text-xs font-semibold inline-flex items-center gap-1"
-                  >
-                    <Download className="w-3.5 h-3.5" /> .TXT Shopee
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadCopyFile('tokopedia')}
-                    className="px-3 py-1.5 rounded-lg border border-[#03AC0E]/35 bg-[#03AC0E]/10 text-[#02870B] text-xs font-semibold inline-flex items-center gap-1"
-                  >
-                    <Download className="w-3.5 h-3.5" /> .TXT Tokopedia
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(true)}
+                  disabled={(draft.customFiles?.length || 0) >= 8}
+                  className="px-4 py-2 rounded-xl bg-[#B8894A] hover:bg-[#9E7339] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah File</span>
+                </button>
               </div>
 
-              <div className="space-y-3 text-xs">
-                <div className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#4A4138]">
-                      Judul Produk SEO ({activeCopywriting.title.length} karakter)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyText('title', activeCopywriting.title)}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-[#DFD3C1] text-[11px] font-semibold inline-flex items-center gap-1"
-                    >
-                      {copiedKey === 'title' ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-700" /> Tersalin
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3 text-[#B8894A]" /> Salin Judul
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <p className="font-medium text-[#1E1B18] select-all">
-                    {activeCopywriting.title}
+              {(draft.customFiles || []).length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#D8CBB8] bg-[#FAF7F2] p-8 text-center space-y-1.5">
+                  <p className="text-xs font-medium text-[#4A4138]">
+                    Belum ada file tambahan untuk tema <strong>{selectedTemplate?.name}</strong>.
+                  </p>
+                  <p className="text-[11px] text-[#756B61]">
+                    File yang Anda tambahkan di sini otomatis ikut terkemas saat mengunduh paket .ZIP.
                   </p>
                 </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {(draft.customFiles || []).map((cf) => {
+                    const Icon =
+                      cf.fileType === 'image'
+                        ? ImageIcon
+                        : cf.fileType === 'video_link'
+                          ? Video
+                          : cf.fileType === 'text_note'
+                            ? FileText
+                            : Link2;
+                    const channelLabel =
+                      cf.channel === 'both'
+                        ? 'Shopee & Tokopedia'
+                        : cf.channel === 'shopee'
+                          ? 'Khusus Shopee'
+                          : 'Khusus Tokopedia';
 
-                <div className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#4A4138]">Deskripsi Lengkap Produk</span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyText('desc', activeCopywriting.description)}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-[#DFD3C1] text-[11px] font-semibold inline-flex items-center gap-1"
-                    >
-                      {copiedKey === 'desc' ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-700" /> Tersalin
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3 text-[#B8894A]" /> Salin Deskripsi
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <pre className="whitespace-pre-wrap font-sans text-[11.5px] text-[#3B332C] leading-relaxed max-h-56 overflow-y-auto bg-white p-3 rounded-lg border border-[#EAE1D3]">
-                    {activeCopywriting.description}
-                  </pre>
-                </div>
+                    return (
+                      <div
+                        key={cf.id}
+                        className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] p-3.5 flex items-start justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          {cf.fileType === 'image' && cf.urlOrContent.startsWith('data:image/') ? (
+                            <img
+                              src={cf.urlOrContent}
+                              alt={cf.fileName}
+                              className="w-12 h-12 rounded-lg object-cover border border-[#DFD3C1] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-lg bg-[#1E1B18] text-[#DFBA74] flex items-center justify-center shrink-0">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-[#1E1B18] truncate">
+                              {cf.fileName}
+                            </p>
+                            <p className="text-[10.5px] font-medium text-[#8E652B]">
+                              {channelLabel}
+                            </p>
+                            {cf.description && (
+                              <p className="text-[11px] text-[#665C52] line-clamp-2 mt-0.5">
+                                {cf.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
 
-                <div className="rounded-xl border border-[#E6DCCB] bg-[#FAF7F2] p-3.5 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] text-[#595047]">
-                    <strong>Kata Kunci / Hashtag:</strong> {activeCopywriting.hashtags.join(' ')}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyText('tags', activeCopywriting.hashtags.join(' '))}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-[#DFD3C1] text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
-                  >
-                    {copiedKey === 'tags' ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-700" /> Tersalin
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3 text-[#B8894A]" /> Salin Hashtag
-                      </>
-                    )}
-                  </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadCustomFile(cf)}
+                            title={
+                              cf.fileType === 'video_link' || cf.fileType === 'asset_link'
+                                ? 'Buka Tautan'
+                                : 'Unduh File'
+                            }
+                            className="p-2 rounded-lg border border-[#E4D9C7] bg-white hover:bg-[#F3ECE1] text-[#1E1B18]"
+                          >
+                            {cf.fileType === 'video_link' || cf.fileType === 'asset_link' ? (
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            ) : (
+                              <Download className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCustomFile(cf.id)}
+                            title="Hapus File"
+                            className="p-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
+              )}
             </section>
           )}
         </div>
@@ -1736,17 +2352,21 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
           </div>
         </div>
       )}
-      {/* Hidden Off-Screen Real Template Capture Stage (390x760 mobile viewport) */}
+      {/* Hidden Off-Screen True 390x760 Mobile Viewport Capture Stage */}
       {selectedTemplate && !manualScreenshotUrl && (
         <div
           aria-hidden="true"
           className="fixed -left-[9999px] top-0 pointer-events-none select-none overflow-hidden"
           style={{ width: `${CAPTURE_WIDTH}px`, height: `${CAPTURE_HEIGHT}px` }}
         >
-          <div
-            ref={captureNodeRef}
-            className="em-capture-freeze w-full h-full overflow-hidden bg-white"
-            style={{ width: `${CAPTURE_WIDTH}px`, height: `${CAPTURE_HEIGHT}px` }}
+          <MobileViewportPortal
+            width={CAPTURE_WIDTH}
+            height={CAPTURE_HEIGHT}
+            rootRef={captureNodeRef}
+            rootClassName="em-capture-freeze w-full h-full overflow-hidden bg-white"
+            rootStyle={{ width: `${CAPTURE_WIDTH}px`, height: `${CAPTURE_HEIGHT}px` }}
+            onReadyChange={setCaptureStageReady}
+            title="Capture Cover Mobile 390px"
           >
             <InvitationRenderer
               key={`kit-cap-${selectedTemplate.id}-${captureView}-${captureNonce}`}
@@ -1756,7 +2376,36 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
               mode="preview"
               startOpened={captureView === 'opened'}
             />
-          </div>
+          </MobileViewportPortal>
+        </div>
+      )}
+      {/* Hidden Off-Screen Full-Height Scroll Capture Stage (true 390px mobile CSS viewport) */}
+      {selectedTemplate && mountScrollStage && (
+        <div
+          aria-hidden="true"
+          className="fixed -left-[9999px] top-0 pointer-events-none select-none overflow-hidden"
+          style={{ width: `${CAPTURE_WIDTH}px`, height: `${CAPTURE_HEIGHT}px` }}
+        >
+          <MobileViewportPortal
+            width={CAPTURE_WIDTH}
+            height={CAPTURE_HEIGHT}
+            rootRef={scrollCaptureNodeRef}
+            rootClassName="em-capture-freeze w-full bg-white"
+            rootStyle={{ width: `${CAPTURE_WIDTH}px`, overflow: 'visible' }}
+            onReadyChange={(ready) => {
+              scrollStageReadyRef.current = ready;
+            }}
+            title="Capture Scroll Mobile 390px"
+          >
+            <InvitationRenderer
+              key={`kit-scroll-${selectedTemplate.id}`}
+              invitation={captureInvitation}
+              template={selectedTemplate}
+              guestName="Nama Tamu"
+              mode="preview"
+              startOpened={true}
+            />
+          </MobileViewportPortal>
         </div>
       )}
     </div>

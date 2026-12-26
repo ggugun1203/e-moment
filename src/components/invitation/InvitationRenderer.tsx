@@ -313,9 +313,12 @@ const OgeeMedallionFrame: React.FC<{
 
 /** Detect nearest vertical scroll container (for preview phone/desktop frames) or fallback to window */
 function findScrollParent(el: HTMLElement | null): HTMLElement | null {
-  let node = el?.parentElement || null;
-  while (node && node !== document.body && node !== document.documentElement) {
-    const { overflowY } = window.getComputedStyle(node);
+  if (!el) return null;
+  const doc = el.ownerDocument || document;
+  const win = doc.defaultView || window;
+  let node = el.parentElement;
+  while (node && node !== doc.body && node !== doc.documentElement) {
+    const { overflowY } = win.getComputedStyle(node);
     if (
       (overflowY === 'auto' || overflowY === 'scroll') &&
       node.scrollHeight > node.clientHeight + 4

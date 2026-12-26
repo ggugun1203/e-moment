@@ -1,9 +1,12 @@
 import { useEffect, type DependencyList, type RefObject } from 'react';
 
 export function findScrollParent(el: HTMLElement | null): HTMLElement | null {
-  let current = el?.parentElement || null;
-  while (current && current !== document.body && current !== document.documentElement) {
-    const style = window.getComputedStyle(current);
+  if (!el) return null;
+  const doc = el.ownerDocument || document;
+  const win = doc.defaultView || window;
+  let current = el.parentElement;
+  while (current && current !== doc.body && current !== doc.documentElement) {
+    const style = win.getComputedStyle(current);
     const overflowY = style.overflowY;
     if (
       (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') &&
@@ -46,15 +49,17 @@ export function useElementRevealObserver(
       return;
     }
 
+    const doc = rootEl.ownerDocument || document;
+    const win = doc.defaultView || window;
     const scrollRoot = findScrollParent(rootEl);
 
     const checkVisible = () => {
       const nodes = Array.from(rootEl.querySelectorAll<HTMLElement>(selector));
       if (nodes.length === 0) return true;
 
-      let triggerLine = window.innerHeight * triggerRatio;
+      let triggerLine = win.innerHeight * triggerRatio;
       let nearBottom =
-        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 48;
+        win.scrollY + win.innerHeight >= doc.documentElement.scrollHeight - 48;
 
       if (scrollRoot) {
         const rootRect = scrollRoot.getBoundingClientRect();
@@ -80,7 +85,7 @@ export function useElementRevealObserver(
       return allDone;
     };
 
-    const observer = new IntersectionObserver(
+    const observer = new (win.IntersectionObserver || IntersectionObserver)(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
@@ -109,12 +114,12 @@ export function useElementRevealObserver(
     observePending();
     checkVisible();
 
-    const scrollTarget: HTMLElement | Window = scrollRoot || window;
+    const scrollTarget: HTMLElement | Window = scrollRoot || win;
     const onScroll = () => {
       checkVisible();
     };
     scrollTarget.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    win.addEventListener('resize', onScroll, { passive: true });
 
     const mutationObserver =
       typeof MutationObserver !== 'undefined'
