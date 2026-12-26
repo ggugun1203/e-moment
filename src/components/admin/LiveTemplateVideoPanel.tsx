@@ -280,7 +280,9 @@ export const LiveTemplateVideoPanel: React.FC<LiveTemplateVideoPanelProps> = ({
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: 30, max: 60 } },
         audio: false,
-      });
+        preferCurrentTab: true,
+        selfBrowserSurface: 'include',
+      } as DisplayMediaStreamOptions);
       streamRef.current = stream;
 
       const videoTrack = stream.getVideoTracks()[0];
@@ -606,7 +608,7 @@ export const LiveTemplateVideoPanel: React.FC<LiveTemplateVideoPanelProps> = ({
       {!isFullscreen && renderStage(false)}
 
       <p className="text-[11px] text-[#6B6156] text-center max-w-sm leading-relaxed">
-        Menjalankan <strong>animasi masuk, reveal scroll, ornamen &amp; countdown asli</strong> di layar HP 390px. Rekaman berhenti otomatis di <strong>{clampedDuration} detik</strong>.
+        Khusus Chrome desktop: saat popup muncul, pilih <strong>Tab Ini</strong> (bukan Seluruh Layar) agar otomatis terpotong rapi ke bingkai video. Untuk HP atau tanpa popup, gunakan tab <strong>1-Klik Otomatis</strong>.
       </p>
 
       {/* Clean Fullscreen Stage for Auto-Cropped or Mobile Screen Recording */}

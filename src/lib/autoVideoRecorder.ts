@@ -3,6 +3,19 @@ import { MarketplacePlatform, TemplateConfig } from '../types';
 export type AutoVideoAspect = '9:16' | '1:1';
 export type AutoVideoBackdrop = 'theme' | 'obsidian' | 'ivory';
 
+export type RevealAnimKind = 'up' | 'zoom' | 'left' | 'right';
+
+export interface VideoRevealBand {
+  /** Logical Y start measured in the same coordinate space as captureHeight */
+  y: number;
+  /** Logical height measured in the same coordinate space as captureHeight */
+  h: number;
+  /** Normalized background color painted cleanly behind the band while it fades in */
+  bgColor?: string;
+  /** Reveal entrance style */
+  kind: RevealAnimKind;
+}
+
 export interface AutoVideoRenderResult {
   blob: Blob;
   url: string;
@@ -18,6 +31,10 @@ export interface AutoVideoRenderParams {
   platform: MarketplacePlatform;
   coverImg: HTMLImageElement | null;
   scrollImg: HTMLImageElement | null;
+  /** Logical capture width matching revealBands coordinates (default 390) */
+  captureLogicalWidth?: number;
+  /** Real measured sections from the template DOM to animate in as scroll progresses */
+  revealBands?: VideoRevealBand[];
   aspect: AutoVideoAspect;
   backdrop: AutoVideoBackdrop;
   durationSec: number;
@@ -26,6 +43,20 @@ export interface AutoVideoRenderParams {
   showPriceBadge: boolean;
   onProgress?: (pct: number, label: string) => void;
   shouldCancel?: () => boolean;
+}
+
+interface AmbientParticle {
+  x: number;
+  y: number;
+  r: number;
+  speedY: number;
+  driftAmp: number;
+  driftFreq: number;
+  phase: number;
+  alpha: number;
+  kind: 'petal' | 'spark';
+  rot: number;
+  rotSpeed: number;
 }
 
 function drawRoundedRectPath(
@@ -46,9 +77,21 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
+function easeOutCubic(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return 1 - Math.pow(1 - c, 3);
+}
+
+function easeOutBackSoft(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  const c1 = 1.25;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
+}
+
 function easeInOutCruise(t: number): number {
   const clamped = Math.max(0, Math.min(1, t));
-  const ramp = 0.16;
+  const ramp = 0.14;
   if (clamped < ramp) {
     return (clamped * clamped) / (2 * ramp * (1 - ramp));
   }
@@ -57,6 +100,36 @@ function easeInOutCruise(t: number): number {
   }
   const u = 1 - clamped;
   return 1 - (u * u) / (2 * ramp * (1 - ramp));
+}
+
+function seededRand(seed: number): () => number {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function createAmbientParticles(count: number, seed: number): AmbientParticle[] {
+  const rand = seededRand(seed);
+  const items: AmbientParticle[] = [];
+  for (let i = 0; i < count; i++) {
+    items.push({
+      x: rand(),
+      y: rand(),
+      r: 2.5 + rand() * 5.5,
+      speedY: 0.018 + rand() * 0.032,
+      driftAmp: 0.012 + rand() * 0.025,
+      driftFreq: 0.6 + rand() * 1.4,
+      phase: rand() * Math.PI * 2,
+      alpha: 0.18 + rand() * 0.34,
+      kind: i % 3 === 0 ? 'petal' : 'spark',
+      rot: rand() * Math.PI * 2,
+      rotSpeed: (rand() - 0.5) * 1.2,
+    });
+  }
+  return items;
 }
 
 function pickSupportedRecorderMime(): { mime: string; ext: 'mp4' | 'webm' } {
@@ -111,7 +184,8 @@ function getBackdropPalette(template: TemplateConfig, backdrop: AutoVideoBackdro
       bgTop: '#241F1A',
       bgMid: '#151311',
       bgBottom: '#0B0A09',
-      glow: 'rgba(223, 186, 116, 0.24)',
+      glow: 'rgba(223, 186, 116, 0.28)',
+      particleColor: '#E9CA8A',
       text: '#FAF5EC',
       muted: '#C8BEB2',
       accent: '#DFBA74',
@@ -125,7 +199,8 @@ function getBackdropPalette(template: TemplateConfig, backdrop: AutoVideoBackdro
       bgTop: '#FFFDF9',
       bgMid: '#F4EDE2',
       bgBottom: '#E7DCCB',
-      glow: 'rgba(184, 137, 74, 0.16)',
+      glow: 'rgba(184, 137, 74, 0.18)',
+      particleColor: '#C59A5A',
       text: '#1E1B18',
       muted: '#665C52',
       accent: '#9A7136',
@@ -139,7 +214,10 @@ function getBackdropPalette(template: TemplateConfig, backdrop: AutoVideoBackdro
     bgTop: template.theme.surface || (isDark ? '#241F1B' : '#FFFFFF'),
     bgMid: template.theme.background || (isDark ? '#181412' : '#F8F4EC'),
     bgBottom: isDark ? '#0D0B0A' : template.theme.border || '#E7DDD0',
-    glow: isDark ? 'rgba(223,186,116,0.18)' : 'rgba(166,124,61,0.14)',
+    glow: isDark ? 'rgba(223,186,116,0.22)' : 'rgba(166,124,61,0.16)',
+    particleColor: isDark
+      ? template.theme.accent || '#DFBA74'
+      : template.theme.primary || '#B8894A',
     text: template.theme.text || (isDark ? '#FAF5EC' : '#1E1B18'),
     muted: template.theme.mutedText || (isDark ? '#C8BEB2' : '#635A51'),
     accent: isDark
@@ -152,9 +230,11 @@ function getBackdropPalette(template: TemplateConfig, backdrop: AutoVideoBackdro
 }
 
 /**
- * Renders a smooth, clean promo video directly from captured screenshots of the
- * selected template via Canvas captureStream() + MediaRecorder.
- * No browser screen-share popup required.
+ * Renders a smooth, animated promo video directly via Canvas captureStream() + MediaRecorder:
+ * - Zero browser screen-share popup (works cleanly on mobile & desktop, never captures browser UI).
+ * - Preserves true 390px mobile layout screenshots.
+ * - Dynamically animates real template section bands (fade/slide/zoom reveal), cover Ken Burns zoom,
+ *   animated tap ripple before opening, floating themed particles, light sheen sweep, and smooth CTA shimmer.
  */
 export async function renderAutoTemplateVideo(
   params: AutoVideoRenderParams
@@ -164,6 +244,8 @@ export async function renderAutoTemplateVideo(
     platform,
     coverImg,
     scrollImg,
+    captureLogicalWidth = 390,
+    revealBands = [],
     aspect,
     backdrop,
     durationSec,
@@ -176,7 +258,7 @@ export async function renderAutoTemplateVideo(
 
   if (!supportsAutoCanvasVideo()) {
     throw new Error(
-      'Browser ini belum mendukung perekaman video otomatis. Silakan gunakan tombol Mode Showcase / Rekam Layar Manual.'
+      'Browser ini belum mendukung perekaman video otomatis. Gunakan browser Chrome/Edge terbaru.'
     );
   }
 
@@ -194,25 +276,80 @@ export async function renderAutoTemplateVideo(
 
   const pal = getBackdropPalette(template, backdrop);
   const marketColor = platform === 'shopee' ? '#EE4D2D' : '#03AC0E';
+  const themeBg = template.theme.background || '#FFFFFF';
+
+  // Deterministic ambient floating particles so studio & screen always feel alive at 30fps
+  const seedBase = template.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 17);
+  const studioParticles = createAmbientParticles(22, seedBase);
+  const screenParticles = createAmbientParticles(14, seedBase + 109);
+
+  // Track when each real section band first enters view so its animation completes smoothly even on slow scroll
+  const bandFirstSeenSec = new Map<number, number>();
+  const orderedBands = [...revealBands].sort((a, b) => a.y - b.y);
 
   // Compute phone geometry cleanly per aspect ratio
   const phoneW = aspect === '9:16' ? 464 : 446;
   const phoneH = aspect === '9:16' ? 892 : 856;
-  const phoneX =
-    aspect === '9:16' ? Math.round((width - phoneW) / 2) : 96;
-  const phoneY =
-    aspect === '9:16' ? 186 : Math.round((height - phoneH) / 2);
+  const basePhoneX = aspect === '9:16' ? Math.round((width - phoneW) / 2) : 96;
+  const basePhoneY = aspect === '9:16' ? 186 : Math.round((height - phoneH) / 2);
   const bezel = aspect === '9:16' ? 14 : 13;
   const outerR = 48;
   const innerR = 36;
-  const sx = phoneX + bezel;
-  const sy = phoneY + bezel;
-  const sw = phoneW - bezel * 2;
-  const sh = phoneH - bezel * 2;
-  const cx = phoneX + phoneW / 2;
 
-  const drawFrame = (progress01: number) => {
-    // 1. Background gradient
+  const drawParticles = (
+    particles: AmbientParticle[],
+    bx: number,
+    by: number,
+    bw: number,
+    bh: number,
+    elapsedSec: number,
+    color: string,
+    alphaScale = 1,
+    direction: 'down' | 'up' = 'up'
+  ) => {
+    ctx.save();
+    for (const p of particles) {
+      const travel = p.speedY * elapsedSec;
+      const ny =
+        direction === 'down' ? (p.y + travel) % 1 : ((p.y - travel) % 1 + 1) % 1;
+      const nx =
+        p.x + Math.sin(elapsedSec * p.driftFreq + p.phase) * p.driftAmp;
+      const px = bx + nx * bw;
+      const py = by + ny * bh;
+      const twinkle = 0.65 + 0.35 * Math.sin(elapsedSec * 2.2 + p.phase);
+
+      ctx.save();
+      ctx.globalAlpha = p.alpha * twinkle * alphaScale;
+      ctx.fillStyle = color;
+      ctx.translate(px, py);
+      if (p.kind === 'petal') {
+        ctx.rotate(p.rot + elapsedSec * p.rotSpeed);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.r * 1.3, p.r * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  const drawFrame = (progress01: number, elapsedSec: number) => {
+    // Subtle entrance animation for phone frame & text (0 → 0.9s)
+    const enterT = easeOutBackSoft(Math.min(1, elapsedSec / 0.95));
+    const floatY = Math.sin(elapsedSec * 0.9) * 3.5;
+    const phoneY = basePhoneY + (1 - enterT) * 52 + floatY;
+    const phoneX = basePhoneX;
+    const sx = phoneX + bezel;
+    const sy = phoneY + bezel;
+    const sw = phoneW - bezel * 2;
+    const sh = phoneH - bezel * 2;
+    const cx = phoneX + phoneW / 2;
+
+    // 1. Animated Background gradient + drifting warm ambient glow
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
     bgGrad.addColorStop(0, pal.bgTop);
     bgGrad.addColorStop(0.55, pal.bgMid);
@@ -220,18 +357,23 @@ export async function renderAutoTemplateVideo(
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
+    const glowX = width * (0.5 + 0.12 * Math.sin(elapsedSec * 0.45));
+    const glowY = height * (0.36 + 0.08 * Math.cos(elapsedSec * 0.38));
     const glow = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.36,
+      glowX,
+      glowY,
       40,
       width * 0.5,
       height * 0.48,
-      Math.max(width, height) * 0.65
+      Math.max(width, height) * 0.7
     );
     glow.addColorStop(0, pal.glow);
     glow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
+
+    // Floating studio bokeh/petals behind phone bezel
+    drawParticles(studioParticles, 28, 28, width - 56, height - 56, elapsedSec, pal.particleColor, 0.9, 'up');
 
     // Subtle decorative frame border
     ctx.strokeStyle = pal.cardBorder;
@@ -239,49 +381,67 @@ export async function renderAutoTemplateVideo(
     drawRoundedRectPath(ctx, 28, 28, width - 56, height - 56, 30);
     ctx.stroke();
 
+    const headerAlpha = easeOutCubic(Math.min(1, elapsedSec / 0.65));
+    const headerLift = (1 - headerAlpha) * 16;
+
     if (aspect === '9:16') {
-      // Top header centered
+      ctx.save();
+      ctx.globalAlpha = headerAlpha;
       ctx.textAlign = 'center';
       ctx.fillStyle = pal.accent;
       ctx.font = '700 20px system-ui, -apple-system, sans-serif';
-      ctx.fillText('UNDANGAN PERNIKAHAN DIGITAL', width / 2, 92);
+      ctx.fillText('UNDANGAN PERNIKAHAN DIGITAL', width / 2, 92 + headerLift);
 
       ctx.fillStyle = pal.text;
       ctx.font = '700 42px Georgia, serif';
-      ctx.fillText(template.name, width / 2, 144, width - 100);
-      ctx.textAlign = 'left';
+      ctx.fillText(template.name, width / 2, 144 + headerLift, width - 100);
+      ctx.restore();
     } else {
-      // 1:1 right-column editorial panel
       const rx = 598;
       const rw = width - rx - 72;
+      ctx.save();
+      ctx.globalAlpha = headerAlpha;
 
       ctx.fillStyle = pal.accent;
       ctx.font = '700 18px system-ui, -apple-system, sans-serif';
-      ctx.fillText('VIDEO PREVIEW TEMA', rx, 240, rw);
+      ctx.fillText('VIDEO PREVIEW TEMA', rx, 240 + headerLift, rw);
 
       ctx.fillStyle = pal.text;
       ctx.font = '700 48px Georgia, serif';
-      ctx.fillText(template.name, rx, 304, rw);
+      ctx.fillText(template.name, rx, 304 + headerLift, rw);
 
-      ctx.fillStyle = pal.muted;
-      ctx.font = '500 23px system-ui, -apple-system, sans-serif';
       const lines = [
         'Tampilan Asli Undangan',
+        'Animasi Reveal Halus',
         'Musik Auto-Play & RSVP',
         'Amplop Digital & Maps',
         'Unlimited Nama Tamu',
-        'Gratis Revisi Siap Sebar',
       ];
+      ctx.font = '500 23px system-ui, -apple-system, sans-serif';
       lines.forEach((ln, idx) => {
+        const lineT = easeOutCubic(Math.min(1, Math.max(0, (elapsedSec - 0.15 - idx * 0.12) / 0.5)));
+        ctx.save();
+        ctx.globalAlpha = lineT;
+        const dx = (1 - lineT) * 18;
         ctx.fillStyle = pal.accent;
-        ctx.fillText('-', rx, 392 + idx * 52);
+        ctx.fillText('-', rx + dx, 392 + idx * 52);
         ctx.fillStyle = pal.text;
-        ctx.fillText(ln, rx + 24, 392 + idx * 52, rw - 24);
+        ctx.fillText(ln, rx + 24 + dx, 392 + idx * 52, rw - 24);
+        ctx.restore();
       });
 
       if (showPriceBadge) {
+        const pulse = 1 + 0.012 * Math.sin(elapsedSec * 2.6);
+        const cardW = rw;
+        const cardH = 134;
+        const cardCx = rx + cardW / 2;
+        const cardCy = 690 + cardH / 2;
+        ctx.save();
+        ctx.translate(cardCx, cardCy);
+        ctx.scale(pulse, pulse);
+        ctx.translate(-cardCx, -cardCy);
         ctx.fillStyle = pal.cardBg;
-        drawRoundedRectPath(ctx, rx, 690, rw, 134, 24);
+        drawRoundedRectPath(ctx, rx, 690, cardW, cardH, 24);
         ctx.fill();
         ctx.strokeStyle = pal.cardBorder;
         ctx.lineWidth = 2;
@@ -294,34 +454,36 @@ export async function renderAutoTemplateVideo(
         ctx.fillStyle = pal.accent;
         ctx.font = '800 48px system-ui, -apple-system, sans-serif';
         ctx.fillText(priceLabel, rx + 26, 792, rw - 52);
+        ctx.restore();
       }
 
       ctx.fillStyle = pal.muted;
       ctx.font = '600 20px system-ui, -apple-system, sans-serif';
       ctx.fillText(storeName || 'e-Moment Official', rx, 892, rw);
+      ctx.restore();
     }
 
     // 2. Smartphone metallic shadow & bezel
     ctx.save();
-    ctx.shadowColor = pal.isDark ? 'rgba(0,0,0,0.5)' : 'rgba(20,18,15,0.22)';
-    ctx.shadowBlur = 42;
-    ctx.shadowOffsetY = 20;
+    ctx.shadowColor = pal.isDark ? 'rgba(0,0,0,0.55)' : 'rgba(20,18,15,0.24)';
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 22;
     ctx.fillStyle = '#181614';
     drawRoundedRectPath(ctx, phoneX, phoneY, phoneW, phoneH, outerR);
     ctx.fill();
     ctx.restore();
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 1.5;
     drawRoundedRectPath(ctx, phoneX + 1, phoneY + 1, phoneW - 2, phoneH - 2, outerR);
     ctx.stroke();
 
-    // 3. Phone Screen Content: Cover (0..22%) -> Crossfade (22..30%) -> Smooth Scroll (26..92%) -> Hold (92..100%)
+    // 3. Phone Screen Content with REAL per-section entrance animations
     ctx.save();
     drawRoundedRectPath(ctx, sx, sy, sw, sh, innerR);
     ctx.clip();
 
-    ctx.fillStyle = template.theme.background || '#FFFFFF';
+    ctx.fillStyle = themeBg;
     ctx.fillRect(sx, sy, sw, sh);
 
     const drawFitTop = (img: HTMLImageElement, alpha = 1, zoom = 1) => {
@@ -331,85 +493,210 @@ export async function renderAutoTemplateVideo(
       const dw = img.width * scale;
       const dh = img.height * scale;
       const dx = sx + (sw - dw) / 2;
-      const dy = sy - (dh - sh) * 0.15;
+      const dy = sy - (dh - sh) * 0.14;
       ctx.drawImage(img, dx, dy, dw, dh);
       ctx.restore();
     };
 
-    const drawScrollStrip = (img: HTMLImageElement, scrollT: number, alpha = 1, liftPx = 0) => {
+    const drawAnimatedScrollStrip = (
+      img: HTMLImageElement,
+      scrollT: number,
+      alpha = 1,
+      liftPx = 0
+    ) => {
       ctx.save();
       ctx.globalAlpha = alpha;
-      const scale = sw / img.width;
-      const scaledH = img.height * scale;
+
+      const screenScale = sw / img.width;
+      const scaledH = img.height * screenScale;
+      const maxOffset = Math.max(0, scaledH - sh);
+      const offsetY = Math.max(0, Math.min(maxOffset, maxOffset * scrollT));
+
+      // Draw base full scroll strip
       if (scaledH <= sh) {
         drawFitTop(img, alpha, 1);
       } else {
-        const maxOffset = scaledH - sh;
-        const offsetY = Math.max(0, Math.min(maxOffset, maxOffset * scrollT));
         ctx.drawImage(img, sx, sy - offsetY + liftPx, sw, scaledH);
       }
+
+      // Apply live section-by-section entrance animations (fade + slide/zoom) as each band enters the phone viewport
+      if (orderedBands.length > 0 && scaledH > sh) {
+        const logicalToImgRatio = img.width / Math.max(1, captureLogicalWidth);
+        const logicalToScreen = sw / Math.max(1, captureLogicalWidth);
+
+        orderedBands.forEach((band, idx) => {
+          const bandTopScreen = band.y * logicalToScreen - offsetY + liftPx;
+          const bandHScreen = band.h * logicalToScreen;
+          const bandBotScreen = bandTopScreen + bandHScreen;
+
+          // Skip bands completely off-screen
+          if (bandBotScreen < -20 || bandTopScreen > sh + 40) return;
+
+          // Trigger animation when band enters bottom 90% of the phone viewport
+          const triggerY = sh * 0.9;
+          if (bandTopScreen <= triggerY && !bandFirstSeenSec.has(idx)) {
+            bandFirstSeenSec.set(idx, elapsedSec);
+          }
+
+          const seenAt = bandFirstSeenSec.get(idx);
+          const animDuration = 0.72;
+          const timeT = seenAt === undefined ? 0 : Math.min(1, (elapsedSec - seenAt) / animDuration);
+          // Once fully animated in, leave raw pixels untouched for crispest sharpness
+          if (timeT >= 1) return;
+
+          const eased = easeOutCubic(timeT);
+          const destY = sy + bandTopScreen;
+
+          // Cover the un-animated underlying slot cleanly with the band's real background color
+          ctx.save();
+          ctx.fillStyle = band.bgColor || themeBg;
+          ctx.fillRect(sx, destY, sw, bandHScreen + 1);
+
+          if (eased > 0.01) {
+            const srcY = Math.max(0, band.y * logicalToImgRatio);
+            const srcH = Math.min(img.height - srcY, band.h * logicalToImgRatio);
+            if (srcH > 2) {
+              ctx.globalAlpha = alpha * eased;
+              let dx = 0;
+              let dy = 0;
+              let scaleAmt = 1;
+              if (band.kind === 'up') {
+                dy = (1 - eased) * 34;
+              } else if (band.kind === 'left') {
+                dx = -(1 - eased) * 26;
+              } else if (band.kind === 'right') {
+                dx = (1 - eased) * 26;
+              } else {
+                scaleAmt = 0.955 + 0.045 * eased;
+                dy = (1 - eased) * 16;
+              }
+
+              const bCx = sx + sw / 2 + dx;
+              const bCy = destY + bandHScreen / 2 + dy;
+              ctx.translate(bCx, bCy);
+              ctx.scale(scaleAmt, scaleAmt);
+              ctx.drawImage(
+                img,
+                0,
+                srcY,
+                img.width,
+                srcH,
+                -sw / 2,
+                -bandHScreen / 2,
+                sw,
+                bandHScreen
+              );
+            }
+          }
+          ctx.restore();
+        });
+      }
+
       ctx.restore();
     };
 
     const activeScroll = scrollImg || coverImg;
     const activeCover = coverImg || scrollImg;
 
-    // Cover intro timing scales smoothly even for 45–60s videos (max ~6s cover)
-    const coverEnd = Math.min(0.18, 4.5 / totalSec);
-    const fadeEnd = Math.min(0.26, coverEnd + 0.055);
+    // Cover intro timing scales smoothly for 10–60s videos (max ~4.5s cover)
+    const coverEnd = Math.min(0.22, 4.2 / totalSec);
+    const fadeEnd = Math.min(0.3, coverEnd + 0.055);
     const scrollEnd = 0.94;
 
     if (activeCover && activeScroll && activeCover !== activeScroll) {
       if (progress01 < coverEnd) {
         const introT = progress01 / Math.max(0.01, coverEnd);
-        const gentleZoom = 1 + 0.045 * easeInOutCruise(introT);
+        const gentleZoom = 1 + 0.055 * easeInOutCruise(introT);
         drawFitTop(activeCover, 1, gentleZoom);
+
+        // Animated tap ripple ring right before cover opens (simulates clicking "Buka Undangan")
+        if (introT > 0.62) {
+          const tapT = (introT - 0.62) / 0.38;
+          const tapX = cx;
+          const tapY = sy + sh * 0.78;
+          ctx.save();
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 3;
+          ctx.globalAlpha = (1 - tapT) * 0.85;
+          ctx.beginPath();
+          ctx.arc(tapX, tapY, 14 + tapT * 52, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.globalAlpha = (1 - tapT) * 0.5;
+          ctx.beginPath();
+          ctx.arc(tapX, tapY, 10 + tapT * 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       } else if (progress01 < fadeEnd) {
         const fade = (progress01 - coverEnd) / Math.max(0.01, fadeEnd - coverEnd);
-        const easedFade = fade * fade * (3 - 2 * fade);
-        drawFitTop(activeCover, 1, 1.045 + 0.02 * easedFade);
-        drawScrollStrip(activeScroll, 0, easedFade, Math.round((1 - easedFade) * 32));
+        const easedFade = easeOutCubic(fade);
+        drawFitTop(activeCover, 1 - easedFade * 0.2, 1.055 + 0.03 * easedFade);
+        drawAnimatedScrollStrip(activeScroll, 0, easedFade, Math.round((1 - easedFade) * 44));
       } else {
         const scrollRaw = Math.min(1, Math.max(0, (progress01 - fadeEnd) / (scrollEnd - fadeEnd)));
         const eased = easeInOutCruise(scrollRaw);
-        drawScrollStrip(activeScroll, eased, 1, 0);
+        drawAnimatedScrollStrip(activeScroll, eased, 1, 0);
       }
     } else if (activeScroll) {
       const scrollRaw = Math.min(1, Math.max(0, (progress01 - 0.1) / 0.84));
-      drawScrollStrip(activeScroll, easeInOutCruise(scrollRaw), 1, 0);
+      drawAnimatedScrollStrip(activeScroll, easeInOutCruise(scrollRaw), 1, 0);
     }
 
-    // Subtle glass sheen
-    const sheen = ctx.createLinearGradient(sx, sy, sx + sw * 0.65, sy + sh * 0.35);
-    sheen.addColorStop(0, 'rgba(255,255,255,0.08)');
-    sheen.addColorStop(0.5, 'rgba(255,255,255,0)');
-    ctx.fillStyle = sheen;
-    ctx.fillRect(sx, sy, sw, sh);
+    // Subtle floating petals / gold motes drifting inside the invitation screen (30fps live feel)
+    drawParticles(screenParticles, sx, sy, sw, sh, elapsedSec, pal.particleColor, 0.52, 'down');
+
+    // Moving diagonal glass sheen sweep every ~6.5 seconds
+    const sheenCycle = (elapsedSec % 6.5) / 2.2;
+    if (sheenCycle >= 0 && sheenCycle <= 1) {
+      const sheenX = sx - sw * 0.5 + sheenCycle * sw * 2;
+      const sheenGrad = ctx.createLinearGradient(sheenX - 60, sy, sheenX + 90, sy + sh * 0.75);
+      sheenGrad.addColorStop(0, 'rgba(255,255,255,0)');
+      sheenGrad.addColorStop(0.5, 'rgba(255,255,255,0.11)');
+      sheenGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sheenGrad;
+      ctx.fillRect(sx, sy, sw, sh);
+    }
 
     ctx.restore();
 
     // Slim top speaker pill
-    ctx.fillStyle = 'rgba(15,13,12,0.82)';
+    ctx.fillStyle = 'rgba(15,13,12,0.84)';
     drawRoundedRectPath(ctx, cx - 44, sy + 7, 88, 15, 8);
     ctx.fill();
 
-    // 4. Bottom CTA & progress bar for 9:16
+    // 4. Bottom animated CTA pill & label for 9:16
     if (aspect === '9:16') {
       ctx.textAlign = 'center';
       if (showPriceBadge) {
+        const pillPulse = 1 + 0.02 * Math.sin(elapsedSec * 2.8);
         const pillW = 360;
         const pillH = 62;
         const pillX = (width - pillW) / 2;
         const pillY = 1114;
+        const pillCx = width / 2;
+        const pillCy = pillY + pillH / 2;
+
+        ctx.save();
+        ctx.translate(pillCx, pillCy);
+        ctx.scale(pillPulse, pillPulse);
+        ctx.translate(-pillCx, -pillCy);
+
+        ctx.shadowColor = 'rgba(0,0,0,0.22)';
+        ctx.shadowBlur = 16;
+        ctx.shadowOffsetY = 6;
         ctx.fillStyle = marketColor;
         drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 31);
         ctx.fill();
+        ctx.shadowColor = 'transparent';
 
         ctx.fillStyle = '#FFFFFF';
         ctx.font = '800 28px system-ui, -apple-system, sans-serif';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`Mulai ${priceLabel}`, width / 2, pillY + pillH / 2);
+        ctx.fillText(`Mulai ${priceLabel}`, width / 2, pillCy);
         ctx.textBaseline = 'alphabetic';
+        ctx.restore();
       }
 
       ctx.fillStyle = pal.muted;
@@ -436,7 +723,7 @@ export async function renderAutoTemplateVideo(
   };
 
   // Paint frame 0 before starting recorder
-  drawFrame(0);
+  drawFrame(0, 0);
 
   const stream = canvas.captureStream(fps);
   const chosen = pickSupportedRecorderMime();
@@ -482,11 +769,12 @@ export async function renderAutoTemplateVideo(
       }
 
       const elapsed = now - startTime;
+      const elapsedSec = elapsed / 1000;
       const p = Math.min(1, elapsed / totalMs);
-      drawFrame(p);
+      drawFrame(p, elapsedSec);
       onProgress?.(
         Math.round(p * 100),
-        p < 0.25 ? 'Merekam sampul undangan...' : 'Merekam animasi scroll isi undangan...'
+        p < 0.2 ? 'Merekam animasi sampul & transisi buka...' : 'Merekam animasi scroll & reveal tiap bagian...'
       );
 
       if (p < 1) {

@@ -62,6 +62,8 @@ import {
   AutoVideoAspect,
   AutoVideoBackdrop,
   AutoVideoRenderResult,
+  RevealAnimKind,
+  VideoRevealBand,
   loadHtmlImage,
   renderAutoTemplateVideo,
   supportsAutoCanvasVideo,
@@ -99,6 +101,86 @@ function relaxClonedTextHeights(cloned: Node) {
     el.style.removeProperty('block-size');
     el.style.setProperty('text-wrap', 'wrap');
   }
+}
+
+function resolveEffectiveBgColor(el: HTMLElement, fallbackBg: string): string {
+  const win = el.ownerDocument?.defaultView || window;
+  let cur: HTMLElement | null = el.parentElement;
+  while (cur) {
+    const bg = win.getComputedStyle(cur).backgroundColor;
+    if (bg && bg !== 'transparent' && !bg.includes('rgba(0, 0, 0, 0)')) {
+      const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m || m[4] === undefined || Number(m[4]) >= 0.85) {
+        return bg;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return fallbackBg;
+}
+
+/**
+ * Measures real non-overlapping section bands inside the 390px mobile invitation DOM
+ * so the 1-click canvas video renderer can dynamically fade/slide/zoom each section
+ * into place as it scrolls into view — mimicking live website animations with zero popup.
+ */
+function extractVideoRevealBands(
+  root: HTMLElement,
+  fallbackBg: string,
+  maxH: number
+): VideoRevealBand[] {
+  const rootRect = root.getBoundingClientRect();
+  const candidates = Array.from(
+    root.querySelectorAll<HTMLElement>(
+      'section, [data-em-reveal], .kr-reveal, .lm-reveal, .c-anim, figure'
+    )
+  );
+
+  const raw: Array<VideoRevealBand & { area: number }> = [];
+  for (const el of candidates) {
+    const rect = el.getBoundingClientRect();
+    const y = Math.round(rect.top - rootRect.top);
+    const h = Math.round(rect.height);
+    // Skip hero top area (already revealed by cover lift), tiny ornaments, and giant wrapper containers
+    if (y < 380 || y >= maxH - 40) continue;
+    if (h < 72 || h > 920) continue;
+
+    const clampedH = Math.min(h, maxH - y);
+    if (clampedH < 64) continue;
+
+    const cls = el.className?.toString?.() || '';
+    let kind: RevealAnimKind = 'up';
+    if (cls.includes('from-left') || cls.includes('left')) kind = 'left';
+    else if (cls.includes('from-right') || cls.includes('right')) kind = 'right';
+    else if (cls.includes('zoom')) kind = 'zoom';
+
+    raw.push({
+      y,
+      h: clampedH,
+      bgColor: resolveEffectiveBgColor(el, fallbackBg),
+      kind,
+      area: rect.width * clampedH,
+    });
+  }
+
+  // Prefer distinct non-overlapping top-to-bottom bands
+  const cycleKinds: RevealAnimKind[] = ['up', 'zoom', 'right', 'left'];
+  const sorted = raw.sort((a, b) => a.y - b.y || b.area - a.area);
+  const picked: VideoRevealBand[] = [];
+  for (const cand of sorted) {
+    const overlaps = picked.some(
+      (p) => cand.y < p.y + p.h - 14 && cand.y + cand.h > p.y + 14
+    );
+    if (overlaps) continue;
+    picked.push({
+      y: cand.y,
+      h: cand.h,
+      bgColor: cand.bgColor,
+      kind: cand.kind === 'up' ? cycleKinds[picked.length % cycleKinds.length] : cand.kind,
+    });
+    if (picked.length >= 18) break;
+  }
+  return picked;
 }
 const SIGNATURE_COVER_VARIANTS = new Set([
   'riviera-editorial',
@@ -180,7 +262,7 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
 
   // Unified workspace tab & 1-click auto video recorder state
   const [activeTab, setActiveTab] = useState<KitWorkspaceTab>('photos');
-  const [videoEngine, setVideoEngine] = useState<'live' | 'auto'>('live');
+  const [videoEngine, setVideoEngine] = useState<'auto' | 'live'>('auto');
   const [videoAspect, setVideoAspect] = useState<AutoVideoAspect>('9:16');
   const [videoBackdrop, setVideoBackdrop] = useState<AutoVideoBackdrop>('theme');
   const [videoDurationSec, setVideoDurationSec] = useState<number>(15);
@@ -194,7 +276,9 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
   const scrollStageReadyRef = useRef(false);
   const scrollCaptureNodeRef = useRef<HTMLDivElement | null>(null);
   const videoCancelRef = useRef(false);
-  const scrollStripCacheRef = useRef<Map<string, string>>(new Map());
+  const scrollStripCacheRef = useRef<
+    Map<string, { dataUrl: string; revealBands: VideoRevealBand[] }>
+  >(new Map());
 
   const selectedTemplate = useMemo(
     () => templates.find((t) => t.id === selectedTemplateId) || templates[0],
@@ -831,9 +915,9 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
     });
 
     try {
-      // 1. Capture or reuse full-page vertical scroll strip rendered at TRUE 390px mobile viewport
-      let scrollDataUrl = scrollStripCacheRef.current.get(selectedTemplate.id) || null;
-      if (!scrollDataUrl) {
+      // 1. Capture or reuse full-page vertical scroll strip + real section reveal bands (true 390px mobile viewport)
+      let cachedStrip = scrollStripCacheRef.current.get(selectedTemplate.id) || null;
+      if (!cachedStrip) {
         scrollStageReadyRef.current = false;
         setMountScrollStage(true);
 
@@ -892,9 +976,14 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             MAX_SCROLL_CAPTURE_HEIGHT,
             Math.max(CAPTURE_HEIGHT, Math.ceil(scrollNode.scrollHeight))
           );
+          const revealBands = extractVideoRevealBands(
+            scrollNode,
+            selectedTemplate.theme.background || '#FFFFFF',
+            targetH
+          );
           setVideoProgress(14);
-          setVideoStatusLabel('Mengambil tangkapan layar penuh (mode HP 390px)...');
-          scrollDataUrl = await domToPng(scrollNode, {
+          setVideoStatusLabel('Mengambil tangkapan layar penuh & titik animasi (HP 390px)...');
+          const capturedUrl = await domToPng(scrollNode, {
             width: CAPTURE_WIDTH,
             height: targetH,
             scale: 1.5,
@@ -903,8 +992,9 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
             onCloneEachNode: relaxClonedTextHeights,
             features: { removeControlCharacter: true },
           });
-          if (scrollDataUrl) {
-            scrollStripCacheRef.current.set(selectedTemplate.id, scrollDataUrl);
+          if (capturedUrl) {
+            cachedStrip = { dataUrl: capturedUrl, revealBands };
+            scrollStripCacheRef.current.set(selectedTemplate.id, cachedStrip);
           }
         }
         setMountScrollStage(false);
@@ -913,11 +1003,11 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
 
       if (videoCancelRef.current) return;
       setVideoProgress(20);
-      setVideoStatusLabel('Memulai perekaman otomatis tanpa popup...');
+      setVideoStatusLabel('Merender animasi video 1-klik tanpa popup...');
 
       const [coverImg, scrollImg] = await Promise.all([
         loadHtmlImage(activeScreenshotUrl),
-        loadHtmlImage(scrollDataUrl),
+        loadHtmlImage(cachedStrip?.dataUrl || null),
       ]);
 
       const result = await renderAutoTemplateVideo({
@@ -925,6 +1015,8 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
         platform,
         coverImg,
         scrollImg,
+        captureLogicalWidth: CAPTURE_WIDTH,
+        revealBands: cachedStrip?.revealBands || [],
         aspect: videoAspect,
         backdrop: videoBackdrop,
         durationSec: videoDurationSec,
@@ -1516,24 +1608,12 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
                       <span>Studio Video Produk</span>
                     </h3>
                     <p className="text-xs text-[#6B6156] mt-0.5 leading-relaxed">
-                      Pilih <strong>Animasi Asli (Live)</strong> agar seluruh animasi &amp; transisi tema berjalan nyata, atau <strong>Otomatis</strong> untuk render cepat tanpa popup izin layar.
+                      Mode <strong>1-Klik Otomatis</strong> bekerja di HP &amp; laptop tanpa popup izin layar, sudah dilengkapi <strong>animasi masuk per bagian, zoom sampul, partikel melayang &amp; kilau kaca</strong>.
                     </p>
                   </div>
 
                   {/* Mode Toggle */}
                   <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F2ECE2] border border-[#E4D9C7]">
-                    <button
-                      type="button"
-                      onClick={() => setVideoEngine('live')}
-                      disabled={generatingVideo}
-                      className={`py-2 px-2.5 rounded-lg text-[11px] font-semibold transition-all ${
-                        videoEngine === 'live'
-                          ? 'bg-[#1E1B18] text-[#DFBA74] shadow-xs'
-                          : 'text-[#595047] hover:text-[#1E1B18]'
-                      }`}
-                    >
-                      Animasi Asli (Live)
-                    </button>
                     <button
                       type="button"
                       onClick={() => setVideoEngine('auto')}
@@ -1544,7 +1624,19 @@ export const AdminMarketplaceKitModule: React.FC<AdminMarketplaceKitModuleProps>
                           : 'text-[#595047] hover:text-[#1E1B18]'
                       }`}
                     >
-                      Otomatis (Tanpa Popup)
+                      1-Klik Otomatis
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVideoEngine('live')}
+                      disabled={generatingVideo}
+                      className={`py-2 px-2.5 rounded-lg text-[11px] font-semibold transition-all ${
+                        videoEngine === 'live'
+                          ? 'bg-[#1E1B18] text-[#DFBA74] shadow-xs'
+                          : 'text-[#595047] hover:text-[#1E1B18]'
+                      }`}
+                    >
+                      Rekam Layar (Opsional)
                     </button>
                   </div>
 

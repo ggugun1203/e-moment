@@ -429,7 +429,9 @@ export const AdminPromoVideoStudio: React.FC<{
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: 30, max: 60 } },
         audio: false,
-      });
+        preferCurrentTab: true,
+        selfBrowserSurface: 'include',
+      } as DisplayMediaStreamOptions);
       streamRef.current = stream;
 
       // Attempt Chromium Region Capture to crop neatly to the 9:16/4:5/16:9 stage
