@@ -98,7 +98,7 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
     title: 'Kebijakan Privasi & Pelindungan Data',
     subtitle:
       'Penjelasan transparan mengenai bagaimana e-Moment mengumpulkan, menyimpan, menggunakan, dan melindungi data pribadi Anda maupun tamu undangan Anda.',
-    updatedAt: '23 Desember 2026',
+    updatedAt: '26 Desember 2026',
     sections: [
       {
         id: 'data-dikumpulkan',
@@ -117,7 +117,7 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
         id: 'tujuan-penggunaan',
         heading: '2. Tujuan Penggunaan Data',
         paragraphs: [
-          'Data Anda tidak pernah kami jual atau sewakan kepada pengiklan maupun broker data pihak ketiga. Data digunakan semata-mata untuk:',
+          'Data akun, undangan, dan daftar tamu Anda tidak pernah kami jual atau sewakan kepada broker data pihak ketiga. Data platform digunakan semata-mata untuk:',
         ],
         bullets: [
           'Menampilkan halaman undangan digital publik (/i/slug) kepada tamu yang Anda bagikan tautannya.',
@@ -128,14 +128,15 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
       },
       {
         id: 'infrastruktur-pihak-ketiga',
-        heading: '3. Infrastruktur & Pemroses Data Pihak Ketiga',
+        heading: '3. Infrastruktur, Pemroses Data & Periklanan Pihak Ketiga',
         paragraphs: [
-          'Untuk memberikan layanan yang cepat dan andal secara global, e-Moment beroperasi menggunakan mitra infrastruktur tepercaya berikut:',
+          'Untuk memberikan layanan yang cepat dan andal secara global, serta mendukung konten edukasi gratis di bagian Blog, e-Moment bekerja sama dengan mitra pihak ketiga berikut:',
         ],
         bullets: [
           'Google Firebase (Authentication & Cloud Firestore) untuk autentikasi akun dan penyimpanan terstruktur data undangan serta RSVP.',
           'Cloudflare (Workers & R2 Object Storage) untuk penayangan halaman web secara cepat, pratinjau tautan OpenGraph, dan penyimpanan berkas audio MP3 yang diunggah.',
           'Midtrans (jika pembayaran QRIS/Snap diaktifkan) untuk pemrosesan transaksi langganan secara terenkripsi.',
+          'Google AdSense (khusus halaman Blog & Panduan /blog): Google sebagai vendor pihak ketiga dapat menggunakan cookie untuk menayangkan iklan berdasarkan kunjungan Anda ke halaman blog ini maupun situs lain di internet. Halaman undangan tamu (/i/slug) dan dasbor studio tetap bebas dari iklan AdSense. Anda dapat menonaktifkan iklan terpersonalisasi kapan saja melalui Google My Ad Center (myadcenter.google.com) atau membaca kebijakan teknologi iklan Google di policies.google.com/technologies/ads.',
         ],
       },
       {
@@ -209,27 +210,29 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
     title: 'Kebijakan Cookie & Penyimpanan Lokal',
     subtitle:
       'Informasi mengenai cookie, penyimpanan lokal browser (localStorage), dan cache aplikasi PWA yang digunakan untuk kenyamanan Anda.',
-    updatedAt: '23 Desember 2026',
+    updatedAt: '26 Desember 2026',
     sections: [
       {
         id: 'apa-yang-disimpan',
-        heading: '1. Jenis Penyimpanan Browser yang Digunakan',
+        heading: '1. Jenis Penyimpanan Browser & Cookie yang Digunakan',
         paragraphs: [
-          'e-Moment tidak memasang pelacak iklan pihak ketiga. Kami hanya menggunakan penyimpanan teknis esensial di browser atau aplikasi PWA Anda agar seluruh fitur bekerja semestinya:',
+          'Pada halaman undangan tamu (/i/slug) dan dasbor studio, kami hanya menggunakan penyimpanan teknis esensial agar seluruh fitur bekerja semestinya tanpa tayangan iklan:',
         ],
         bullets: [
           'Sesi Autentikasi (Firebase Auth): Menjaga Anda tetap masuk di dasbor tanpa perlu login berulang pada setiap perpindahan halaman.',
-          'Preferensi Notifikasi & Pengaturan UI (localStorage): Menyimpan pilihan izin notifikasi RSVP, ucapan baru, serta preferensi suara notifikasi pada perangkat Anda.',
+          'Preferensi Notifikasi & Pengaturan UI (localStorage): Menyimpan pilihan izin notifikasi RSVP, ucapan baru, preferensi suara notifikasi, serta draf Kalkulator Wedding di perangkat Anda.',
           'Atribut Referral (?ref=): Mencatat sementara kode mitra afiliasi apabila Anda membuka situs melalui tautan rekomendasi.',
           'Cache Aplikasi Offline (Service Worker PWA): Menyimpan kerangka antarmuka dan aset statis agar aplikasi tetap cepat dibuka dan tetap tampil saat koneksi internet melemah.',
+          'Cookie Periklanan Google AdSense (khusus halaman Blog /blog): Untuk menjaga konten artikel panduan pernikahan tetap gratis diakses, halaman blog kami dapat menayangkan iklan melalui Google AdSense. Vendor pihak ketiga termasuk Google menggunakan cookie untuk menayangkan iklan berdasarkan kunjungan sebelumnya ke blog ini atau situs web lain.',
         ],
       },
       {
         id: 'kelola-penyimpanan',
-        heading: '2. Cara Mengelola atau Menghapus Penyimpanan',
+        heading: '2. Cara Mengelola Cookie & Preferensi Iklan',
         paragraphs: [
           'Anda dapat menghapus cookie, data situs, maupun cache Service Worker kapan saja melalui menu Pengaturan Privasi & Data Situs pada browser Anda (Chrome, Safari, Edge, atau Firefox).',
-          'Menghapus data situs akan membuat Anda perlu masuk kembali menggunakan akun Google dan mengatur ulang preferensi notifikasi di perangkat tersebut.',
+          'Khusus untuk iklan yang dipersonalisasi oleh Google di halaman blog, Anda dapat mengatur atau menonaktifkannya melalui Google My Ad Center (https://myadcenter.google.com/) atau memilih keluar dari cookie iklan vendor pihak ketiga melalui https://www.aboutads.info/choices/.',
+          'Menghapus data situs lokal akan membuat Anda perlu masuk kembali menggunakan akun Google dan mengatur ulang preferensi notifikasi di perangkat tersebut.',
         ],
       },
     ],

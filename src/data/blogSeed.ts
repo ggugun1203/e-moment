@@ -1,4 +1,5 @@
 import { BlogCategory, BlogPostDoc } from '../types';
+import { BLOG_STOCK_POSTS } from './blogSeedStock';
 
 export const BLOG_CATEGORIES: BlogCategory[] = [
   'Undangan Digital',
@@ -35,7 +36,7 @@ export const BLOG_COVER_PRESETS: Array<{ label: string; url: string; category: B
 ];
 
 /**
- * 15-article editorial calendar (flagship step-by-step tutorial + 14-day daily schedule at 08:00 WIB).
+ * 30-article editorial calendar (12 live pillar guides & published articles + 18 daily scheduled stock articles at 08:00 WIB).
  * Articles dated on or before today are immediately visible and indexable;
  * future-dated articles automatically unlock on their scheduled publish date.
  */
@@ -45,7 +46,7 @@ export const BLOG_SEED_POSTS: BlogPostDoc[] = [
     slug: 'cara-membuat-undangan-website-di-e-moment',
     title: 'Cara Membuat Undangan Website di e-Moment.web.id: Panduan Lengkap dari Awal hingga Siap Sebar',
     metaTitle: 'Cara Membuat Undangan Website di e-Moment.web.id | Panduan Lengkap',
-    metaDescription: 'Tutorial lengkap cara membuat undangan pernikahan website di e-moment.web.id dari daftar, pilih 50+ tema, edit data, kelola tamu CSV, hingga sebar ke WhatsApp beserta screenshot tiap tahap.',
+    metaDescription: 'Tutorial lengkap cara membuat undangan website di e-moment.web.id dari pilih 50+ tema, edit data mempelai, impor tamu CSV, hingga sebar ke WhatsApp.',
     focusKeyword: 'cara membuat undangan website di e-moment',
     keywords: [
       'cara membuat undangan website',
@@ -208,7 +209,7 @@ Dengan seluruh tahap di atas, undangan pernikahan website Anda di **e-moment.web
     slug: 'panduan-lengkap-undangan-pernikahan-digital',
     title: 'Panduan Lengkap Undangan Pernikahan Digital yang Elegan & Praktis',
     metaTitle: 'Panduan Undangan Pernikahan Digital Elegan | e-Moment',
-    metaDescription: 'Pelajari cara membuat undangan pernikahan digital yang elegan, fitur wajib seperti RSVP real-time, tautan personal, etika kirim WhatsApp, dan tips optimasi pratinjau link.',
+    metaDescription: 'Pelajari cara membuat undangan pernikahan digital yang elegan, fitur wajib seperti RSVP real-time, tautan personal, dan etika kirim WhatsApp.',
     focusKeyword: 'undangan pernikahan digital',
     keywords: ['undangan pernikahan digital', 'undangan online', 'RSVP pernikahan', 'tips undangan'],
     category: 'Undangan Digital',
@@ -235,9 +236,9 @@ Dengan seluruh tahap di atas, undangan pernikahan website Anda di **e-moment.web
     ],
     contentMarkdown: `## Mengapa Undangan Pernikahan Digital Semakin Populer
 
-Di era serba cepat, **undangan pernikahan digital** bukan lagi sekadar alternatif hemat biaya, melainkan bagian dari pengalaman acara yang rapi, modern, dan berkesan. Pasangan dapat membagikan detail lokasi melalui [Google Maps](https://www.google.com/maps), hitung mundur hari H, hingga galeri foto berkualitas tinggi dalam satu tautan yang nyaman dibuka lewat ponsel.
+Di era serba cepat, **undangan pernikahan digital** bukan lagi sekadar alternatif hemat biaya, melainkan bagian dari pengalaman acara yang rapi, modern, dan berkesan. Pasangan dapat membagikan detail lokasi akurat melalui [Google Maps](https://www.google.com/maps), hitung mundur hari H, hingga galeri foto berkualitas tinggi dalam satu tautan yang nyaman dibuka lewat ponsel siapa pun.
 
-Jika Anda ingin langsung mempraktikkan pembuatannya dari nol lengkap dengan tangkapan layar tiap halaman, ikuti panduan kami di [cara membuat undangan website di e-Moment.web.id](/blog/cara-membuat-undangan-website-di-e-moment).
+Jika Anda ingin langsung mempraktikkan pembuatannya dari nol lengkap dengan tangkapan layar tiap halaman, ikuti panduan kami di [cara membuat undangan website di e-Moment.web.id](/blog/cara-membuat-undangan-website-di-e-moment) atau baca analisis perbandingannya di [undangan digital vs undangan cetak fisik](/blog/perbandingan-undangan-digital-vs-undangan-cetak-fisik).
 
 ### Keunggulan Utama Dibanding Undangan Cetak
 
@@ -257,6 +258,15 @@ Jika Anda ingin langsung mempraktikkan pembuatannya dari nol lengkap dengan tang
 6. **Amplop Digital & Informasi Kado Sopan:** Memberi ruang bagi tamu yang berhalangan hadir untuk tetap menitipkan tanda kasih secara praktis (baca [etika amplop digital](/blog/ide-suvenir-pernikahan-bermanfaat-dan-amplop-digital)).
 7. **Pratinjau Link WhatsApp (OpenGraph):** Pastikan foto thumbnail, judul, dan deskripsi tampil utuh mengikuti standar web modern dalam [Panduan SEO Google](https://developers.google.com/search/docs/fundamentals/seo-starter-guide).
 
+## Kesalahan yang Sering Terjadi Saat Membuat Undangan Digital
+
+Banyak pasangan terburu-buru menyebar tautan tanpa melakukan pengecekan akhir. Hindari empat kesalahan berikut agar citra acara Anda tetap berkelas:
+
+- **Mengirim Foto Prewedding Ukuran Mentah:** File foto berkapasitas 8–10 MB per gambar membuat halaman lambat terbuka di sinyal seluler yang lemah. Pastikan gambar terkompresi rapi di editor.
+- **Lupa Menguji Kartu Pratinjau WhatsApp:** Selalu kirim link uji coba ke nomor pasangan terlebih dahulu untuk memastikan judul dan foto sampul terbaca jelas.
+- **Tidak Menyertakan Batas Waktu RSVP:** Tanpa tenggat yang tegas seperti H-14, tamu cenderung menunda konfirmasi sehingga tim katering kesulitan mengunci porsi akhir.
+- **Menaruh Nomor Rekening di Bagian Atas:** Dahulukan salam hormat, detail acara, serta doa restu; letakkan informasi kirim hadiah di bagian bawah dengan kalimat yang rendah hati.
+
 ## Strategi & Etika Membagikan Undangan agar Tetap Sopan
 
 Hindari mengirim tautan polos tanpa pesan pengantar. Gunakan template sapaan yang menyebut nama penerima dengan tepat, sertakan waktu serta lokasi utama, lalu sematkan tautan undangan di bagian akhir pesan. Anda dapat langsung menyalin contoh kalimat hangat dan formal di artikel [15 contoh kata-kata undangan pernikahan WhatsApp](/blog/contoh-kata-kata-undangan-pernikahan-whatsapp-sopan).
@@ -267,7 +277,7 @@ Hindari mengirim tautan polos tanpa pesan pengantar. Gunakan template sapaan yan
 - **H-28 hingga H-21:** Kirim tautan undangan digital lengkap kepada seluruh daftar tamu berdasarkan kategori (rekan kerja, sahabat, keluarga besar).
 - **H-7 hingga H-4:** Kirim pengingat ramah khusus bagi tamu yang statusnya belum mengisi konfirmasi RSVP di dasbor [manajemen tamu dan RSVP](/blog/strategi-manajemen-tamu-dan-rsvp-akurat).
 
-> Tip e-Moment: Uji coba tautan undangan Anda di minimal dua ukuran layar ponsel (Android dan iPhone) serta periksa tampilan kartu pratinjau WhatsApp sebelum disebarkan ke grup keluarga besar.
+> Tip e-Moment: Uji coba tautan undangan Anda di minimal dua ukuran layar ponsel (Android dan iPhone) serta periksa tombol jeda musik sebelum disebarkan ke grup keluarga besar.
 
 Siap merancang undangan Anda sendiri? Jelajahi 50+ tema gratis dan premium di [e-Moment.web.id](/) dan terbitkan undangan pertama Anda dalam hitungan menit.`,
   },
@@ -276,7 +286,7 @@ Siap merancang undangan Anda sendiri? Jelajahi 50+ tema gratis dan premium di [e
     slug: 'cara-menyusun-budget-pernikahan-realistis',
     title: 'Cara Menyusun Budget Pernikahan Realistis Tanpa Stres Berlebihan',
     metaTitle: 'Cara Menyusun Budget Pernikahan Realistis | e-Moment',
-    metaDescription: 'Panduan lengkap pembagian persentase anggaran pernikahan, simulasi pos biaya tersembunyi, dan trik hemat cerdas tanpa mengurangi kesan mewah hari bahagia Anda.',
+    metaDescription: 'Panduan pembagian persentase anggaran pernikahan, pos biaya tersembunyi, dan trik hemat cerdas tanpa mengurangi kesan mewah hari bahagia Anda.',
     focusKeyword: 'budget pernikahan',
     keywords: ['budget pernikahan', 'anggaran pernikahan', 'biaya nikah', 'tips hemat pernikahan'],
     category: 'Anggaran',
@@ -305,7 +315,7 @@ Siap merancang undangan Anda sendiri? Jelajahi 50+ tema gratis dan premium di [e
 
 Langkah terpenting dalam merancang **budget pernikahan** adalah menyepakati batas total dana yang benar-benar tersedia bersama pasangan dan keluarga sebelum mulai survei vendor. Dengan angka pasti dan transparan di awal, Anda dapat menyusun prioritas secara tenang tanpa terbebani cicilan setelah acara usai.
 
-Sambil menyusun anggaran, pasangkan catatan dana Anda dengan jadwal kerja rapi pada [checklist persiapan pernikahan 6 bulan](/blog/checklist-persiapan-pernikahan-6-bulan-lengkap) agar tidak terjadi pembayaran mendadak di minggu terakhir. Untuk langsung mensimulasikan angka RAB, porsi katering buffet/gubukan, serta target tabungan bulanan Anda, gunakan alat gratis kami di [Kalkulator Budget & Katering Wedding e-Moment](/blog/kalkulator-wedding).
+Sambil menyusun anggaran, pasangkan catatan dana Anda dengan jadwal kerja rapi pada [checklist persiapan pernikahan 6 bulan](/blog/checklist-persiapan-pernikahan-6-bulan-lengkap) agar tidak terjadi pembayaran mendadak di minggu terakhir. Untuk langsung mensimulasikan angka RAB, porsi katering buffet/gubukan, serta target tabungan bulanan Anda, gunakan alat gratis kami di [Kalkulator Budget & Katering Wedding e-Moment](/blog/kalkulator-wedding) dan baca juga rincian di [cara menghitung RAB nikah akurat](/blog/cara-menghitung-rab-nikah-dan-porsi-katering-akurat).
 
 ## Simulasi Pembagian Persentase Anggaran Ideal
 
@@ -317,6 +327,14 @@ Gunakan kerangka alokasi berikut sebagai panduan awal (bebas disesuaikan dengan 
 - **Busana, MUA & Attire Keluarga (8%–10%):** Pertimbangkan sewa atau paket bundling akad dan resepsi di satu vendor (baca [panduan gaun pengantin & MUA natural](/blog/panduan-memilih-gaun-pengantin-dan-mua-natural)).
 - **Undangan Website, Suvenir & MC (5%–8%):** Beralih ke undangan digital seperti di [e-Moment.web.id](/) mampu memangkas biaya cetak hingga jutaan rupiah.
 - **Dana Tak Terduga (10%–15%):** Wajib dipisahkan di rekening khusus terpisah agar tidak terpakai untuk kebutuhan sekunder.
+
+## Contoh Simulasi Skala Biaya di Indonesia
+
+Untuk memberi gambaran konkret sebelum Anda bernegosiasi dengan vendor, perhatikan tiga skala anggaran umum berikut:
+
+- **Skala Intimate (50–80 Tamu | Rp 25–45 Juta):** Ideal di restoran privat atau taman rumah dengan fokus makanan berkualitas dan dokumentasi hangat (lihat panduan lengkapnya di [intimate wedding 50 tamu](/blog/panduan-intimate-wedding-hemat-50-tamu-berkesan)).
+- **Skala Menengah (250–350 Tamu | Rp 80–150 Juta):** Umumnya memanfaatkan aula gedung serbaguna atau glasshouse dengan paket katering prasmanan ditambah 3–4 jenis gubukan favorit.
+- **Skala Besar / Adat Lengkap (500+ Tamu | Rp 180 Juta ke atas):** Mencakup ballroom hotel, prosesi adat penuh, seragam keluarga besar, serta layanan WO penuh.
 
 ## Contoh Skema Pembayaran Aman dengan Sistem Digital
 
@@ -346,7 +364,7 @@ Banyak pasangan terkejut menjelang hari H akibat biaya kecil yang ternyata menum
     slug: 'inspirasi-dekorasi-garden-wedding-minimalis-indonesia',
     title: '10 Inspirasi Dekorasi Garden Wedding Minimalis yang Sejuk & Fotogenik',
     metaTitle: 'Inspirasi Dekorasi Garden Wedding Minimalis | e-Moment',
-    metaDescription: 'Temukan inspirasi dekorasi garden wedding minimalis untuk iklim Indonesia, palet warna sage & ivory, rekomendasi musim, serta tips antisipasi hujan yang tetap elegan.',
+    metaDescription: 'Temukan inspirasi dekorasi garden wedding minimalis untuk iklim Indonesia, palet warna sage & ivory, rekomendasi musim, serta tips antisipasi hujan elegan.',
     focusKeyword: 'dekorasi garden wedding',
     keywords: ['dekorasi garden wedding', 'pernikahan outdoor', 'tema sage green', 'inspirasi dekorasi'],
     category: 'Dekorasi & Tema',
@@ -354,7 +372,7 @@ Banyak pasangan terkejut menjelang hari H akibat biaya kecil yang ternyata menum
     coverImage: '/assets/blog/blog_garden_decor.jpg',
     coverAlt: 'Upacara pernikahan garden wedding outdoor dengan lengkungan bunga putih dan kursi kayu silang',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 7,
+    readingMinutes: 8,
     status: 'published',
     publishAt: '2026-12-22T08:00:00+07:00',
     faqs: [
@@ -363,13 +381,17 @@ Banyak pasangan terkejut menjelang hari H akibat biaya kecil yang ternyata menum
         answer: 'Bulan Mei hingga September umumnya memiliki curah hujan lebih rendah sehingga sangat cocok untuk perayaan outdoor di sore hari. Selalu cek prakiraan cuaca lokal menjelang hari H.',
       },
       {
-        question: 'Bagaimana mengantisipasi hujan mendadak?',
-        answer: 'Selalu siapkan Plan B berupa tenda transparan (roder tent) atau area indoor berdekatan serta koordinasikan tim dekorasi untuk penutup meja cepat.',
+        question: 'Bagaimana mengantisipasi hujan mendadak saat pesta taman?',
+        answer: 'Selalu siapkan Plan B berupa tenda transparan (roder tent) atau area indoor berdekatan serta koordinasikan tim dekorasi untuk penutup meja dan perlindungan sound system cepat.',
+      },
+      {
+        question: 'Jenis bunga lokal apa yang paling tahan cuaca tropis outdoor?',
+        answer: 'Bunga aster putih, krisan, mawar lokal, anyelir, sedap malam, anggrek bulan, serta dedaunan eucalyptus dan ruscus memiliki ketahanan tinggi di suhu ruang terbuka.',
       },
     ],
     contentMarkdown: `## Pesona Minimalis di Alam Terbuka
 
-Konsep **dekorasi garden wedding** semakin digemari pasangan di Indonesia karena menghadirkan suasana akrab, santai, dan sangat fotogenik tanpa perlu dekorasi panggung yang berlebihan. Keindahan pepohonan hijau, rumput yang rapi, dan cahaya *golden hour* sudah menjadi latar alami yang memukau.
+Konsep **dekorasi garden wedding** semakin digemari pasangan di Indonesia karena menghadirkan suasana akrab, santai, dan sangat fotogenik tanpa perlu dekorasi panggung yang berlebihan. Keindahan pepohonan hijau, rumput yang rapi, dan cahaya *golden hour* sudah menjadi latar alami yang memukau sejak menit pertama tamu datang.
 
 Sebelum menetapkan tanggal acara luar ruangan, selalu pantau tren musim dan prakiraan cuaca mingguan melalui kanal resmi [BMKG](https://www.bmkg.go.id/). Kombinasi tanggal yang tepat dan rencana cadangan (*Plan B*) akan membuat pasangan maupun tamu merasa jauh lebih tenang.
 
@@ -392,6 +414,15 @@ Sebelum menetapkan tanggal acara luar ruangan, selalu pantau tren musim dan prak
 8. **Lilin LED & Lentera Kaca:** Memberi efek kerlip romantis tanpa risiko tertiup angin taman.
 9. **Bunga Lokal Musiman:** Mengurangi biaya impor bunga dan mendukung petani lokal agar warna bunga tetap segar seharian.
 10. **Area Lounge Ringkas:** Tambahkan beberapa kursi rotan dan payung kanvas putih sebagai sudut berteduh bagi tamu sepuh.
+
+## Persiapan Teknis Khusus Iklim Tropis Indonesia
+
+Berbeda dengan negara empat musim, pesta taman di Indonesia menuntut antisipasi kelembapan, panas matahari siang, dan serangga senja:
+
+- **Pilih Jam Akad Sore (15.30–16.30 WIB):** Menghindari terik matahari pukul 11.00–14.00 WIB sehingga makeup pengantin dan bunga potong tidak cepat layu.
+- **Siapkan Pengabutan Anti-Nyamuk & Kipas Angin Kabut:** Semprotkan area taman sehari sebelumnya agar tamu nyaman hingga malam hari, serta sediakan kipas *standing misty fan* tersembunyi di sisi tenda VIP.
+- **Lindungi Area Katering dengan Atap Kanopi Bersih:** Menjaga makanan prasmanan terhindar dari debu, daun jatuh, dan sinar matahari langsung.
+- **Kunci Opsi Plan B Sejak Kontrak Venue:** Pastikan pengelola lokasi memiliki aula pendamping atau vendor tenda roder transparan yang siap dipasang jika perkiraan cuaca menunjukkan hujan deras.
 
 ## Menyelaraskan Tema Dekorasi dengan Undangan Digital
 
@@ -426,29 +457,33 @@ Jika masih mempertimbangkan lokasi semi-outdoor yang lebih aman dari hujan, baca
         question: 'Kapan berkas pernikahan KUA sebaiknya mulai diurus?',
         answer: 'Idealnya 2 hingga 3 bulan sebelum tanggal akad agar ada waktu cukup jika terdapat dokumen kependudukan atau surat numpang nikah yang perlu diperbaiki.',
       },
+      {
+        question: 'Kapan waktu terbaik menyebar undangan digital ke tamu?',
+        answer: 'Mulailah menyebar tautan undangan digital pada H-28 hingga H-21 agar tamu punya cukup waktu mengisi RSVP dan mengatur jadwal kehadiran.',
+      },
     ],
     contentMarkdown: `## Mengapa Timeline Tertulis Sangat Menentukan Ketenangan?
 
-Tanpa **checklist persiapan pernikahan** yang jelas, dua bulan terakhir sering berubah menjadi masa penuh kepanikan karena semua revisi menumpuk di waktu bersamaan. Dengan membagi tugas secara terukur per bulan, pasangan dan keluarga dapat menikmati proses persiapan dengan gembira.
+Tanpa **checklist persiapan pernikahan** yang jelas, dua bulan terakhir sering berubah menjadi masa penuh kepanikan karena semua revisi menumpuk di waktu bersamaan. Dengan membagi tugas secara terukur per bulan, pasangan dan keluarga dapat menikmati proses persiapan dengan gembira tanpa ada detail penting yang terlewat.
 
-Pastikan checklist ini berjalan beriringan dengan pencatatan dana di [panduan menyusun budget pernikahan realistis](/blog/cara-menyusun-budget-pernikahan-realistis).
+Pastikan checklist ini berjalan beriringan dengan pencatatan dana di [panduan menyusun budget pernikahan realistis](/blog/cara-menyusun-budget-pernikahan-realistis) dan simulasi biaya di [Kalkulator Wedding e-Moment](/blog/kalkulator-wedding).
 
 ### Bulan ke-6: Fondasi, Konsep & Vendor Utama
 
 - Sepakati tanggal, konsep acara (akad + resepsi atau *intimate*), dan total anggaran bersama kedua keluarga.
-- Kunci lokasi (*venue*) akad dan resepsi (pelajari kriterianya di [tips memilih venue pernikahan](/blog/tips-memilih-venue-pernikahan-glasshouse-ballroom)) serta vendor katering utama.
-- Tentukan estimasi kapasitas tamu undangan untuk menghitung porsi makan awal.
+- Kunci lokasi (*venue*) akad dan resepsi (pelajari kriterianya di [tips memilih venue pernikahan](/blog/tips-memilih-venue-pernikahan-glasshouse-ballroom)) serta vendor katering utama karena kedua pos ini paling cepat penuh di musim ramai.
+- Tentukan estimasi kapasitas tamu undangan untuk menghitung porsi makan awal (simak rumusnya di [cara menghitung RAB & porsi katering](/blog/cara-menghitung-rab-nikah-dan-porsi-katering-akurat)).
 - Bentuk grup koordinasi keluarga dan pilih ketua panitia atau *Wedding Organizer* (WO).
 
 ### Bulan ke-5: Dokumentasi, Busana & Dekorasi
 
-- Booking fotografer, videografer, MUA, dekorator, dan MC sesuai gaya yang kalian sukai.
+- Booking fotografer, videografer, MUA, dekorator, dan MC sesuai gaya yang kalian sukai (baca [tips memilih fotografer pernikahan](/blog/tips-memilih-fotografer-dan-brief-momen-wajib-nikah)).
 - Mulai riset referensi busana pengantin serta seragam keluarga inti dan *bridesmaid* (baca [panduan memilih gaun pengantin & MUA natural](/blog/panduan-memilih-gaun-pengantin-dan-mua-natural)).
 - Jika memilih acara outdoor, periksa risiko musim melalui [BMKG](https://www.bmkg.go.id/) dan siapkan opsi tenda cadangan.
 
 ### Bulan ke-4 & ke-3: Dokumen Resmi, Prewedding & Undangan
 
-- Urus surat pengantar RT/RW, kelurahan (N1, N2, N4), serta lakukan pendaftaran jadwal akad secara daring melalui portal resmi [SIMKAH Kemenag](https://simkah4.kemenag.go.id/) (atau Dinas Dukcapil untuk pernikahan non-Muslim).
+- Urus surat pengantar RT/RW, kelurahan (N1, N2, N4), serta lakukan pendaftaran jadwal akad secara daring melalui portal resmi [SIMKAH Kemenag](https://simkah4.kemenag.go.id/) (atau Dinas Dukcapil untuk pernikahan non-Muslim; baca detailnya di [daftar dokumen syarat nikah KUA](/blog/daftar-dokumen-syarat-nikah-kua-simkah-dan-catatan-sipil)).
 - Lakukan sesi [foto prewedding editorial](/blog/konsep-foto-prewedding-editorial-outdoor-indoor) agar foto siap digunakan di undangan dan dekorasi cetak.
 - Pesan cincin kawin, mahar, seserahan, dan [suvenir pernikahan bermanfaat](/blog/ide-suvenir-pernikahan-bermanfaat-dan-amplop-digital).
 - Mulai buat undangan website Anda menggunakan [tutorial langkah demi langkah e-Moment.web.id](/blog/cara-membuat-undangan-website-di-e-moment) dan siapkan daftar tamu lengkap di file CSV.
@@ -458,19 +493,23 @@ Pastikan checklist ini berjalan beriringan dengan pencatatan dana di [panduan me
 - Lakukan *food tasting* bersama keluarga untuk mengunci menu utama dan pondokan.
 - Jalani *fitting* busana pertama sekaligus tes makeup bila tersedia.
 - Sebarkan undangan digital bertahap memakai [contoh kata-kata WhatsApp sopan](/blog/contoh-kata-kata-undangan-pernikahan-whatsapp-sopan) dan mulai pantau RSVP di dasbor [manajemen tamu e-Moment](/blog/strategi-manajemen-tamu-dan-rsvp-akurat).
+- Susun daftar lagu prosesi dan musik ramah tamah menggunakan [rekomendasi musik pernikahan](/blog/rekomendasi-lagu-musik-latar-pernikahan-romantis).
 
-### Bulan ke-1 hingga H-1: Gladi & Istirahat
+### Bulan ke-1 hingga H-1: Technical Meeting, Gladi & Istirahat
 
-- Gelar *technical meeting* bersama seluruh vendor, MC, dan keluarga besar untuk menyatukan *rundown* menit demi menit.
+- Gelar *technical meeting* bersama seluruh vendor, MC, dan keluarga besar pada H-14 untuk menyatukan *rundown* menit demi menit (lihat panduannya di [panduan rundown hari H & technical meeting](/blog/panduan-rundown-hari-h-dan-technical-meeting-wo)).
 - Konfirmasi ulang jumlah porsi katering berdasarkan data RSVP H-14 ditambah cadangan 10%.
-- Siapkan amplop pelunasan/tip vendor, perlengkapan darurat (jarum benang, plester, kipas, obat ringan), dan istirahat cukup minimal 7 jam sebelum hari akad.`,
+- Lakukan *final fitting* H-7 untuk memastikan ukuran baju tetap pas dan nyaman dipakai duduk maupun berjalan.
+- Siapkan amplop pelunasan/tip vendor, perlengkapan darurat pengantin (jarum benang, peniti, plester luka, kipas tangan, tisu serap minyak, obat ringan), dan istirahat cukup minimal 7 jam sebelum hari akad.
+
+> Tip Ketenangan: Pada H-2 hingga hari H, serahkan seluruh komunikasi vendor kepada ketua panitia atau WO agar kedua mempelai fokus beristirahat dan menjaga suasana hati tetap bahagia.`,
   },
   {
     id: 'blog-pernikahan-adat-jawa-modern',
     slug: 'inspirasi-pernikahan-adat-jawa-modern-elegan',
     title: 'Memadukan Pernikahan Adat Jawa Modern agar Sakral & Tetap Ringan',
     metaTitle: 'Pernikahan Adat Jawa Modern & Elegan | e-Moment',
-    metaDescription: 'Tips memadukan prosesi pernikahan adat Jawa dengan sentuhan modern minimalis, mulai pemilihan batik sogan, dekorasi gebyok putih, hingga tema undangan adat elegan.',
+    metaDescription: 'Tips memadukan prosesi pernikahan adat Jawa modern dengan sentuhan minimalis, pemilihan batik sogan, gebyok ivory, hingga tema undangan adat elegan.',
     focusKeyword: 'pernikahan adat jawa modern',
     keywords: ['pernikahan adat jawa modern', 'adat jawa minimalis', 'batik sogan', 'tema undangan adat'],
     category: 'Adat Nusantara',
@@ -478,8 +517,8 @@ Pastikan checklist ini berjalan beriringan dengan pencatatan dana di [panduan me
     coverImage: '/assets/blog/blog_javanese_heritage.jpg',
     coverAlt: 'Detail batik sogan sutra adat Jawa dipadukan dengan ornamen melati emas klasik',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 7,
-    status: 'scheduled',
+    readingMinutes: 8,
+    status: 'published',
     publishAt: '2026-12-24T08:00:00+07:00',
     faqs: [
       {
@@ -490,30 +529,40 @@ Pastikan checklist ini berjalan beriringan dengan pencatatan dana di [panduan me
         question: 'Apakah paes wajib digunakan pada pernikahan Jawa modern?',
         answer: 'Tidak wajib. Banyak pasangan memadukan kebaya klasik dan kain batik sogan dengan sanggul Jawa modern atau hijab drapery yang tetap anggun dan ringan.',
       },
+      {
+        question: 'Motif batik apa yang memiliki filosofi baik untuk acara akad dan resepsi?',
+        answer: 'Motif Sido Mukti dan Sido Luhur melambangkan kemakmuran serta keluhuran budi untuk pengantin, sedangkan motif Truntum kerap dikenakan orang tua sebagai simbol kasih sayang abadi.',
+      },
     ],
     contentMarkdown: `## Harmoni Tradisi Luhur dan Kesederhanaan Modern
 
-Banyak pasangan kini memilih **pernikahan adat Jawa modern** karena mampu mempertahankan khidmatnya doa restu orang tua sekaligus tetap selaras dengan selera visual kontemporer yang bersih. Anda dapat mempelajari latar belakang filosofi tiap tahap prosesi tradisional melalui referensi [Pernikahan Adat Jawa di Wikipedia](https://id.wikipedia.org/wiki/Pernikahan_adat_Jawa) agar setiap simbol terasa bermakna.
+Banyak pasangan kini memilih **pernikahan adat Jawa modern** karena mampu mempertahankan khidmatnya doa restu orang tua sekaligus tetap selaras dengan selera visual kontemporer yang bersih dan ringan. Anda dapat mempelajari latar belakang filosofi tiap tahap prosesi tradisional melalui referensi [Pernikahan Adat Jawa di Wikipedia](https://id.wikipedia.org/wiki/Pernikahan_adat_Jawa) agar setiap simbol terasa bermakna bukan hanya bagi keluarga, tetapi juga bagi generasi muda yang menyaksikan.
 
 ### Kunci Estetika Jawa Modern yang Tak Lekang Waktu
 
-- **Gebyok Bernuansa Warm Ivory atau Kayu Natural:** Mengganti ukiran cokelat gelap berat dengan warna krem gading atau jati muda agar ruangan terasa terang dan lapang.
-- **Busana Beskap & Kebaya Minimalis:** Pilih potongan bersih dengan kain batik sogan tulis atau cap motif Sido Mukti / Truntum sebagai bintang utama.
-- **Rangkaian Melati & Sedap Malam Segar:** Aroma alami melati langsung menghadirkan atmosfer sakral khas Nusantara tanpa perlu terlalu banyak bunga warna-warni.
-- **Pencahayaan Hangat:** Padukan lampu *warm white* dan lentera kuningan klasik agar foto resepsi tampak lembut dan editorial.
+- **Gebyok Bernuansa Warm Ivory atau Kayu Natural:** Mengganti ukiran cokelat gelap berat dengan warna krem gading, putih kapur lembut, atau jati muda agar ruangan terasa terang, lapang, dan tetap elegan di foto maupun video.
+- **Busana Beskap & Kebaya Minimalis:** Pilih potongan bersih berbahan beludru halus atau brokat ringan dengan kain batik sogan tulis maupun cap bermotif *Sido Mukti*, *Sido Asih*, atau *Truntum* sebagai bintang utama.
+- **Rangkaian Melati & Sedap Malam Segar:** Aroma alami melati langsung menghadirkan atmosfer sakral khas Nusantara tanpa perlu terlalu banyak bunga warna-warni yang ramai.
+- **Pencahayaan Hangat & Tata Ruang Bersih:** Padukan lampu *warm white* dan lentera kuningan klasik agar foto resepsi tampak lembut dan editorial.
 
 ## Menyusun Rundown Efisien untuk Prosesi Inti
 
-Jika waktu gedung terbatas atau ingin suasana tidak melelahkan kedua orang tua, diskusikan bersama *pemangku adat* untuk mengambil rangkaian inti berikut:
+Dalam format tradisional penuh, rangkaian *Siraman*, *Midodareni*, *Panggih*, dan *Kirab* bisa memakan waktu dua hari penuh. Jika waktu gedung terbatas atau ingin suasana tidak terlalu melelahkan kedua orang tua, diskusikan bersama *pemangku adat* untuk mengambil rangkaian inti dalam satu hari berikut:
 
-1. **Akad Nikah & Doa Bersama:** Beri ruang hening dan khidmat sekitar 45–60 menit.
-2. **Sungkeman:** Momen haru memohon doa restu kepada kedua pasang orang tua.
-3. **Panggih Inti (30–40 menit):** Fokus pada *Balangan Gantal*, *Wiji Dadi* (injak telur), *Sinduran*, dan *Kacar-Kucur*.
-4. **Ramah Tamah & Foto Keluarga:** Atur urutan foto berdasarkan daftar kategori tamu di [manajemen tamu e-Moment](/blog/strategi-manajemen-tamu-dan-rsvp-akurat).
+1. **Akad Nikah & Doa Bersama (45–60 menit):** Beri ruang hening dan khidmat sebelum musik gamelan atau keroncong lembut mulai mengalun.
+2. **Sungkeman (20 menit):** Momen haru memohon doa restu kepada kedua pasang orang tua—pastikan juru foto dan MC mengatur jeda agar tidak terlalu tergesa-gesa.
+3. **Prosesi Panggih Inti (30–40 menit):** Fokus pada empat simbol utama: *Balangan Gantal* (saling melempar daun sirih sebagai tanda kasih), *Wiji Dadi* (menginjak telur sebagai lambang kesetiaan membina keluarga), *Sinduran* (selendang merah-putih orang tua menuntun ke pelaminan), serta *Kacar-Kucur* dan *Dahar Klimah* (simbol tanggung jawab nafkah dan kebersamaan).
+4. **Ramah Tamah & Foto Keluarga:** Atur urutan foto berdasarkan daftar kategori tamu di [manajemen tamu e-Moment](/blog/strategi-manajemen-tamu-dan-rsvp-akurat) sehingga pelaminan tidak menumpuk.
+
+## Pilihan Musik Pengiring Jawa Modern
+
+Jika anggaran tidak cukup menghadirkan seperangkat gamelan penuh atau gedung berukuran terbatas, pertimbangkan format **gamelan akustik ringkas** atau kolaborasi **piano, biola, dan siter/seruling** yang membawakan gending lembut dan lagu Jawa klasik secara instrumental. Simak referensi lanjutannya di [rekomendasi musik latar pernikahan romantis](/blog/rekomendasi-lagu-musik-latar-pernikahan-romantis).
 
 ## Menyelaraskan Undangan Digital dengan Tema Adat
 
-Gunakan tipografi serif klasik, palet warna krem–cokelat sogan–emas antik, serta kutipan berbahasa Indonesia atau Jawa halus yang dilengkapi terjemahan singkat agar seluruh tamu lintas daerah mudah memahaminya. Jelajahi koleksi template bertema Adat Nusantara di [e-Moment.web.id](/) dan ikuti langkah pembuatannya pada [panduan membuat undangan website lengkap](/blog/cara-membuat-undangan-website-di-e-moment).`,
+Gunakan tipografi serif klasik, palet warna krem–cokelat sogan–emas antik, serta kutipan berbahasa Indonesia atau Jawa halus (*krama inggil*) yang dilengkapi terjemahan singkat agar seluruh tamu lintas daerah mudah memahaminya. Jelajahi koleksi template bertema Adat Nusantara di [e-Moment.web.id](/) dan ikuti langkah pembuatannya pada [panduan membuat undangan website lengkap](/blog/cara-membuat-undangan-website-di-e-moment).
+
+Jika pasangan Anda berasal dari dua budaya berbeda, lihat juga paduan inspirasi lintas daerah pada artikel [pernikahan adat Sunda & Minang modern](/blog/inspirasi-pernikahan-adat-sunda-dan-minang-modern).`,
   },
   {
     id: 'blog-contoh-kata-kata-undangan-whatsapp',
@@ -528,50 +577,67 @@ Gunakan tipografi serif klasik, palet warna krem–cokelat sogan–emas antik, s
     coverImage: '/assets/blog/blog_etiquette_letter.jpg',
     coverAlt: 'Pena kaligrafi kuningan di atas kertas surat krem dengan ranting zaitun dan lilin hangat',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 7,
-    status: 'scheduled',
+    readingMinutes: 8,
+    status: 'published',
     publishAt: '2026-12-25T08:00:00+07:00',
     faqs: [
       {
         question: 'Apakah boleh menyalin satu pesan untuk semua grup?',
-        answer: 'Sebaiknya sesuaikan nada bahasa: gunakan sapaan formal untuk atasan dan sesepuh, serta sapaan santai hangat untuk sahabat dekat.',
+        answer: 'Sebaiknya sesuaikan nada bahasa: gunakan sapaan formal untuk atasan dan sesepuh, serta sapaan santai hangat untuk sahabat dekat. Hindari broadcast tanpa menyebut nama penerima.',
       },
       {
         question: 'Kapan jam yang paling sopan mengirim undangan digital via WhatsApp?',
         answer: 'Kirim antara pukul 09.00–12.00 WIB atau 15.00–20.00 WIB di hari kerja maupun akhir pekan agar tidak mengganggu jam istirahat.',
       },
+      {
+        question: 'Bagaimana cara membuat nama tamu otomatis muncul di sampul undangan?',
+        answer: 'Tambahkan nama tamu melalui menu Manajemen Tamu di e-Moment.web.id untuk menghasilkan tautan personal ?to=Nama+Tamu lengkap dengan tombol kirim WhatsApp otomatis.',
+      },
     ],
     contentMarkdown: `## Mengapa Kalimat Pengantar Itu Sangat Penting?
 
-Kesan pertama tamu sebelum membuka tautan undangan ditentukan oleh **kata-kata undangan pernikahan WhatsApp** yang Anda kirim. Pesan yang tulus, sopan, dan menyebut nama penerima membuat tamu merasa benar-benar dihargai—bukan sekadar penerima siaran massal.
+Kesan pertama tamu sebelum membuka tautan undangan ditentukan oleh **kata-kata undangan pernikahan WhatsApp** yang Anda kirim. Pesan yang tulus, sopan, dan menyebut nama penerima membuat tamu merasa benar-benar dihargai—bukan sekadar penerima siaran massal (*broadcast*) tanpa jiwa.
 
 Jika Anda memakai fitur kirim otomatis dari menu **Manajemen Tamu** di [e-Moment.web.id](/), sistem akan otomatis menyisipkan nama tamu dan tautan personal \`?to=Nama+Tamu\`. Lihat caranya di [panduan membuat undangan website lengkap](/blog/cara-membuat-undangan-website-di-e-moment).
 
 ### 1. Contoh Formal Islami (Keluarga Besar & Sesepuh)
 
-> Assalamu'alaikum Warahmatullahi Wabarakatuh. Tanpa mengurangi rasa hormat, perkenankan kami mengundang Bapak/Ibu/Saudara/i [Nama Tamu] untuk hadir dan memberikan doa restu pada acara pernikahan kami: [Nama Pria] & [Nama Wanita]. Informasi waktu, lokasi, serta konfirmasi kehadiran dapat diakses melalui tautan berikut: [Link Undangan]. Wassalamu'alaikum Warahmatullahi Wabarakatuh.
+> Assalamu'alaikum Warahmatullahi Wabarakatuh. Tanpa mengurangi rasa hormat, perkenankan kami mengundang Bapak/Ibu/Saudara/i [Nama Tamu] untuk hadir dan memberikan doa restu pada acara pernikahan kami: [Nama Pria] & [Nama Wanita], pada [Hari, Tanggal] di [Venue]. Informasi waktu, lokasi, serta konfirmasi kehadiran dapat diakses melalui tautan berikut: [Link Undangan]. Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu berkenan hadir. Wassalamu'alaikum Warahmatullahi Wabarakatuh.
 
 ### 2. Contoh Formal Umum (Atasan, Dosen & Rekan Senior)
 
-> Yth. Bapak/Ibu [Nama Tamu]. Dengan segala kerendahan hati, kami bermaksud mengundang Bapak/Ibu untuk berkenan hadir dalam hari bahagia pernikahan kami pada [Tanggal]. Detail lengkap acara dan navigasi lokasi tersedia pada tautan berikut: [Link Undangan]. Atas perhatian dan doa restu Bapak/Ibu, kami ucapkan terima kasih.
+> Yth. Bapak/Ibu [Nama Tamu]. Dengan segala kerendahan hati, kami bermaksud mengundang Bapak/Ibu untuk berkenan hadir dalam hari bahagia pernikahan kami pada [Hari, Tanggal] di [Lokasi]. Detail lengkap jadwal acara dan navigasi Google Maps tersedia pada tautan berikut: [Link Undangan]. Atas perhatian, keluangan waktu, dan doa restu Bapak/Ibu, kami ucapkan terima kasih banyak.
 
 ### 3. Contoh Hangat (Sahabat Dekat & Teman Kuliah)
 
-> Halo [Nama Tamu]! Kabar bahagia dari kami berdua—akhirnya hari yang kami tunggu segera tiba. Rasanya kurang lengkap kalau kamu belum hadir merayakan bareng kami. Cek jadwal, lokasi, dan isi konfirmasi kehadiran ya di sini: [Link Undangan]. Sampai ketemu di hari H!
+> Halo [Nama Tamu]! Kabar bahagia dari kami berdua—akhirnya hari yang kami tunggu segera tiba pada [Tanggal]. Rasanya kurang lengkap kalau kamu belum hadir merayakan dan foto bareng kami di hari bahagia nanti. Cek jadwal, lokasi, dan isi konfirmasi kehadiran ya di sini: [Link Undangan]. Ditunggu kehadirannya!
 
 ### 4. Contoh Pesan Singkat untuk Rekan Kerja / Kantor
 
-> Halo [Nama Tamu], mohon izin berbagi kabar bahagia ya. Kami mengundang [Nama Tamu] untuk hadir di acara pernikahan kami pada [Tanggal] di [Venue]. Detail acara lengkap ada di sini: [Link Undangan]. Terima kasih banyak atas doa restunya!
+> Halo [Nama Tamu], mohon izin berbagi kabar bahagia ya. Kami mengundang [Nama Tamu] untuk hadir di acara pernikahan kami pada [Tanggal] di [Venue]. Detail lengkap acara dan rute lokasi ada di tautan ini: [Link Undangan]. Mohon doa restunya untuk kelancaran acara kami ya!
 
-### 5. Contoh Pengingat Ramah (H-4 Sebelum Hari H)
+### 5. Contoh untuk Grup Alumni / Komunitas
 
-> Assalamu'alaikum / Halo [Nama Tamu], kami hanya ingin mengingatkan dengan hangat bahwa acara pernikahan kami tinggal beberapa hari lagi ([Tanggal], pukul [Jam]). Apabila berkenan mengisi konfirmasi kehadiran untuk membantu pengaturan tempat duduk, tautannya masih sama di sini ya: [Link Undangan]. Terima kasih!
+> Halo teman-teman semua! Tanpa mengurangi rasa hormat karena belum dapat mengirim satu per satu secara langsung, izinkan kami mengundang seluruh rekan untuk menghadiri pernikahan kami pada [Tanggal] di [Venue]. Info lengkap bisa dicek di [Link Undangan]. Besar harapan kami rekan-rekan bisa meluangkan waktu untuk hadir dan mendoakan kami.
+
+### 6. Contoh Pengantar Bahasa Inggris (Tamu Luar Negeri / Ekspatriat)
+
+> Dear [Nama Tamu], we are delighted to invite you to celebrate our wedding day on [Date] at [Venue]. Please find all event details, map directions, and RSVP confirmation in our digital invitation link here: [Link Undangan]. Your presence and warm wishes mean the world to us.
+
+### 7. Contoh Pengingat Ramah (H-4 Sebelum Hari H)
+
+> Assalamu'alaikum / Halo [Nama Tamu], kami hanya ingin mengingatkan dengan hangat bahwa acara pernikahan kami tinggal beberapa hari lagi ([Tanggal], pukul [Jam] di [Venue]). Apabila berkenan mengisi konfirmasi kehadiran untuk membantu pengaturan tempat duduk, tautannya masih sama di sini ya: [Link Undangan]. Terima kasih banyak!
+
+### 8. Contoh Permohonan Maaf untuk Intimate Wedding (Tidak Mengundang Hadir Fisik)
+
+> Halo [Nama Tamu], kabar gembira bahwa kami akan melangsungkan akad pernikahan secara terbatas hanya bersama keluarga inti pada [Tanggal]. Dengan segala hormat karena keterbatasan kapasitas tempat, kami memohon doa restu terbaik dari [Nama Tamu] dari jauh agar perjalanan rumah tangga kami penuh keberkahan. Terima kasih atas pengertian dan doanya!
 
 ## Etika Pengiriman Pesan Undangan yang Disarankan
 
 - **Hindari Label *Forwarded*:** Salin dan kirim ulang secara langsung (atau gunakan tombol WhatsApp personal di e-Moment) sesuai panduan fitur pesan di [Pusat Bantuan WhatsApp](https://faq.whatsapp.com/).
-- **Periksa Ejaan Nama & Gelar:** Kesalahan satu huruf pada nama kerabat senior dapat mengurangi rasa hormat.
+- **Periksa Ejaan Nama & Gelar:** Kesalahan satu huruf pada nama kerabat senior, dosen, atau pimpinan dapat mengurangi rasa hormat.
 - **Jangan Gunakan Nada Memaksa:** Khusus saat menyertakan amplop digital, dahulukan doa restu (baca [etika amplop digital sopan](/blog/ide-suvenir-pernikahan-bermanfaat-dan-amplop-digital)).
+- **Kirim Bertahap Agar Akun Tidak Terbatas:** Sebar pesan dalam kelompok kecil 20–30 kontak per sesi dengan jeda alami, bukan mengirim serentak ke ratusan nomor asing dalam satu menit.
 - **Atur Jadwal RSVP Jelas:** Sinkronkan tanggapan tamu langsung dengan [strategi manajemen tamu dan RSVP](/blog/strategi-manajemen-tamu-dan-rsvp-akurat).`,
   },
   {
@@ -579,7 +645,7 @@ Jika Anda memakai fitur kirim otomatis dari menu **Manajemen Tamu** di [e-Moment
     slug: 'konsep-foto-prewedding-editorial-outdoor-indoor',
     title: 'Konsep Foto Prewedding Editorial: Outdoor Pegunungan vs Studio Minimalis',
     metaTitle: 'Konsep Foto Prewedding Editorial Kekinian | e-Moment',
-    metaDescription: 'Bandingkan keunggulan prewedding outdoor pegunungan dan studio minimalis lengkap dengan tips pemilihan outfit, waktu pemotretan, dan moodboard warna untuk undangan digital.',
+    metaDescription: 'Bandingkan keunggulan foto prewedding outdoor pegunungan dan studio minimalis lengkap dengan tips pemilihan outfit, waktu pemotretan, dan moodboard undangan.',
     focusKeyword: 'konsep foto prewedding',
     keywords: ['konsep foto prewedding', 'prewedding outdoor', 'prewedding minimalis', 'tips prewedding'],
     category: 'Prewedding',
@@ -587,45 +653,64 @@ Jika Anda memakai fitur kirim otomatis dari menu **Manajemen Tamu** di [e-Moment
     coverImage: '/assets/blog/blog_prewedding_editorial.jpg',
     coverAlt: 'Pasangan berjalan bergandengan tangan saat sesi prewedding editorial di jalan pegunungan berkabut',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 6,
-    status: 'scheduled',
+    readingMinutes: 8,
+    status: 'published',
     publishAt: '2026-12-26T08:00:00+07:00',
     faqs: [
       {
         question: 'Kapan waktu terbaik menjadwalkan foto prewedding?',
-        answer: 'Idealnya 3 sampai 4 bulan sebelum hari H agar tim fotografer punya waktu cukup untuk penyuntingan warna dan foto siap dipasang di undangan digital.',
+        answer: 'Idealnya 3 sampai 4 bulan sebelum hari H agar tim fotografer punya waktu cukup untuk penyuntingan warna dan foto siap dipasang di undangan digital maupun cetak.',
+      },
+      {
+        question: 'Berapa jumlah foto prewedding yang ideal untuk dipasang di undangan website?',
+        answer: 'Cukup 5 hingga 8 foto pilihan terbaik dengan rasio konsisten agar galeri tampil editorial, bercerita mengalir, dan tetap ringan dibuka di ponsel.',
       },
     ],
     contentMarkdown: `## Menentukan Karakter Visual Sejak Awal
 
-Foto yang Anda hasilkan saat sesi prewedding nantinya akan menghiasi sampul depan, bagian kisah cinta, dan galeri undangan website. Karena itu, **konsep foto prewedding** idealnya selaras dengan tema undangan di [e-Moment.web.id](/) dan dekorasi hari H.
+Foto yang Anda hasilkan saat sesi pemotretan nantinya akan menghiasi sampul depan, bagian kisah cinta, dan galeri undangan website. Karena itu, **konsep foto prewedding** idealnya tidak berdiri sendiri—melainkan selaras dengan palet warna tema undangan di [e-Moment.web.id](/) serta suasana dekorasi hari H nanti.
 
-### Gaya Outdoor Pegunungan (Golden Hour & Kabut Pagi)
+Jika ingin mencari alternatif hemat tanpa keluar kota, Anda juga bisa melihat inspirasi di artikel [7 ide prewedding hemat budget di kota sendiri](/blog/ide-prewedding-hemat-budget-di-kota-sendiri).
 
-Sangat cocok bagi pasangan yang menyukai suasana puitis, lapang, dan sinematik. Pilih lokasi seperti pinus dataran tinggi, kebun teh, atau jalan berkabut di pagi hari. Pastikan mengecek cuaca melalui [BMKG](https://www.bmkg.go.id/) sehari sebelum keberangkatan.
+## Gaya 1: Outdoor Pegunungan & Alam Terbuka (Golden Hour & Kabut Pagi)
 
-- **Rekomendasi Busana:** Gaun linen/sutra berbahan mengalir dengan warna netral (krem, sage, olive, charcoal) agar kontras lembut dengan alam.
-- **Jam Emas:** Mulai pemotretan pukul 06.00–08.30 pagi atau 16.00–17.30 sore untuk menghindari bayangan keras.
+Sangat cocok bagi pasangan yang menyukai suasana puitis, lapang, dan sinematik. Pilih lokasi seperti hutan pinus dataran tinggi, perkebunan teh, savana, atau jalan berkabut di pagi hari. Selalu cek prakiraan cuaca melalui [BMKG](https://www.bmkg.go.id/) sehari sebelum keberangkatan agar terhindar dari kabut tebal berlebihan atau hujan deras.
 
-### Gaya Studio Minimalis (Editorial Lookbook)
+- **Rekomendasi Busana:** Gaun linen, sifon, atau sutra berbahan mengalir ringan dipadukan kemeja dan jas santai dengan warna netral bumi (*ivory*, *sage*, *olive*, *taupe*, atau *charcoal*). Hindari motif kotak kecil atau garis tipis yang memicu efek visual pecah di lensa kamera.
+- **Jam Emas Pemotretan:** Mulai sesi pukul 06.00–08.30 pagi atau 16.00–17.30 sore untuk menghindari bayangan keras di bawah mata saat matahari tepat di atas kepala.
+- **Cocok untuk Tema Undangan:** Sangat serasi dipasangkan dengan seri tema *Botani Berkabut* (*Misty Highland*, *Sage Botanical*) di e-Moment.
 
-Solusi praktis yang bebas risiko hujan, angin kencang, dan waktu tempuh jauh. Gunakan latar polos hangat (*warm beige*, abu muda, atau monokrom putih), pencahayaan *directional* lembut, serta pose natural bak majalah mode.
+## Gaya 2: Studio Minimalis (Editorial Lookbook)
 
-- **Rekomendasi Busana:** Jas hitam klasik atau *earth-tone* dipadukan gaun satin minimalis tanpa payet berlebihan.
-- **Cocok untuk Tema:** Padukan hasil foto studio ini dengan template bergaya *Carousel Foto Editorial* atau *Vogue Lookbook* (baca [tips foto carousel undangan digital](/blog/tips-memilih-foto-carousel-undangan-digital)).
+Solusi praktis yang bebas risiko hujan, angin kencang, perubahan cuaca, maupun waktu tempuh perjalanan jauh. Gunakan latar polos hangat (*warm beige*, abu muda, krem gading, atau monokrom putih), pencahayaan *directional* lembut ala jendela studio, serta pose natural bak majalah mode.
 
-## Tips Pose agar Tidak Terlihat Kaku di Kamera
+- **Rekomendasi Busana:** Jas hitam klasik potongan *tailored* dipadukan gaun satin minimalis tanpa payet berlebihan—atau kemeja putih rapi dan celana kain netral untuk tampilan *timeless*.
+- **Keunggulan Efisiensi:** Anda tidak perlu membayar biaya izin masuk kawasan wisata maupun biaya transportasi kru ke luar kota, dan ruang ganti ber-AC menjaga riasan MUA tetap segar sepanjang sesi.
+- **Cocok untuk Tema Undangan:** Padukan hasil foto studio ini dengan template bergaya *Carousel Foto Editorial* atau *Vogue Lookbook* (baca panduan kurasinya di [tips foto carousel undangan digital](/blog/tips-memilih-foto-carousel-undangan-digital)).
 
-1. Fokus pada interaksi kecil: berjalan bergandengan, saling berbisik, atau merapikan kerah jas.
-2. Siapkan *moodboard* referensi warna sebelum hari pemotretan dan diskusikan dengan fotografer serta MUA (lihat [panduan MUA natural](/blog/panduan-memilih-gaun-pengantin-dan-mua-natural)).
-3. Bawa properti ringkas yang punya cerita personal, seperti buket kecil, kacamata hitam, atau buku favorit.`,
+## Daftar Perlengkapan Wajib Dibawa Saat Hari Pemotretan
+
+1. **Sepatu Nyaman Cadangan (Sandal / Sneakers):** Sangat membantu saat berpindah lokasi jalan tanah atau berbatu sebelum berganti ke sepatu hak atau pantofel untuk sesi foto.
+2. **Peniti, Double Tape Kain & Steamer Portabel:** Merapikan kerah jas dan lipatan gaun agar terlihat mulus sebelum tombol rana ditekan.
+3. **Kertas Minyak Wajah, Bedak Tabur & Lip Balm:** Membantu *touch-up* cepat tanpa menunggu MUA mengulang riasan.
+4. **Camilan Ringan & Air Mineral:** Sesi *outdoor* dari subuh hingga siang mudah menguras energi dan membuat senyum terlihat lelah.
+
+## 5 Tips Pose agar Tidak Terlihat Kaku di Kamera
+
+Banyak pasangan merasa canggung di 30 menit pertama depan kamera. Cobalah arahan alami berikut:
+
+1. **Fokus pada Interaksi Kecil:** Berjalan bergandengan pelan, saling berbisik, merapikan kerah jas, atau menatap ke arah cakrawala yang sama alih-alih selalu menatap lurus ke lensa.
+2. **Siapkan *Moodboard* Referensi 8–10 Foto:** Kirimkan contoh gaya ekspresi yang disukai kepada fotografer dan MUA sebelum hari H (lihat [panduan MUA natural](/blog/panduan-memilih-gaun-pengantin-dan-mua-natural)).
+3. **Gunakan Properti Ringkas yang Punya Cerita:** Seperti buket bunga kecil, kacamata hitam klasik, kamera analog, atau secangkir kopi pagi.
+4. **Putar Musik Favorit dari Ponsel:** Alunan lagu santai di lokasi pemotretan langsung mencairkan ketegangan.
+5. **Ambil Variasi Orientasi Foto (Portrait & Landscape):** Pastikan ada foto vertikal untuk layar penuh ponsel dan foto horizontal untuk tajuk desktop undangan website.`,
   },
   {
     id: 'blog-persiapan-akad-nikah-islami',
     slug: 'panduan-akad-nikah-islami-sederhana-khidmat',
     title: 'Panduan Akad Nikah Islami yang Sederhana, Syar’i, dan Penuh Khidmat',
-    metaTitle: 'Panduan Akad Nikah Islami Khidmat | e-Moment',
-    metaDescription: 'Checklist lengkap pelaksanaan akad nikah Islami sederhana: berkas SIMKAH KUA, penataan meja ijab qabul, urutan acara khidmat, ayat kutipan, dan etika walimah.',
+    metaTitle: 'Panduan Akad Nikah Islami Sederhana & Khidmat | e-Moment',
+    metaDescription: 'Checklist pelaksanaan akad nikah Islami sederhana: berkas SIMKAH KUA, penataan meja ijab qabul, urutan acara khidmat, ayat kutipan, dan etika walimah.',
     focusKeyword: 'akad nikah Islami',
     keywords: ['akad nikah Islami', 'ijab qabul', 'walimatul ursy', 'kutipan pernikahan islami'],
     category: 'Akad & Islami',
@@ -633,7 +718,7 @@ Solusi praktis yang bebas risiko hujan, angin kencang, dan waktu tempuh jauh. Gu
     coverImage: '/assets/blog/blog_islamic_nikah.jpg',
     coverAlt: 'Meja akad nikah Islami putih minimalis dengan bunga melati, tasbih mutiara, dan cahaya jendela',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 7,
+    readingMinutes: 8,
     status: 'scheduled',
     publishAt: '2026-12-27T08:00:00+07:00',
     faqs: [
@@ -641,65 +726,99 @@ Solusi praktis yang bebas risiko hujan, angin kencang, dan waktu tempuh jauh. Gu
         question: 'Di mana mendaftar jadwal akad nikah KUA secara resmi?',
         answer: 'Pendaftaran resmi nikah di KUA dapat diajukan secara daring melalui portal SIMKAH Kemenag (simkah4.kemenag.go.id) setelah melengkapi berkas pengantar dari kelurahan.',
       },
+      {
+        question: 'Siapa saja yang duduk di meja utama saat prosesi ijab qabul?',
+        answer: 'Penghulu KUA, wali nikah (ayah kandung atau wali yang sah), calon mempelai pria, serta dua orang saksi yang telah memenuhi syarat dan menyerahkan fotokopi KTP.',
+      },
     ],
     contentMarkdown: `## Mengutamakan Kekhusyukan Ijab Qabul
 
-Inti dari sebuah **akad nikah Islami** terletak pada sahnya rukun nikah, ketenangan prosesi ijab qabul, serta keberkahan doa keluarga. Penataan ruangan yang terang, rapi, bersih, dan tidak terlalu padat membantu seluruh hadirin fokus mengikuti momen sakral tersebut.
+Inti dari sebuah **akad nikah Islami** terletak pada sahnya rukun nikah, ketenangan prosesi ijab qabul, serta keberkahan doa kedua keluarga. Penataan ruangan yang terang, bersih, rapi, dan tidak terlalu padat membantu seluruh hadirin fokus mengikuti momen sakral tersebut dengan penuh harap kepada Allah SWT.
 
-Pastikan pendaftaran jadwal penghulu dan seluruh berkas kependudukan sudah selesai tepat waktu melalui sistem resmi [SIMKAH Kementerian Agama RI](https://simkah4.kemenag.go.id/).
+Pastikan pendaftaran jadwal penghulu dan seluruh berkas kependudukan sudah selesai tepat waktu melalui sistem resmi [SIMKAH Kementerian Agama RI](https://simkah4.kemenag.go.id/)—baca daftar lengkap dokumennya di [syarat nikah KUA SIMKAH terbaru](/blog/daftar-dokumen-syarat-nikah-kua-simkah-dan-catatan-sipil).
 
-### Susunan Acara Akad Ringkas & Tertib
+## Penataan Ruang & Perlengkapan Meja Akad
 
-1. **Pembukaan oleh MC & Tilawah:** Pembacaan ayat suci Al-Qur'an dan sari tilawah untuk menenangkan suasana.
-2. **Sambutan Serah Terima Keluarga:** Singkat, hangat, dan penuh doa dari perwakilan kedua belah pihak.
-3. **Khutbah Nikah & Ijab Qabul:** Pastikan mikrofon penghulu, wali, dan mempelai pria sudah diuji suaranya.
-4. **Doa Bersama & Penandatanganan Buku Nikah:** Termasuk penyerahan mahar secara sederhana dan terhormat.
-5. **Sungkeman & Ramah Tamah:** Dilanjutkan foto keluarga inti sebelum sesi walimah/resepsi dimulai.
+Agar prosesi ijab qabul berjalan lancar tanpa panitia mondar-mandir mencari barang, siapkan meja akad yang bersih dengan perlengkapan berikut sejak 30 menit sebelum acara:
+
+- **Mikrofon Nirkabel yang Sudah Diuji:** Minimal dua mikrofon jernih untuk wali nikah/penghulu dan calon mempelai pria agar pengucapan ijab qabul terdengar tegas oleh kedua saksi.
+- **Taplak Meja Putih Bersih & Rangkaian Bunga Rendah:** Jangan menaruh vas bunga tinggi di tengah meja karena akan menghalangi pandangan kamera dan saksi saat prosesi jabat tangan.
+- **Al-Qur'an, Mahar & Buku Nikah Siap Serah:** Letakkan kotak mahar dan cincin di sisi meja pengawas keluarga agar mudah diambil sesaat setelah akad dinyatakan sah.
+- **Penunjuk Arah Kiblat & Ruang Salat Nyaman:** Memudahkan tamu maupun keluarga menjaga ketertiban salat wajib (baca juga [adab walimatul ursy & doa pengantin baru](/blog/adab-walimatul-ursy-dan-doa-pengantin-baru-islami)).
+
+## Susunan Acara Akad Ringkas & Tertib
+
+1. **Pembukaan oleh MC & Tilawah (10 menit):** Pembacaan ayat suci Al-Qur'an dan sari tilawah untuk menenangkan suasana ruangan sebelum inti acara dimulai.
+2. **Sambutan Serah Terima Keluarga (10 menit):** Singkat, hangat, dan penuh doa dari perwakilan keluarga pria kepada keluarga wanita.
+3. **Pemeriksaan Berkas, Khutbah Nikah & Ijab Qabul (20 menit):** Penghulu memverifikasi identitas wali dan saksi, menyampaikan khutbah nikah, lalu memandu ucapan ijab dari wali dan qabul oleh mempelai pria.
+4. **Doa Bersama, Pembacaan Sighat Taklik & Penandatanganan Akta Nikah (15 menit):** Disusul penyerahan mahar secara sederhana, penuh hormat, dan foto memegang buku nikah.
+5. **Sungkeman & Ramah Tamah Inti (20 menit):** Momen haru berterima kasih kepada orang tua sebelum berpindah ke sesi ramah tamah atau walimah.
 
 ## Pilihan Ayat Kutipan untuk Undangan Digital
 
-Ayat yang paling sering dipilih pasangan Muslim untuk undangan website adalah [QS. Ar-Rum ayat 21](https://quran.com/30/21), yang menekankan rasa tenteram (*sakinah*), kasih sayang (*mawaddah*), dan rahmat dalam membina rumah tangga. Pastikan selalu menyertakan nomor surah dan ayat secara akurat.
+Ayat yang paling sering dipilih pasangan Muslim untuk undangan website adalah [QS. Ar-Rum ayat 21](https://quran.com/30/21), yang menekankan rasa tenteram (*sakinah*), kasih sayang (*mawaddah*), dan rahmat dalam membina rumah tangga. Pilihan populer lainnya adalah **QS. An-Naba ayat 8** (*"Dan Kami menciptakan kamu berpasang-pasangan"*) serta **QS. Az-Zariyat ayat 49**. Pastikan selalu menyertakan nomor surah dan terjemahan bahasa Indonesia yang akurat agar mudah dipahami seluruh tamu.
 
-### Menyelaraskan Tema Islami di e-Moment
+## Menyelaraskan Tema Islami di e-Moment
 
-Pilih palet warna putih gading, zamrud beludru, atau sampanye lembut dengan bingkai lengkung mihrab di galeri [e-Moment.web.id](/). Ikuti panduan lengkap pembuatan dan pembagiannya di [cara membuat undangan website di e-Moment](/blog/cara-membuat-undangan-website-di-e-moment) serta gunakan kalimat pengantar Islami dari [contoh kata-kata undangan WhatsApp sopan](/blog/contoh-kata-kata-undangan-pernikahan-whatsapp-sopan).`,
+Pilih palet warna putih gading, zamrud beludru, atau sampanye lembut dengan bingkai lengkung mihrab di galeri [e-Moment.web.id](/). Ikuti panduan lengkap pembuatan dan pembagiannya di [cara membuat undangan website di e-Moment](/blog/cara-membuat-undangan-website-di-e-moment) serta gunakan kalimat salam Islami yang santun dari [contoh kata-kata undangan WhatsApp sopan](/blog/contoh-kata-kata-undangan-pernikahan-whatsapp-sopan).`,
   },
   {
     id: 'blog-tips-galeri-foto-carousel-undangan',
     slug: 'tips-memilih-foto-carousel-undangan-digital',
     title: 'Tips Memilih Urutan Foto Carousel agar Undangan Digital Terlihat Mahal',
-    metaTitle: 'Tips Foto Carousel Undangan Digital | e-Moment',
+    metaTitle: 'Tips Foto Carousel Undangan Digital Terlihat Mahal | e-Moment',
     metaDescription: 'Rahasia kurasi foto, rasio portrait terbaik, konsistensi tone warna, dan urutan slide carousel yang membuat undangan digital tampil bak majalah editorial.',
     focusKeyword: 'foto carousel undangan digital',
-    keywords: ['foto carousel undangan digital', 'galeri undangan online', 'kurasi foto prewedding'],
+    keywords: ['foto carousel undangan digital', 'galeri undangan online', 'kurasi foto prewedding', 'desain undangan editorial'],
     category: 'Fotografi',
     excerpt: 'Cara mengkurasi 5–6 foto terbaik agar slide carousel undangan Anda ringan dibuka, rapi terpotong di semua ponsel, dan bercerita dengan mengalir.',
     coverImage: '/assets/blog/blog_photo_carousel.jpg',
     coverAlt: 'Kamera film vintage 35mm dengan deretan foto polaroid pernikahan dan bunga baby breath',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 6,
+    readingMinutes: 7,
     status: 'scheduled',
     publishAt: '2026-12-28T08:00:00+07:00',
+    faqs: [
+      {
+        question: 'Berapa rasio foto terbaik untuk tema Photo Carousel di ponsel?',
+        answer: 'Gunakan foto berorientasi portrait (rasio 3:4 atau 4:5) agar memenuhi layar ponsel secara penuh tanpa memotong wajah pengantin di sisi kiri atau kanan.',
+      },
+      {
+        question: 'Mengapa terlalu banyak foto justru merusak estetika undangan digital?',
+        answer: 'Mengunggah belasan hingga puluhan foto membuat waktu muat halaman melambat di jaringan seluler dan mengurangi fokus emosional tamu pada potret terbaik Anda.',
+      },
+    ],
     contentMarkdown: `## Kurasi Lebih Penting daripada Jumlah
 
-Banyak pasangan mengunggah 20 foto sekaligus ke galeri undangan dengan harapan terlihat meriah. Padahal, **foto carousel undangan digital** jauh lebih memukau—dan jauh lebih cepat dimuat—ketika Anda memilih 5 sampai 6 bidikan terbaik dengan alur visual yang rapi.
+Banyak pasangan mengunggah 20 foto sekaligus ke galeri undangan dengan harapan terlihat meriah. Padahal, **foto carousel undangan digital** jauh lebih memukau—dan jauh lebih cepat dimuat di ponsel tamu—ketika Anda mengkurasi **5 sampai 6 bidikan terbaik** dengan alur visual yang rapi, seperti editorial majalah mode.
 
-### Formula Urutan 6 Slide Bergaya Majalah Editorial
+Terutama pada template *Carousel Foto Editorial* di [e-Moment.web.id](/), latar foto tetap diam anggun sementara teks informasi bergulir lembut di atasnya, sehingga kualitas tiap bingkai sangat menentukan kesan mewah undangan Anda.
 
-1. **Slide 1 (Hero Frame):** Foto portrait terbaik dengan ruang kepala lega dan tatapan tenang sebagai pembuka layar.
-2. **Slide 2 (Detail Intimate):** *Close-up* genggaman tangan, cincin, atau tekstur busana agar cerita terasa dekat.
-3. **Slide 3 (Wide Scene):** Foto lanskap berdua yang menampilkan keindahan latar alam atau arsitektur.
-4. **Slide 4 (Candid Tawa):** Momen alami tanpa melihat kamera untuk memberi energi hangat dan hidup.
-5. **Slide 5 (Black & White / Moody):** Memberi jeda visual artistik di tengah galeri.
-6. **Slide 6 (Closing Frame):** Foto melangkah bersama menuju cakrawala sebagai penutup manis sebelum tombol RSVP.
+## Formula Urutan 6 Slide Bergaya Majalah Editorial
 
-## Rasio, Resolusi & Konsistensi Warna
+Jangan menaruh foto secara acak. Susun galeri layaknya alur cerita pendek dari pembukaan hingga penutup:
 
-- **Gunakan Foto Berformat Portrait (3:4 atau 4:5)** untuk layar ponsel agar wajah pasangan tidak terpotong di sisi kiri/kanan.
-- **Jaga Suhu Warna Serupa:** Jangan campur foto *warm vintage* dengan foto *cool bluish* dalam satu galeri.
-- **Kompresi Ringan:** Gunakan fitur kompresi gambar otomatis di editor [e-Moment.web.id](/) mengikuti praktik kecepatan halaman modern dari [Panduan Web Google](https://developers.google.com/search/docs/fundamentals/seo-starter-guide).
+1. **Slide 1 (Hero Frame / Sampul Utama):** Pilih foto *portrait* paling tenang dengan ruang kosong (*negative space*) di bagian atas atau bawah agar teks nama mempelai tetap jelas terbaca tanpa menutupi wajah.
+2. **Slide 2 (Detail Intimate):** *Close-up* genggaman tangan, cincin, buket bunga, atau tekstur busana untuk memberi kedekatan emosional dan jeda visual setelah bidikan wajah penuh.
+3. **Slide 3 (Wide Scene / Skala Ruang):** Foto berjarak agak jauh yang memperlihatkan keindahan arsitektur gedung, gunung, atau taman tempat Anda berpose (simak tipsnya di [konsep foto prewedding editorial](/blog/konsep-foto-prewedding-editorial-outdoor-indoor)).
+4. **Slide 4 (Candid Tawa Alami):** Momen tertawa spontan tanpa melihat kamera untuk menghadirkan energi hangat dan hidup di tengah galeri.
+5. **Slide 5 (Black & White / Moody Contrast):** Satu foto monokrom hitam-putih di posisi kelima langsung mengangkat nuansa sinematik dan klasik.
+6. **Slide 6 (Closing Frame):** Foto berjalan berdua menjauh atau saling menoleh sambil tersenyum sebagai penutup manis sebelum tamu mengisi RSVP.
 
-Setelah foto siap, Anda dapat langsung mencobanya pada koleksi 5 template Carousel Foto terbaru kami dengan mengikuti [tutorial membuat undangan website di e-Moment](/blog/cara-membuat-undangan-website-di-e-moment).`,
+## Rasio, Titik Fokus & Konsistensi Warna
+
+- **Utamakan Format Portrait (3:4 atau 4:5):** Lebih dari 85% tamu membuka undangan melalui layar ponsel vertikal. Foto lanskap yang dipotong paksa ke layar vertikal berisiko memotong bahu atau tangan salah satu mempelai.
+- **Jaga Ruang Kepala (*Headroom*) Tetap Lega:** Hindari foto di mana kepala mempelai menempel terlalu rapat ke pinggir atas frame agar tidak tertutup bilah status ponsel atau tajuk judul.
+- **Seragamkan Suhu Warna (*Color Tone*):** Jangan mencampur foto bernuansa *warm vintage* kekuningan dengan foto *cool bluish* dalam satu rangkaian *carousel*. Mintalah fotografer menyamakan profil warna sebelum mengirim file akhir (lihat juga [tips memilih fotografer pernikahan](/blog/tips-memilih-fotografer-dan-brief-momen-wajib-nikah)).
+- **Optimalkan Kecepatan Muat:** Fitur kompresi gambar otomatis di editor e-Moment membantu menjaga halaman ringan mengikuti praktik kecepatan halaman modern dari [Panduan Web Google](https://developers.google.com/search/docs/fundamentals/seo-starter-guide).
+
+## 3 Kesalahan Umum yang Membuat Carousel Terlihat Berantakan
+
+1. **Teks Judul Menutupi Wajah Mempelai:** Selalu pratinjau tampilan layar ponsel berukuran kecil untuk memastikan wajah tidak tertutup judul atau tombol navigasi bawah.
+2. **Mencampur Foto Resolusi Rendah (Hasil Screenshot):** Gunakan berkas asli dari fotografer yang sudah diekspor tajam, bukan gambar terkompresi ulang dari chat grup.
+3. **Urutan Tanpa Variasi Jarak Pandang:** Hindari menaruh lima foto *close-up* beruntun; selingi antara jarak dekat, jarak sedang, dan sudut lebar agar mata tamu terasa nyaman.
+
+Setelah foto siap, Anda dapat langsung mencobanya pada koleksi template Carousel Foto kami dengan mengikuti [tutorial membuat undangan website di e-Moment](/blog/cara-membuat-undangan-website-di-e-moment).`,
   },
   {
     id: 'blog-strategi-manajemen-tamu-rsvp',
@@ -707,14 +826,14 @@ Setelah foto siap, Anda dapat langsung mencobanya pada koleksi 5 template Carous
     title: 'Strategi Manajemen Tamu & RSVP Akurat untuk Hindari Salah Hitung Katering',
     metaTitle: 'Strategi Manajemen Tamu & RSVP Akurat | e-Moment',
     metaDescription: 'Cara mengelompokkan daftar tamu, menetapkan batas waktu konfirmasi RSVP, impor CSV massal, dan rumus aman menghitung porsi katering agar hemat anggaran.',
-    focusKeyword: 'manajemen tamu RSVP',
+    focusKeyword: 'manajemen tamu',
     keywords: ['manajemen tamu RSVP', 'daftar tamu pernikahan', 'hitung porsi katering', 'undangan personal'],
     category: 'Tamu & RSVP',
     excerpt: 'Hemat anggaran dan cegah kepadatan berlebih di ruang resepsi dengan sistem pengelompokan sesi tamu dan pelacakan RSVP yang terstruktur.',
     coverImage: '/assets/blog/blog_guest_rsvp.jpg',
     coverAlt: 'Meja makan resepsi pernikahan dengan kartu nama tamu, serbet linen, dan lilin hangat',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 6,
+    readingMinutes: 7,
     status: 'scheduled',
     publishAt: '2026-12-29T08:00:00+07:00',
     faqs: [
@@ -722,103 +841,162 @@ Setelah foto siap, Anda dapat langsung mencobanya pada koleksi 5 template Carous
         question: 'Berapa persen buffer porsi katering di luar angka RSVP hadir?',
         answer: 'Tambahkan buffer aman 10% untuk tamu pendamping atau kerabat tambahan yang lupa memperbarui konfirmasi kehadiran.',
       },
+      {
+        question: 'Kapan tenggat waktu pengisian RSVP sebaiknya ditutup sebelum acara?',
+        answer: 'Tetapkan batas pengisian RSVP pada H-14 hingga H-10 sebelum hari H agar masih selaras dengan jadwal konfirmasi jumlah porsi final kepada vendor katering.',
+      },
     ],
     contentMarkdown: `## Mengapa RSVP Menentukan Suksesnya Acara?
 
-Dengan **manajemen tamu RSVP** yang tertib, Anda dapat menentukan jumlah meja VIP, mengatur alur kedatangan per sesi agar tidak antre di area buffet, serta mencegah pemborosan makanan yang sering mencapai jutaan rupiah (baca juga [cara menyusun budget pernikahan realistis](/blog/cara-menyusun-budget-pernikahan-realistis)).
+Dengan **manajemen tamu RSVP** yang tertib, Anda dapat menentukan jumlah meja VIP, mengatur alur kedatangan per sesi agar tidak antre di area buffet, serta mencegah pemborosan anggaran makanan yang sering mencapai jutaan rupiah (baca juga [cara menyusun budget pernikahan realistis](/blog/cara-menyusun-budget-pernikahan-realistis)).
 
-### 4 Langkah Praktis Mengelola Daftar Tamu
+Data konfirmasi yang rapi mengubah perkiraan kasar menjadi angka operasional nyata bagi vendor katering, dekorasi meja tamu, hingga jumlah suvenir yang harus dibeli.
 
-- **Kelompokkan Berdasarkan Kategori:** Pisahkan Keluarga VIP, Sahabat Dekat, Rekan Kerja, Tetangga, dan tamu orang tua agar lebih mudah melacak siapa yang sudah diundang.
-- **Atur Sesi Kehadiran:** Bagi tamu menjadi Sesi 1 (Akad/Siang) dan Sesi 2 (Resepsi/Sore) apabila kapasitas gedung terbatas.
-- **Gunakan Impor CSV Massal:** Di paket Premium dan Enterprise [e-Moment.web.id](/), Anda dapat mengunggah ratusan kontak dari spreadsheet sekaligus (lihat tangkapan layarnya di [tutorial e-Moment](/blog/cara-membuat-undangan-website-di-e-moment)).
-- **Tetapkan Tenggat RSVP Jelas:** Minta konfirmasi paling lambat **H-14** sebelum pelaporan final ke vendor katering, lalu kirim pengingat ramah memakai panduan [kata-kata undangan WhatsApp sopan](/blog/contoh-kata-kata-undangan-pernikahan-whatsapp-sopan) dan praktik komunikasi di [Pusat Bantuan WhatsApp](https://faq.whatsapp.com/).
+## 5 Langkah Praktis Mengelola Daftar Tamu Tanpa Pusing
 
-## Rumus Aman Perhitungan Katering
+- **1. Kelompokkan Berdasarkan Lingkaran Sosial & Prioritas:** Pisahkan daftar menjadi Keluarga Inti/VIP, Sahabat Dekat, Rekan Kerja, Tetangga, serta daftar tamu orang tua kedua pihak. Pembagian ini memudahkan evaluasi apabila kapasitas gedung terbatas.
+- **2. Atur Sesi Kehadiran Jika Ruangan Terbatas:** Bagi kedatangan menjadi Sesi 1 (keluarga sepuh & rekan orang tua) dan Sesi 2 (sahabat & rekan kerja) seperti panduan kami di [strategi membagi sesi tamu & QR check-in](/blog/strategi-membagi-sesi-tamu-dan-qr-check-in-resepsi).
+- **3. Manfaatkan Impor CSV Massal dari Spreadsheet:** Kumpulkan nama, nomor WhatsApp, kategori, dan kuota orang di Excel/Google Sheets, lalu unggah sekaligus lewat fitur Impor CSV di [e-Moment.web.id](/) (lihat tangkapan layarnya di [tutorial e-Moment](/blog/cara-membuat-undangan-website-di-e-moment)).
+- **4. Tetapkan Tenggat RSVP Jelas di Pesan Pengantar:** Minta konfirmasi paling lambat **H-14** sebelum pelaporan final ke vendor katering agar tamu mengerti kapan mereka harus menjawab.
+- **5. Kirim Pengingat Sopan pada H-7 hingga H-5:** Filter daftar tamu yang statusnya masih *Menunggu Konfirmasi*, lalu kirim sapaan hangat menggunakan [kata-kata undangan WhatsApp sopan](/blog/contoh-kata-kata-undangan-pernikahan-whatsapp-sopan) sesuai etika pesan di [Pusat Bantuan WhatsApp](https://faq.whatsapp.com/).
 
-\`Total Porsi = (Jumlah Tamu Konfirmasi Hadir × Rata-rata Pendamping) + 10% Buffer Cadangan\`
+## Rumus Aman Perhitungan Katering dari Data RSVP
 
-Ekspor rekap kehadiran ke file CSV langsung dari dasbor e-Moment dua hari sebelum acara agar tim penerima tamu memiliki daftar cetak yang rapi dan mutakhir.`,
+Setelah data RSVP terkumpul menjelang H-10, hitung kebutuhan porsi final dengan formula berikut (atau langsung gunakan [Kalkulator Wedding e-Moment](/blog/kalkulator-wedding)):
+
+1. **Jumlah Tamu Terkonfirmasi Hadir:** Hitung total orang dari status RSVP *Hadir* (perhatikan jumlah pendamping yang mereka isi, bukan sekadar jumlah link).
+2. **Proyeksi Tamu Belum Menjawab (30%–40%):** Biasanya sebagian tamu tetap hadir meski lupa mengisi formulir; masukkan estimasi konservatif 35% dari daftar yang belum merespons.
+3. **Jatah Keluarga Inti, Panitia & Kru Vendor:** Tambahkan 40–60 porsi khusus untuk keluarga besar dan tim lapangan.
+4. **Buffer Cadangan 10%:** Melindungi Anda jika ada tamu yang mengajak anggota keluarga tambahan.
+
+## Persiapan Meja Penerima Tamu & Antisipasi Pendamping Tambahan
+
+Sering kali satu undangan yang dikirim untuk satu orang ternyata dihadiri bersama pasangan atau anggota keluarga lain. Untuk mencegah kursi VIP dan makanan kehabisan porsi, cantumkan jumlah kuota kursi dengan lembut langsung di formulir RSVP maupun pesan pengantar WhatsApp (misalnya *"Undangan berlaku untuk 2 orang"*).
+
+Selain itu, pisahkan meja penerima tamu khusus keluarga besar dan tamu umum agar antrean cepat terurai saat jam sibuk resepsi berlangsung. Ekspor rekap daftar tamu dan kehadiran ke file CSV langsung dari dasbor e-Moment dua hari sebelum acara, cetak daftar VIP untuk petugas lapangan, lalu aktifkan QR Code personal tamu agar proses penyambutan di pintu masuk berjalan cepat dan tertib tanpa kesalahan ejaan nama.`,
   },
   {
     id: 'blog-tips-memilih-venue-glasshouse',
     slug: 'tips-memilih-venue-pernikahan-glasshouse-ballroom',
     title: 'Tips Memilih Venue Pernikahan: Glasshouse, Taman, atau Ballroom Hotel?',
-    metaTitle: 'Tips Memilih Venue Pernikahan Ideal | e-Moment',
-    metaDescription: 'Bandingkan kelebihan glasshouse, garden outdoor, dan ballroom hotel lengkap dengan daftar pertanyaan survei penting sebelum menandatangani kontrak sewa venue.',
+    metaTitle: 'Tips Memilih Venue Pernikahan Glasshouse & Ballroom | e-Moment',
+    metaDescription: 'Bandingkan kelebihan venue glasshouse, garden outdoor, dan ballroom hotel lengkap dengan daftar pertanyaan survei penting sebelum menandatangani kontrak sewa.',
     focusKeyword: 'memilih venue pernikahan',
     keywords: ['memilih venue pernikahan', 'venue glasshouse', 'ballroom pernikahan', 'survei gedung nikah'],
     category: 'Venue',
-    excerpt: 'Checklist survei lokasi penting—dari kapasitas parkir hingga kebijakan jam selesai—agar tidak ada kejutan di hari pernikahan.',
+    excerpt: 'Checklist survei lokasi penting—dari kapasitas parkir hingga kebijakan jam selesai—agar tidak ada kejutan biaya tambahan di hari pernikahan.',
     coverImage: '/assets/blog/blog_glasshouse_venue.jpg',
     coverAlt: 'Paviliun kaca glasshouse wedding saat senja berkilau dengan lampu hangat dan kolam refleksi',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 7,
+    readingMinutes: 8,
     status: 'scheduled',
     publishAt: '2026-12-30T08:00:00+07:00',
+    faqs: [
+      {
+        question: 'Kapan idealnya mulai booking venue pernikahan?',
+        answer: 'Untuk tanggal favorit di akhir pekan atau musim ramai, lakukan survei dan penguncian tanggal venue minimal 6 hingga 10 bulan sebelum acara.',
+      },
+      {
+        question: 'Apa keunggulan utama venue berkonsep glasshouse dibanding taman terbuka?',
+        answer: 'Glasshouse menawarkan pemandangan taman hijau dan cahaya alami yang fotogenik seperti pesta outdoor, tetapi tetap dilengkapi atap kaca dan pendingin ruangan (AC) sehingga bebas cemas hujan maupun panas terik.',
+      },
+    ],
     contentMarkdown: `## Menyesuaikan Lokasi dengan Karakter Acara
 
-Proses **memilih venue pernikahan** sebaiknya tidak hanya terpaku pada foto promosi di media sosial. Pertimbangkan kemudahan akses jalan tamu, kapasitas realistis saat terisi dekorasi dan *booth* katering, serta kualitas pencahayaan alami untuk dokumentasi.
+Proses **memilih venue pernikahan** sebaiknya tidak hanya terpaku pada foto promosi di media sosial. Pertimbangkan kemudahan akses jalan tamu, kapasitas realistis ruangan saat sudah terisi panggung pelaminan dan *booth* katering, sirkulasi pendingin udara, serta kualitas pencahayaan alami untuk dokumentasi.
 
-Selalu cek akses rute lalu lintas di sekitar lokasi pada hari dan jam yang sama menggunakan fitur navigasi [Google Maps](https://www.google.com/maps) agar Anda dapat mencantumkan estimasi perjalanan akurat di undangan website.
+Selalu cek akses rute lalu lintas serta ketersediaan area parkir di sekitar lokasi pada hari dan jam yang sama menggunakan fitur navigasi [Google Maps](https://www.google.com/maps) agar Anda dapat mencantumkan pin koordinat paling akurat di undangan website.
 
-### Perbandingan Singkat 3 Tipe Venue Populer
+## Perbandingan Lengkap 3 Tipe Venue Populer di Indonesia
 
-- **Glasshouse Pavilion:** Memadukan nuansa taman hijau dengan kenyamanan AC dan atap kaca estetik—bebas cemas hujan tapi tetap fotogenik seperti referensi [garden wedding minimalis](/blog/inspirasi-dekorasi-garden-wedding-minimalis-indonesia).
-- **Ballroom Hotel:** Paling praktis untuk jumlah tamu besar (500+) karena fasilitas parkir, toilet bersih, genset cadangan, dan kamar rias sudah tersedia lengkap.
-- **Taman / Villa Outdoor:** Ideal untuk *intimate wedding* berkesan hangat dan privat. Wajib memantau potensi musim hujan melalui [BMKG](https://www.bmkg.go.id/) dan menyiapkan *Plan B* tenda.
+### 1. Glasshouse Pavilion (Semi-Outdoor Ber-AC)
+- **Keunggulan:** Memadukan nuansa taman hijau tropis dengan kenyamanan pendingin ruangan (AC) dan atap kaca estetik—bebas cemas hujan tapi tetap fotogenik seperti referensi [garden wedding minimalis](/blog/inspirasi-dekorasi-garden-wedding-minimalis-indonesia).
+- **Perhatian Khusus:** Pastikan kaca atap memiliki pelindung UV atau tirai *shading* jika acara berlangsung pukul 11.00–14.00 WIB agar ruangan tidak terasa silau dan panas.
 
-## Checklist Pertanyaan Wajib Saat Survei Lokasi
+### 2. Ballroom Hotel / Gedung Serbaguna
+- **Keunggulan:** Paling praktis untuk jumlah tamu menengah hingga besar (400–1.000+ tamu) karena fasilitas parkir bertingkat, toilet bersih, genset cadangan otomatis, ruang rias pengantin, hingga kamar menginap keluarga sudah tersedia lengkap.
+- **Perhatian Khusus:** Banyak hotel menerapkan sistem paket *all-in* dengan katering internal hotel sehingga harga per pax perlu dihitung cermat terhadap [budget pernikahan](/blog/cara-menyusun-budget-pernikahan-realistis).
 
-1. Apakah ada daftar vendor rekanan wajib atau *charge* tambahan jika membawa katering dan dekorasi dari luar?
-2. Berapa lama waktu *loading in* yang diberikan sebelum acara dimulai dan apakah ada denda keterlambatan selesai?
-3. Bagaimana ketersediaan area parkir tamu, akses kursi roda untuk sesepuh, mushola, dan ruang tunggu keluarga inti?
-4. Berapa kapasitas daya listrik standar yang sudah termasuk dalam harga sewa (cek kecocokan dengan [budget pernikahan](/blog/cara-menyusun-budget-pernikahan-realistis))?
+### 3. Taman / Vila Outdoor
+- **Keunggulan:** Ideal untuk *intimate wedding* berkesan hangat, bebas, dan privat tanpa kesan kaku gedung resmi (baca [panduan intimate wedding 50 tamu](/blog/panduan-intimate-wedding-hemat-50-tamu-berkesan)).
+- **Perhatian Khusus:** Wajib memantau potensi musim hujan melalui [BMKG](https://www.bmkg.go.id/) dan menyiapkan *Plan B* tenda transparan serta papan pijakan lantai bila rumput basah.
 
-Setelah venue terkunci, segera perbarui pin alamat Google Maps dan jadwal acara di undangan digital Anda melalui [panduan e-Moment.web.id](/blog/cara-membuat-undangan-website-di-e-moment).`,
+## 8 Pertanyaan Wajib Saat Survei Lokasi Sebelum Bayar DP
+
+1. **Kebijakan Vendor Rekanan (*In-House vs Charge*):** Apakah ada biaya tambahan jika membawa katering, dekorasi, atau *sound system* dari luar daftar rekanan?
+2. **Jam *Loading In* & Biaya *Overtime*:** Berapa lama waktu persiapan malam sebelumnya untuk dekorator dan berapa denda per jam jika acara selesai melewati batas sewa?
+3. **Kapasitas Daya Listrik & Genset:** Berapa watt listrik yang sudah termasuk harga sewa dan apakah gedung menyediakan genset cadangan gratis saat mati lampu?
+4. **Akses Ramah Lansia & Kursi Roda:** Apakah tersedia *ramp* atau lift menuju ruang resepsi, toilet bersih di lantai yang sama, serta ruang istirahat keluarga sepuh?
+5. **Area Mushola & Parkir Tamu:** Apakah daya tampung parkir mencukupi di jam puncak dan tersedia layanan valet atau *shuttle* bila parkir jauh?
+6. **Aturan Efek Panggung & Api:** Apakah diperbolehkan memakai *dry ice*, konfeti kertas, atau lilin asli (sebagian gedung melarang lilin terbuka demi sensor asap)?
+7. **Ruang Transit VIP & Pengantin:** Cek kondisi pencahayaan dan jumlah cermin di kamar rias agar MUA bekerja nyaman sejak subuh.
+8. **Skema Pembatalan atau Perubahan Tanggal (*Reschedule*):** Pastikan tertuang jelas di surat perjanjian tertulis termasuk pengembalian deposit jika terjadi keadaan darurat (*force majeure*).
+
+Setelah venue terkunci, segera perbarui pin alamat Google Maps, estimasi jarak parkir, dan jadwal acara di undangan digital Anda melalui [panduan e-Moment.web.id](/blog/cara-membuat-undangan-website-di-e-moment) agar tamu dari luar kota bisa merencanakan perjalanan dengan tenang.`,
   },
   {
     id: 'blog-panduan-memilih-gaun-dan-mua',
     slug: 'panduan-memilih-gaun-pengantin-dan-mua-natural',
     title: 'Panduan Memilih Gaun Pengantin & MUA Natural yang Tahan Seharian',
-    metaTitle: 'Panduan Gaun Pengantin & MUA Natural | e-Moment',
+    metaTitle: 'Panduan Gaun Pengantin & MUA Natural Tahan Lama | e-Moment',
     metaDescription: 'Tips memilih siluet gaun pengantin sesuai venue dan karakter tubuh, jadwal tes makeup ideal, serta persiapan kulit sehat sebelum hari pernikahan.',
-    focusKeyword: 'gaun pengantin natural',
+    focusKeyword: 'gaun pengantin',
     keywords: ['gaun pengantin natural', 'tips pilih MUA', 'bridal atelier', 'makeup pengantin tahan lama'],
     category: 'Busana & MUA',
     excerpt: 'Tampil percaya diri dari akad pagi hingga resepsi malam dengan pilihan bahan gaun yang sejuk dan riasan halus yang tetap fotogenik.',
     coverImage: '/assets/blog/blog_bridal_atelier.jpg',
     coverAlt: 'Gaun pengantin sutra ivory dan veil renda panjang tergantung dekat jendela lengkung bercahaya',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 6,
+    readingMinutes: 7,
     status: 'scheduled',
     publishAt: '2026-12-31T08:00:00+07:00',
+    faqs: [
+      {
+        question: 'Kapan sebaiknya melakukan test makeup bersama MUA pernikahan?',
+        answer: 'Lakukan tes makeup 4 hingga 6 minggu sebelum hari H pada rentang waktu yang mendekati jadwal acara sebenarnya agar ketahanan foundation dan kesesuaian warna dengan pencahayaan terlihat jelas.',
+      },
+      {
+        question: 'Bahan gaun apa yang paling nyaman untuk pernikahan outdoor tropis?',
+        answer: 'Pilih bahan ringan dan menyerap udara dengan baik seperti sifon sutra, organza halus, tulle lembut, atau kebaya brokat berfuring katun sutra.',
+      },
+    ],
     contentMarkdown: `## Nyaman Bergerak Adalah Kunci Aura Pengantin
 
-Ketika mencari **gaun pengantin natural**, utamakan kenyamanan saat duduk untuk ijab qabul, berjalan di tangga, dan berdiri bersalaman berjam-jam. Potongan sederhana dengan bahan berkualitas seperti sutra satin, organza ringan, sifon, atau renda halus selalu terlihat abadi di kamera—baik pada acara outdoor maupun ballroom.
+Ketika mencari **gaun pengantin natural**, utamakan kenyamanan saat duduk untuk ijab qabul, melangkah di tangga pelaminan, dan berdiri bersalaman berjam-jam. Potongan sederhana dengan bahan berkualitas seperti sutra satin, organza ringan, sifon, atau renda halus selalu terlihat abadi di kamera—baik pada acara taman terbuka maupun ballroom mewah.
 
-### Menyesuaikan Bahan Gaun dengan Lokasi
+Pengantin yang merasa ringan dan tidak sesak napas akan memancarkan senyum paling tulus di setiap bingkai foto.
 
-- **Outdoor / Garden Wedding:** Hindari ekor (*train*) terlalu panjang yang mudah kotor di rumput. Pilih kain ringan dan menyerap keringat (baca [tips dekorasi garden wedding](/blog/inspirasi-dekorasi-garden-wedding-minimalis-indonesia)).
-- **Ballroom & Glasshouse:** Siluet *A-line* klasik atau *ballgown* minimalis dengan detail veil panjang memberi efek megah yang tetap anggun.
-- **Adat Nusantara:** Padukan kebaya modern berpotongan rapi dengan kain batik sogan sesuai artikel [pernikahan adat Jawa modern](/blog/inspirasi-pernikahan-adat-jawa-modern-elegan).
+## Menyesuaikan Siluet & Bahan Gaun dengan Lokasi Acara
 
-### Tips Memilih MUA yang Tepat
+- **Outdoor / Garden Wedding:** Hindari ekor (*train*) terlalu panjang berbahan berat yang mudah tersangkut ranting atau kotor di rumput lembap. Pilih siluet *A-line* ringan atau *sheath* jatuh yang anggun tertiup angin (baca [tips dekorasi garden wedding](/blog/inspirasi-dekorasi-garden-wedding-minimalis-indonesia)).
+- **Ballroom & Glasshouse:** Siluet *A-line* klasik atau *ballgown* minimalis dengan detail *veil* panjang memberi efek megah yang tetap ringan bergerak (lihat inspirasi gaya bersih di [dekorasi Korean editorial minimalis](/blog/konsep-dekorasi-pernikahan-korean-editorial-minimalis)).
+- **Adat Nusantara:** Padukan kebaya modern berpotongan rapi dengan kain batik sogan sesuai artikel [pernikahan adat Jawa modern](/blog/inspirasi-pernikahan-adat-jawa-modern-elegan) atau [adat Sunda & Minang modern](/blog/inspirasi-pernikahan-adat-sunda-dan-minang-modern).
 
-- Periksa portofolio foto asli tanpa filter berat di pencahayaan siang maupun lampu malam.
-- Diskusikan jenis kulit serta ekspektasi hasil akhir (*soft glam*, *flawless matte*, atau *classic glowing*).
-- Jadwalkan *test makeup* 4–6 minggu sebelum hari H sesuai [checklist persiapan pernikahan 6 bulan](/blog/checklist-persiapan-pernikahan-6-bulan-lengkap).
+## Panduan Memilih MUA Natural yang Tahan 12 Jam
 
-## Perawatan Kulit Sederhana Sebulan Sebelum Acara
+1. **Periksa Portofolio Asli Tanpa Filter Berlebihan:** Lihat foto jarak dekat (*close-up*) hasil riasan di akun media sosial MUA di bawah lampu siang dan lampu ruangan malam untuk menilai kehalusan tekstur kulit.
+2. **Sampaikan Preferensi Gaya Riasan Sejak Awal:** Jelaskan apakah Anda menyukai *soft glam*, *dewy skin*, atau *flawless matte*—khusus kulit berminyak di iklim tropis, teknik *skin prep* berlapis dan *setting spray* tahan air sangat menentukan ketahanan dari akad pagi sampai resepsi.
+3. **Pastikan Paket Mencakup *Retouch* Pergantian Busana:** Tanyakan apakah MUA menunggu hingga sesi ganti baju resepsi untuk menyegarkan riasan, merapikan rambut/hijab, dan menyesuaikan warna lipstik.
+4. **Jadwalkan *Test Makeup* 4–6 Minggu Sebelum Hari H:** Sesuai timeline di [checklist persiapan pernikahan 6 bulan](/blog/checklist-persiapan-pernikahan-6-bulan-lengkap), tes ini menghindari kejutan gaya alis atau *shade foundation* yang terlalu terang di hari H.
 
-Fokus pada hidrasi air putih cukup, tidur teratur, tabir surya setiap pagi, serta hindari mencoba perawatan wajah agresif baru di minggu terakhir menjelang akad agar kulit tetap tenang dan riasan menempel sempurna.`,
+## Perawatan Kulit & Tubuh Sederhana Sebulan Sebelum Acara
+
+- **Hidrasi & Tidur Cukup:** Minum air putih teratur dan hindari begadang agar area bawah mata tetap cerah tanpa perlu *concealer* tebal.
+- **Jangan Mencoba Skincare Keras Baru di Minggu Terakhir:** Hindari *chemical peeling* kuat atau produk aktif baru mulai H-14 karena berisiko memicu kemerahan atau pengelupasan menjelang akad.
+- **Pakai Tabir Surya Setiap Hari & Lulur Lembut Seminggu Sekali:** Menjaga rona kulit merata dan siap memantulkan cahaya alami saat difoto oleh [fotografer pilihan Anda](/blog/tips-memilih-fotografer-dan-brief-momen-wajib-nikah).
+
+## Checklist Penting Saat *Final Fitting* H-7
+
+1. **Coba Gaun Bersama Sepatu & Hijab/Aksesori Asli:** Memastikan panjang ujung bawah rok (*hem*) tepat tidak menyapu lantai atau membuat tersandung saat melangkah.
+2. **Uji Duduk di Kursi Akad & Mengangkat Kedua Tangan:** Memastikan jahitan ketiak, resleting belakang, dan kancing kebaya tidak terlalu ketat.
+3. **Siapkan *Bustle* atau Pengait Ekor Gaun:** Sangat memudahkan pergerakan pengantin saat berjalan menyapa meja tamu pada sesi ramah tamah.`,
   },
   {
     id: 'blog-rekomendasi-lagu-musik-pernikahan',
     slug: 'rekomendasi-lagu-musik-latar-pernikahan-romantis',
     title: 'Rekomendasi Lagu & Musik Latar Pernikahan Romantis untuk Undangan & Hari H',
-    metaTitle: 'Rekomendasi Lagu Pernikahan Romantis | e-Moment',
-    metaDescription: 'Daftar inspirasi musik akustik, piano instrumental, dan lagu romantis Indonesia maupun internasional untuk musik latar undangan digital serta prosesi akad.',
+    metaTitle: 'Rekomendasi Lagu Pernikahan Romantis & Syahdu | e-Moment',
+    metaDescription: 'Daftar inspirasi musik akustik, piano instrumental, dan lagu pernikahan romantis Indonesia maupun internasional untuk musik latar undangan digital serta akad.',
     focusKeyword: 'lagu pernikahan romantis',
     keywords: ['lagu pernikahan romantis', 'musik latar undangan digital', 'playlist wedding', 'instrumental pernikahan'],
     category: 'Musik',
@@ -826,31 +1004,58 @@ Fokus pada hidrasi air putih cukup, tidur teratur, tabir surya setiap pagi, sert
     coverImage: '/assets/blog/blog_wedding_music.jpg',
     coverAlt: 'Biola kayu klasik dan partitur musik di atas grand piano dengan rangkaian bunga hydrangea putih',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 6,
+    readingMinutes: 7,
     status: 'scheduled',
     publishAt: '2027-01-01T08:00:00+07:00',
+    faqs: [
+      {
+        question: 'Jenis musik apa yang paling aman untuk musik latar undangan website?',
+        answer: 'Versi instrumental piano solo, petikan gitar akustik, atau gesekan biola bertempo lambat (65–80 BPM) paling aman karena tidak mengganggu fokus tamu saat membaca jadwal dan alamat acara.',
+      },
+      {
+        question: 'Apakah saya bisa mengunggah file MP3 lagu pilihan sendiri di e-Moment?',
+        answer: 'Ya. Di Editor Undangan e-Moment, Anda bisa langsung memilih lagu dari pustaka musik bawaan yang sudah dikurasi atau mengunggah berkas MP3 pilihan pribadi.',
+      },
+    ],
     contentMarkdown: `## Kekuatan Musik dalam Membangun Emosi
 
-Pemilihan **lagu pernikahan romantis** mampu mengubah rangkaian foto statis menjadi pengalaman emosional yang hangat. Khusus untuk undangan website, versi piano atau biola instrumental umumnya paling aman dan tidak mengganggu konsentrasi tamu saat membaca detail alamat serta waktu acara.
+Pemilihan **lagu pernikahan romantis** mampu mengubah rangkaian foto statis menjadi pengalaman emosional yang langsung menyentuh hati tamu. Mulai dari detik pertama tamu mengetuk tombol *Buka Undangan* di ponsel hingga langkah pengantin menyusuri karpet menuju pelaminan, musik menjadi benang merah yang menyatukan seluruh suasana acara.
 
-Untuk inspirasi karya klasik bebas royalti yang elegan seperti *Clair de Lune* karya Debussy atau karya kamar romantis abad ke-19, Anda dapat menelusuri katalog musik domain publik seperti [Musopen](https://musopen.org/).
+Untuk inspirasi karya klasik bebas royalti yang elegan seperti *Clair de Lune* karya Debussy, *Canon in D* karya Pachelbel, atau karya kamar romantis abad ke-19, Anda dapat menelusuri katalog musik domain publik seperti [Musopen](https://musopen.org/).
 
-### Pengelompokan Playlist Pernikahan yang Disarankan
+## Pengelompokan Playlist Pernikahan Sesuai Momen
 
-- **Pembuka Undangan Digital:** Piano lembut bertempo lambat (*65–80 BPM*) dengan *fade-in* halus. Di [e-Moment.web.id](/), Anda bisa langsung memilih dari pustaka musik bawaan atau mengunggah MP3 pilihan sendiri (ikuti langkahnya di [tutorial editor e-Moment](/blog/cara-membuat-undangan-website-di-e-moment)).
-- **Prosesi Masuk & Akad Nikah:** Instrumental akustik atau string quartet tanpa vokal agar suara khidmat ijab qabul tetap jernih (simak [panduan akad nikah Islami](/blog/panduan-akad-nikah-islami-sederhana-khidmat)).
-- **Ramah Tamah & Makan Malam:** Jazz ringan, bossa nova hangat, atau akustik pop cinta bernuansa ceria agar suasana ruangan terasa hidup.
+Agar suasana terasa dinamis dari pagi hingga selesai, bagi pilihan lagu Anda menjadi empat bagian:
 
-## Etika Audio pada Undangan Website
+### 1. Musik Latar Undangan Website (Pembuka Digital)
+- **Karakter:** Piano solo lembut, biola kamar, atau *lo-fi acoustic* bervolume halus dengan tempo lambat (*65–80 BPM*).
+- **Implementasi:** Di [e-Moment.web.id](/), Anda dapat mengaktifkan musik bawaan studio atau mengunggah berkas audio sendiri langsung di tab Musik Latar (lihat panduannya di [tutorial editor e-Moment](/blog/cara-membuat-undangan-website-di-e-moment)).
 
-Pastikan musik latar pada undangan digital selalu dilengkapi tombol jeda (*mute/unmute*) yang mudah dijangkau dengan satu ibu jari di layar ponsel. Hindari audio terlalu keras agar tamu tetap nyaman membukanya di ruang kerja maupun tempat umum.`,
+### 2. Prosesi Masuk & Menjelang Akad Nikah / Pemberkatan
+- **Karakter:** Instrumental orkestra tipis atau harpa akustik tanpa vokal agar suara MC, pembaca ayat suci, dan ijab qabul tetap jernih dominan (simak susunannya di [panduan akad nikah Islami](/blog/panduan-akad-nikah-islami-sederhana-khidmat)).
+- **Contoh Nuansa:** *River Flows in You (Piano)*, *Canon in D (String Quartet)*, atau aransemen piano lagu cinta klasik Indonesia seperti *Untukku* dan *Janji Suci*.
+
+### 3. Momen Sungkeman & Adat
+- **Karakter:** Alunan melankolis hangat seperti siter/seruling Sunda lembut, kecapi instrumental, atau petikan gitar akustik lagu bertema restu orang tua agar emosi haru mengalir alami tanpa berlebihan.
+
+### 4. Ramah Tamah, Makan Siang & Resepsi Malam
+- **Karakter:** Jazz ringan, *bossa nova*, atau pop akustik romantis bertempo sedang agar tamu leluasa mengobrol di meja makan tanpa harus berteriak mengalahkan suara speaker.
+- **Contoh Nuansa:** Lagu romantis klasik abadi seperti *La Vie En Rose*, *Fly Me to the Moon*, *L-O-V-E*, hingga pop balada Indonesia bernada syukur dan bahagia.
+
+## Etika Audio pada Undangan Website & Sound System Gedung
+
+- **Wajib Menyediakan Tombol Jeda (*Mute/Unmute*):** Pastikan tamu dapat mematikan audio dengan satu ketukan ibu jari apabila sedang membuka undangan di ruang rapat, perpustakaan, atau tempat umum.
+- **Hindari Volume Pembuka Terlalu Tinggi:** Audio yang langsung mengagetkan membuat pengunjung cepat menutup halaman undangan sebelum sempat membaca detail acara dan mengisi konfirmasi kehadiran (RSVP).
+- **Perhatikan Hak Cipta untuk Dokumentasi Video Publik:** Jika video rangkuman hari H hendak diunggah ke YouTube atau Instagram Reels tanpa terkena pemblokiran audio, konsultasikan penggunaan lagu berlisensi bebas royalti dengan videografer.
+- **Hindari Jeda Hening atau Lagu Putus di Tengah Kirab:** Uji transisi musik antar-segmen bersama tim operator *sound system* agar perpindahan lagu dari akad ke ramah tamah berlangsung mulus tanpa bunyi dengung mikrofon.
+- **Koordinasikan Daftar Lagu dengan Operator Gedung Saat Technical Meeting:** Serahkan berkas audio cadangan dalam flashdisk beserta salinan cloud dan siapkan urutan lagu pasti saat [Technical Meeting H-14](/blog/panduan-rundown-hari-h-dan-technical-meeting-wo) agar alunan musik selalu mengiringi tepat waktu di setiap langkah prosesi pengantin.`,
   },
   {
     id: 'blog-ide-suvenir-dan-etika-amplop-digital',
     slug: 'ide-suvenir-pernikahan-bermanfaat-dan-amplop-digital',
     title: 'Ide Suvenir Pernikahan Bermanfaat & Etika Menyertakan Amplop Digital',
-    metaTitle: 'Ide Suvenir & Amplop Digital Pernikahan | e-Moment',
-    metaDescription: 'Rekomendasi suvenir pernikahan fungsional yang ramah lingkungan sekaligus panduan etika sopan mencantumkan amplop digital QRIS dan rekening pada undangan online.',
+    metaTitle: 'Ide Suvenir Pernikahan Bermanfaat & Amplop Digital | e-Moment',
+    metaDescription: 'Rekomendasi suvenir pernikahan bermanfaat yang ramah lingkungan sekaligus panduan etika sopan mencantumkan amplop digital QRIS dan rekening di undangan.',
     focusKeyword: 'suvenir pernikahan bermanfaat',
     keywords: ['suvenir pernikahan bermanfaat', 'amplop digital sopan', 'kado pernikahan', 'wedding favor'],
     category: 'Suvenir & Kado',
@@ -858,7 +1063,7 @@ Pastikan musik latar pada undangan digital selalu dilengkapi tombol jeda (*mute/
     coverImage: '/assets/blog/blog_wedding_gift.jpg',
     coverAlt: 'Kotak suvenir pernikahan krem dan terracotta berikat pita sutra sage di atas batu travertine',
     authorName: 'Tim Editorial e-Moment',
-    readingMinutes: 6,
+    readingMinutes: 7,
     status: 'scheduled',
     publishAt: '2027-01-02T08:00:00+07:00',
     faqs: [
@@ -866,31 +1071,46 @@ Pastikan musik latar pada undangan digital selalu dilengkapi tombol jeda (*mute/
         question: 'Apakah sopan mencantumkan nomor rekening di undangan digital?',
         answer: 'Sangat wajar selama disampaikan dengan bahasa rendah hati—tekankan bahwa kehadiran dan doa restu adalah hal terpenting, serta letakkan informasi amplop digital di bagian bawah undangan.',
       },
+      {
+        question: 'Berapa jumlah suvenir yang sebaiknya dipesan dibanding jumlah undangan?',
+        answer: 'Pesan sejumlah estimasi tamu yang hadir ditambah 5%–10% cadangan untuk panitia dan keluarga besar, dan serahkan suvenir di jalur keluar agar tamu tidak repot membawanya saat makan.',
+      },
     ],
     contentMarkdown: `## Memberi Kenangan yang Terpakai Lama
 
-Tren **suvenir pernikahan bermanfaat** bergeser ke barang fungsional berukuran ringkas dan dikemas tanpa plastik sekali pakai berlebihan, selaras dengan kampanye pengurangan sampah oleh [UN Environment Programme](https://www.unep.org/). Tamu akan jauh lebih senang menerima tanda terima kasih yang benar-benar berguna dalam keseharian.
+Tren **suvenir pernikahan bermanfaat** bergeser jauh dari sekadar pajangan keramik kecil atau gantungan kunci berlogo foto pengantin menuju barang fungsional berukuran ringkas dan dikemas tanpa plastik sekali pakai berlebihan—selaras dengan kampanye pengurangan sampah oleh [UN Environment Programme](https://www.unep.org/). Tamu akan jauh lebih senang menerima tanda terima kasih yang benar-benar berguna dalam keseharian mereka.
 
-### 7 Rekomendasi Suvenir Favorit Tamu
+## 8 Rekomendasi Suvenir Favorit yang Terpakai Setiap Hari
 
-1. *Pouch* kanvas atau linen serbaguna warna netral (krem, sage, terracotta).
-2. Sabun alami atau lilin aromaterapi kemasan kaca mini.
-3. Teh artisan atau kopi biji lokal Nusantara dalam toples kecil.
-4. Set alat makan kayu atau stainless dalam kantong serut.
-5. *Reed diffuser* ukuran saku beraroma lavender atau serai menenangkan.
-6. *Coaster* batu/keramik minimalis tanpa logo besar agar estetik dipajang.
-7. Bibit tanaman sukulen atau benih rempah dalam pot kertas daur ulang.
+1. ***Pouch* Kanvas atau Linen Serbaguna:** Pilih warna netral (*krem*, *sage*, *taupe*) tanpa tulisan nama pengantin berukuran raksasa di bagian depan agar tamu percaya diri membawanya untuk menyimpan kabel atau kosmetik.
+2. **Sabun Alami atau Lilin Aromaterapi Kemasan Kaca Mini:** Aroma serai, vanila, atau kayu cendana memberi pengalaman relaksasi hangat saat tamu pulang ke rumah.
+3. **Teh Artisan atau Kopi Biji Lokal Nusantara:** Dikemas dalam toples kaca kecil atau kaleng mini yang mudah diseduh keesokan paginya.
+4. **Set Alat Makan Kayu atau Stainless dalam Kantong Serut:** Praktis dibawa ke kantor maupun saat bepergian.
+5. ***Reed Diffuser* Ukuran Saku:** Memberi wangi lembut untuk meja kerja atau kamar tidur tamu.
+6. ***Coaster* Batu/Keramik Minimalis:** Estetik dijadikan alas gelas kopi di ruang tamu maupun meja kantor.
+7. **Sapu Tangan Katun Jepang atau Handuk Muka Lembut:** Berguna bagi semua usia, mulai dari keluarga sepuh hingga rekan muda.
+8. **Bibit Tanaman Sukulen atau Benih Rempah:** Dikemas dalam pot kertas daur ulang sebagai simbol tumbuhnya kehidupan baru.
+
+## Tips Menghemat Anggaran & Pengemasan Suvenir
+
+- **Pesan Minimal 6–8 Minggu Sebelum Hari H:** Memberi ruang perbandingan harga antar pengrajin lokal serta menghindari biaya cetak label terburu-buru.
+- **Sematkan Kartu Ucapan Terima Kasih Minimalis:** Ganti sablon nama permanen pada barang suvenir dengan *hang tag* kertas daur ulang yang elegan.
+- **Serahkan di Meja Keluar:** Menaruh penukaran kartu suvenir saat tamu berpamitan pulang menghindari barang suvenir tertinggal di meja makan atau kursi gedung.
 
 ## Etika Sopan Mencantumkan Amplop Digital
 
-Saat menambahkan fitur *Kirim Hadiah / Amplop Digital* pada undangan website Anda di [e-Moment.web.id](/):
+Saat menambahkan fitur *Kirim Hadiah / Amplop Digital* pada undangan website Anda di [e-Moment.web.id](/), jaga selalu kesantunan tata letak dan kalimat pengantar:
 
-- **Dahulukan Doa Restu:** Tulis kalimat pembuka lembut bahwa kehadiran dan doa tulus sudah merupakan hadiah terindah.
-- **Letakkan di Bagian Bawah Undangan:** Jangan tampilkan nomor rekening di layar sampul depan.
-- **Gunakan Kanal Resmi:** Cantumkan nomor rekening bank atau kode QRIS resmi yang dikelola sesuai standar [Bank Indonesia](https://www.bi.go.id/), lengkap dengan tombol salin cepat dan nama pemilik rekening yang jelas.
+- **Dahulukan Doa Restu:** Tulis kalimat pembuka lembut bahwa kehadiran dan doa tulus sudah merupakan hadiah terindah bagi kalian berdua.
+- **Letakkan di Bagian Bawah Undangan:** Jangan tampilkan nomor rekening di layar sampul depan atau tepat di bawah nama orang tua.
+- **Gunakan Kanal Resmi:** Cantumkan nomor rekening bank atau kode QRIS resmi yang dikelola sesuai standar [Bank Indonesia](https://www.bi.go.id/), lengkap dengan tombol salin cepat dan nama pemilik rekening yang jelas agar tamu jarak jauh merasa aman.
+- **Sertakan Opsi Alamat Pengiriman Kado Fisik:** Beberapa sahabat sering lebih nyaman mengirimkan perlengkapan rumah tangga langsung ke alamat tempat tinggal baru setelah acara selesai sehingga tidak perlu membawa kotak besar ke gedung resepsi.
+- **Catat Daftar Pengirim untuk Pesan Terima Kasih:** Menyiapkan catatan ringkas pengirim kado maupun amplop digital membantu Anda mengirim pesan ucapan terima kasih personal seminggu setelah resepsi usai agar tali silaturahmi tetap terjaga hangat.
+- **Jaga Keamanan Kotak Angpao Fisik di Gedung:** Bagi tamu yang tetap membawa amplop fisik, pastikan kotak terkunci rapat di meja penerima tamu dan serahkan tanggung jawab penyimpanannya kepada satu kerabat terpercaya sebelum acara ditutup.
 
 Sinkronkan jumlah pemesanan suvenir dengan hasil konfirmasi di [strategi manajemen tamu dan RSVP akurat](/blog/strategi-manajemen-tamu-dan-rsvp-akurat) serta alokasi dana pada [panduan budget pernikahan realistis](/blog/cara-menyusun-budget-pernikahan-realistis).`,
   },
+  ...BLOG_STOCK_POSTS,
 ];
 
 export function isBlogPostLive(post: BlogPostDoc, nowMs = Date.now()): boolean {

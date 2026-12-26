@@ -25,6 +25,7 @@ import { BlogCategory, BlogFaqItem, BlogPostDoc, BlogStatus } from '../../types'
 import {
   BLOG_CATEGORIES,
   BLOG_COVER_PRESETS,
+  BLOG_SEED_POSTS,
   getNextAvailablePublishDate,
   isBlogPostLive,
 } from '../../data/blogSeed';
@@ -142,7 +143,7 @@ export const AdminBlogManager: React.FC = () => {
           ? `${updated} artikel bawaan berhasil diperbarui dengan versi SEO terbaru di Firestore.`
           : updated > 0
             ? `${updated} artikel jadwal baru berhasil disimpan ke Firestore.`
-            : 'Seluruh 15 artikel bawaan sudah ada di Firestore. Gunakan tombol "Perbarui Konten SEO" untuk memuat versi artikel terbaru.',
+            : `Seluruh ${BLOG_SEED_POSTS.length} artikel bawaan sudah ada di Firestore. Gunakan tombol "Perbarui Konten SEO" untuk memuat versi artikel terbaru.`,
       });
     } catch (err) {
       setNotice({
@@ -333,7 +334,7 @@ export const AdminBlogManager: React.FC = () => {
             className="px-3.5 py-2 rounded-xl border border-[#C69C5D] bg-[#FAF3E6] hover:bg-[#F4E6CC] text-[#7B5723] text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Calendar className="w-3.5 h-3.5" />
-            {seeding ? 'Menyimpan...' : 'Sinkronkan 15 Artikel'}
+            {seeding ? 'Menyimpan...' : `Sinkronkan ${BLOG_SEED_POSTS.length} Artikel`}
           </button>
           <button
             type="button"

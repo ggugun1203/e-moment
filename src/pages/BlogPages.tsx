@@ -326,6 +326,16 @@ export const PublicBlogPage: React.FC<{
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
+    const client = 'ca-pub-8470074648680474';
+    if (document.querySelector(`script[src*="${client}"]`)) return;
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
+    script.crossOrigin = 'anonymous';
+    document.head.appendChild(script);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     setLoading(true);
     fetchLiveBlogPosts()
@@ -902,6 +912,18 @@ export const PublicBlogPage: React.FC<{
               Kalkulator Wedding
             </button>
             <a
+              href="/tentang-kami"
+              onClick={(e) => {
+                if (onNavigateLegal) {
+                  e.preventDefault();
+                  onNavigateLegal('tentang-kami');
+                }
+              }}
+              className="hover:text-[#1E1B18]"
+            >
+              Tentang &amp; Kontak
+            </a>
+            <a
               href="/ketentuan-layanan"
               onClick={(e) => {
                 if (onNavigateLegal) {
@@ -924,6 +946,18 @@ export const PublicBlogPage: React.FC<{
               className="hover:text-[#1E1B18]"
             >
               Kebijakan Privasi
+            </a>
+            <a
+              href="/kebijakan-cookie"
+              onClick={(e) => {
+                if (onNavigateLegal) {
+                  e.preventDefault();
+                  onNavigateLegal('kebijakan-cookie');
+                }
+              }}
+              className="hover:text-[#1E1B18]"
+            >
+              Kebijakan Cookie
             </a>
             <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:text-[#1E1B18]">
               Sitemap XML

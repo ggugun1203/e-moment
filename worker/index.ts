@@ -24,6 +24,13 @@ import {
   buildInvitationOpenGraph,
   injectOpenGraphHtml,
 } from '../server/openGraph';
+import {
+  buildRobotsTxt,
+  buildSitemapXml,
+  injectBlogArticleSeo,
+  injectBlogIndexSeo,
+  injectWeddingCalculatorSeo,
+} from '../server/blogSeo';
 import { getR2Status, handleR2DeleteAudio, handleR2UploadAudio } from '../server/r2Storage';
 
 interface WorkerEnv extends Record<string, unknown> {
@@ -238,6 +245,61 @@ export default {
       const res = await env.ASSETS.fetch(assetUrl);
       if (res.ok) {
         const html = injectOpenGraphHtml(await res.text(), buildGiymicPricelistOpenGraph(url));
+        const headers = {
+          'Content-Type': 'text/html; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'strict-origin-when-cross-origin',
+          'Cache-Control': 'public, max-age=300, s-maxage=600',
+        };
+        if (method === 'HEAD') {
+          return new Response(null, { status: 200, headers });
+        }
+        return new Response(html, { status: 200, headers });
+      }
+    }
+
+    if ((method === 'GET' || method === 'HEAD') && url.pathname === '/robots.txt') {
+      const headers = {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'public, max-age=1800',
+      };
+      if (method === 'HEAD') {
+        return new Response(null, { status: 200, headers });
+      }
+      return new Response(buildRobotsTxt(url), { status: 200, headers });
+    }
+
+    if ((method === 'GET' || method === 'HEAD') && url.pathname === '/sitemap.xml') {
+      const headers = {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'public, max-age=1800',
+      };
+      if (method === 'HEAD') {
+        return new Response(null, { status: 200, headers });
+      }
+      const xml = await buildSitemapXml(url);
+      return new Response(xml, { status: 200, headers });
+    }
+
+    const isWeddingCalc = /^\/blog\/kalkulator-wedding\/?$/i.test(url.pathname);
+    const blogArticleMatch = url.pathname.match(/^\/blog\/([a-z0-9-]+)\/?$/i);
+    const isBlogIndex = /^\/blog\/?$/i.test(url.pathname);
+
+    if ((method === 'GET' || method === 'HEAD') && (isWeddingCalc || blogArticleMatch || isBlogIndex)) {
+      const assetUrl = new URL('/index.html', request.url);
+      const res = await env.ASSETS.fetch(assetUrl);
+      if (res.ok) {
+        let html = await res.text();
+        if (isWeddingCalc) {
+          html = injectWeddingCalculatorSeo(html, url);
+        } else if (blogArticleMatch) {
+          const result = await injectBlogArticleSeo(html, url, blogArticleMatch[1]);
+          html = result.html;
+        } else if (isBlogIndex) {
+          html = await injectBlogIndexSeo(html, url);
+        }
         const headers = {
           'Content-Type': 'text/html; charset=utf-8',
           'X-Content-Type-Options': 'nosniff',

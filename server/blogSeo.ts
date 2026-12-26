@@ -270,6 +270,16 @@ function injectRootNoscript(html: string, innerHtml: string): string {
   );
 }
 
+const ADSENSE_CLIENT_ID = 'ca-pub-8470074648680474';
+const ADSENSE_SCRIPT_TAG = `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT_ID}" crossorigin="anonymous"></script>`;
+
+export function injectBlogAdsenseScript(html: string): string {
+  if (html.includes(`client=${ADSENSE_CLIENT_ID}`)) {
+    return html;
+  }
+  return html.replace(/<\/head>/i, () => `    ${ADSENSE_SCRIPT_TAG}\n  </head>`);
+}
+
 export async function injectBlogIndexSeo(html: string, url: URL): Promise<string> {
   const origin = resolveOrigin(url);
   const posts = await getMergedLiveBlogPosts();
@@ -287,6 +297,7 @@ export async function injectBlogIndexSeo(html: string, url: URL): Promise<string
   };
 
   let out = injectOpenGraphHtml(html, og);
+  out = injectBlogAdsenseScript(out);
   out = out.replace(/<meta\s+property="og:type"[^>]*>/i, `<meta property="og:type" content="website" />`);
 
   const jsonLd: Array<Record<string, unknown>> = [
@@ -361,6 +372,7 @@ export async function injectBlogArticleSeo(
   };
 
   let out = injectOpenGraphHtml(html, og);
+  out = injectBlogAdsenseScript(out);
   out = out.replace(/<meta\s+property="og:type"[^>]*>/i, `<meta property="og:type" content="article" />`);
   out = out.replace(
     /<\/head>/i,
@@ -503,6 +515,7 @@ export function injectWeddingCalculatorSeo(html: string, url: URL): string {
   };
 
   let out = injectOpenGraphHtml(html, og);
+  out = injectBlogAdsenseScript(out);
   out = out.replace(/<meta\s+property="og:type"[^>]*>/i, `<meta property="og:type" content="website" />`);
 
   const jsonLd: Array<Record<string, unknown>> = [

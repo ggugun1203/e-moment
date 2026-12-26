@@ -8,9 +8,49 @@
   </url>
   <url>
     <loc>https://e-moment.web.id/blog</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://e-moment.web.id/blog/cara-menghitung-rab-nikah-dan-porsi-katering-akurat</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://e-moment.web.id/assets/blog/blog_wedding_budget.jpg</image:loc>
+      <image:title>Cara Menghitung RAB Nikah dan Porsi Katering Prasmanan maupun Gubukan Secara Akurat</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://e-moment.web.id/blog/panduan-intimate-wedding-hemat-50-tamu-berkesan</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://e-moment.web.id/assets/blog/blog_guest_rsvp.jpg</image:loc>
+      <image:title>Panduan Intimate Wedding 50 Tamu yang Hangat, Elegan, dan Hemat Biaya</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://e-moment.web.id/blog/daftar-dokumen-syarat-nikah-kua-simkah-dan-catatan-sipil</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://e-moment.web.id/assets/blog/blog_checklist_plan.jpg</image:loc>
+      <image:title>Daftar Dokumen &amp; Syarat Nikah KUA (SIMKAH) serta Catatan Sipil Terbaru</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://e-moment.web.id/blog/perbandingan-undangan-digital-vs-undangan-cetak-fisik</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://e-moment.web.id/assets/blog/blog_digital_invite.jpg</image:loc>
+      <image:title>Undangan Digital vs Undangan Cetak Fisik: Mana yang Lebih Efisien di Era Modern?</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://e-moment.web.id/blog/panduan-lengkap-undangan-pernikahan-digital</loc>
@@ -63,8 +103,38 @@
     </image:image>
   </url>
   <url>
+    <loc>https://e-moment.web.id/blog/inspirasi-pernikahan-adat-jawa-modern-elegan</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://e-moment.web.id/assets/blog/blog_javanese_heritage.jpg</image:loc>
+      <image:title>Memadukan Pernikahan Adat Jawa Modern agar Sakral &amp; Tetap Ringan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://e-moment.web.id/blog/contoh-kata-kata-undangan-pernikahan-whatsapp-sopan</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://e-moment.web.id/assets/blog/blog_etiquette_letter.jpg</image:loc>
+      <image:title>15 Contoh Kata-Kata Undangan Pernikahan via WhatsApp yang Sopan &amp; Hangat</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://e-moment.web.id/blog/konsep-foto-prewedding-editorial-outdoor-indoor</loc>
+    <lastmod>2026-12-26</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://e-moment.web.id/assets/blog/blog_prewedding_editorial.jpg</image:loc>
+      <image:title>Konsep Foto Prewedding Editorial: Outdoor Pegunungan vs Studio Minimalis</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://e-moment.web.id/blog/kalkulator-wedding</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
