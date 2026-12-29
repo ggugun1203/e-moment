@@ -25,7 +25,9 @@ import {
   isCarouselPhotoVariant,
 } from '../../lib/carouselThemes';
 import { GENERATED_ASSETS } from '../../lib/assets';
-import { findScrollParent } from '../../lib/useElementRevealObserver';
+import { claimRevealBatchDelay, findScrollParent } from '../../lib/useElementRevealObserver';
+import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { ScrollRevealItem } from './ScrollRevealItem';
 
 export { isCarouselPhotoVariant };
 
@@ -77,59 +79,71 @@ const RevealSection: React.FC<{
 }> = ({ id, animClass, className = '', children }) => {
   const ref = useRef<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
+  const [delayMs, setDelayMs] = useState(0);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
 
-    const reduceMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const doc = el.ownerDocument || document;
+    const win = doc.defaultView || window;
+    const reduceMotion = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduceMotion || typeof IntersectionObserver === 'undefined') {
       setVisible(true);
       return;
     }
 
     const scrollRoot = findScrollParent(el);
+    const scopeKey: object = scrollRoot || doc.body;
+    let triggered = false;
+
+    const triggerNow = () => {
+      if (triggered) return;
+      triggered = true;
+      const d = claimRevealBatchDelay(scopeKey, 200, 4);
+      if (d > 0) setDelayMs(d);
+      setVisible(true);
+    };
 
     const checkPosition = () => {
       const rect = el.getBoundingClientRect();
+      if (rect.height === 0 && rect.width === 0) return false;
       if (scrollRoot) {
         const rootRect = scrollRoot.getBoundingClientRect();
-        const triggerLine = rootRect.top + rootRect.height * 0.84;
+        const triggerLine = rootRect.top + rootRect.height * 0.78;
         const nearBottom =
           scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 48;
         if (rect.top <= triggerLine || nearBottom) {
-          setVisible(true);
+          triggerNow();
           return true;
         }
       } else {
-        const triggerLine = window.innerHeight * 0.84;
+        const triggerLine = win.innerHeight * 0.78;
         const nearBottom =
-          window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 48;
+          win.scrollY + win.innerHeight >= doc.documentElement.scrollHeight - 48;
         if (rect.top <= triggerLine || nearBottom) {
-          setVisible(true);
+          triggerNow();
           return true;
         }
       }
       return false;
     };
 
-    const obs = new IntersectionObserver(
+    const obs = new (win.IntersectionObserver || IntersectionObserver)(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            setVisible(true);
+            triggerNow();
             obs.disconnect();
             break;
           }
         }
       },
-      { root: scrollRoot, threshold: 0.04, rootMargin: '0px 0px -8% 0px' }
+      { root: scrollRoot, threshold: 0.08, rootMargin: '0px 0px -15% 0px' }
     );
     obs.observe(el);
 
-    const scrollTarget: HTMLElement | Window = scrollRoot || window;
+    const scrollTarget: HTMLElement | Window = scrollRoot || win;
     const onScroll = () => {
       if (checkPosition()) {
         obs.disconnect();
@@ -137,12 +151,12 @@ const RevealSection: React.FC<{
       }
     };
     scrollTarget.addEventListener('scroll', onScroll, { passive: true });
-    const t1 = window.setTimeout(checkPosition, 100);
-    const t2 = window.setTimeout(checkPosition, 400);
+    const t1 = win.setTimeout(checkPosition, 100);
+    const t2 = win.setTimeout(checkPosition, 400);
 
     return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
+      win.clearTimeout(t1);
+      win.clearTimeout(t2);
       obs.disconnect();
       scrollTarget.removeEventListener('scroll', onScroll);
     };
@@ -153,6 +167,7 @@ const RevealSection: React.FC<{
       id={id}
       ref={ref}
       className={`c-anim ${animClass} ${visible ? 'c-anim-in' : ''} ${className}`}
+      style={delayMs > 0 ? { transitionDelay: `${delayMs}ms` } : undefined}
     >
       {children}
     </section>
@@ -937,8 +952,10 @@ export const CarouselPhotoExperience: React.FC<{
   const giftNote = c.giftNote?.trim() || '';
   const mapsUrl = c.mapsUrl?.startsWith('https://') ? c.mapsUrl : '';
   const dateLabel = formatDisplayDate(c.ceremonyDate);
-  const groomPhoto = c.groomPhoto || GENERATED_ASSETS.avatarGroom;
-  const bridePhoto = c.bridePhoto || GENERATED_ASSETS.avatarBride;
+  const { groomPhoto, bridePhoto } = resolveCouplePortraits(c, {
+    heroVariant: variant,
+    isDark: pack.isDark,
+  });
   const quoteText =
     c.openingQuote ||
     'Dan di antara tanda-tanda kekuasaan-Nya ialah Dia menciptakan untukmu pasangan hidup agar kamu merasa tenteram.';
@@ -1174,21 +1191,31 @@ export const CarouselPhotoExperience: React.FC<{
               )}
             </RevealSection>
 
-            {/* Starring Credits — asymmetric staggered portraits over dimmed backdrop */}
-            <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-6">
-              <div className="border-t border-[#D4AF6A]/35 pt-4 c-anim-child c-anim-left c-anim-stagger-1">
+            {/* Starring Credits — independent per-person scroll reveals */}
+            <section id="sec-couple" className="space-y-6">
+              <ScrollRevealItem
+                baseClass="c-anim c-anim-left"
+                visibleClass="c-anim-in"
+                batchStepMs={200}
+                className="border-t border-[#D4AF6A]/35 pt-4"
+              >
                 <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STARRING</p>
                 <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Pemeran Utama</h2>
-              </div>
+              </ScrollRevealItem>
 
-              <div className="flex items-end gap-4">
+              <ScrollRevealItem
+                baseClass="c-anim c-anim-left"
+                visibleClass="c-anim-in"
+                batchStepMs={340}
+                className="flex items-end gap-4"
+              >
                 <img
                   src={groomPhoto}
                   alt={c.groomName}
                   referrerPolicy="no-referrer"
-                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0 c-anim-child c-anim-left c-anim-stagger-2"
+                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
                 />
-                <div className="pb-1 min-w-0 c-anim-child c-anim-right c-anim-stagger-3">
+                <div className="pb-1 min-w-0">
                   <p className="text-[10px] font-mono text-[#D4AF6A]">THE GROOM</p>
                   <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
                     {c.groomFullName || c.groomName}
@@ -1206,16 +1233,21 @@ export const CarouselPhotoExperience: React.FC<{
                     </a>
                   )}
                 </div>
-              </div>
+              </ScrollRevealItem>
 
-              <div className="flex items-end gap-4 flex-row-reverse text-right">
+              <ScrollRevealItem
+                baseClass="c-anim c-anim-right"
+                visibleClass="c-anim-in"
+                batchStepMs={340}
+                className="flex items-end gap-4 flex-row-reverse text-right"
+              >
                 <img
                   src={bridePhoto}
                   alt={c.brideName}
                   referrerPolicy="no-referrer"
-                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0 c-anim-child c-anim-right c-anim-stagger-2"
+                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
                 />
-                <div className="pb-1 min-w-0 c-anim-child c-anim-left c-anim-stagger-3">
+                <div className="pb-1 min-w-0">
                   <p className="text-[10px] font-mono text-[#D4AF6A]">THE BRIDE</p>
                   <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
                     {c.brideFullName || c.brideName}
@@ -1233,24 +1265,30 @@ export const CarouselPhotoExperience: React.FC<{
                     </a>
                   )}
                 </div>
-              </div>
-            </RevealSection>
+              </ScrollRevealItem>
+            </section>
 
             {/* Double-Feature Screening Plates (Smoked Glass) */}
-            <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="space-y-4">
-              <div className="border-t border-[#D4AF6A]/35 pt-4 c-anim-child c-anim-down c-anim-stagger-1">
+            <section id="sec-events" className="space-y-4">
+              <ScrollRevealItem
+                baseClass="c-anim c-anim-down"
+                visibleClass="c-anim-in"
+                batchStepMs={180}
+                className="border-t border-[#D4AF6A]/35 pt-4"
+              >
                 <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">SCREENING SCHEDULE</p>
                 <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Jadwal Acara</h2>
-              </div>
+              </ScrollRevealItem>
               {[
                 { reel: 'REEL 01', title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 WIB', venue: c.ceremonyVenue || 'Masjid Utama', addr: c.ceremonyAddress },
                 { reel: 'REEL 02', title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '19.00 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Grand Ballroom', addr: c.receptionAddress },
               ].map((ev, idx) => (
-                <div
+                <ScrollRevealItem
                   key={ev.reel}
-                  className={`p-5 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md space-y-1.5 c-anim-child ${
-                    idx % 2 === 0 ? 'c-anim-left c-anim-stagger-2' : 'c-anim-right c-anim-stagger-3'
-                  }`}
+                  baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={300}
+                  className="p-5 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md space-y-1.5"
                 >
                   <p className="text-[10px] font-mono text-[#D4AF6A] tracking-widest">{ev.reel}</p>
                   <h3 className="text-2xl" style={{ fontFamily: pack.displayFont }}>{ev.title}</h3>
@@ -1261,76 +1299,101 @@ export const CarouselPhotoExperience: React.FC<{
                     <MapPin className="w-3.5 h-3.5 text-[#D4AF6A]" /> {ev.venue}
                   </p>
                   {ev.addr && <p className="text-[11px] text-white/60">{ev.addr}</p>}
-                </div>
+                </ScrollRevealItem>
               ))}
               {mapsUrl && (
-                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A] underline underline-offset-4 c-anim-child c-anim-zoom c-anim-stagger-4">
-                  <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi <ArrowUpRight className="w-3.5 h-3.5" />
-                </a>
+                <ScrollRevealItem baseClass="c-anim c-anim-zoom" visibleClass="c-anim-in" batchStepMs={200}>
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A] underline underline-offset-4">
+                    <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi <ArrowUpRight className="w-3.5 h-3.5" />
+                  </a>
+                </ScrollRevealItem>
               )}
-            </RevealSection>
+            </section>
 
             {/* Scene-by-Scene Script */}
-            <RevealSection animClass={pack.sectionAnimClass} className="space-y-4">
-              <div className="border-t border-[#D4AF6A]/35 pt-4 c-anim-child c-anim-left c-anim-stagger-1">
+            <section className="space-y-4">
+              <ScrollRevealItem
+                baseClass="c-anim c-anim-left"
+                visibleClass="c-anim-in"
+                batchStepMs={180}
+                className="border-t border-[#D4AF6A]/35 pt-4"
+              >
                 <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STORYBOARD</p>
                 <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Alur Kisah</h2>
-              </div>
+              </ScrollRevealItem>
               <div className="space-y-3 border-l border-[#D4AF6A]/40 pl-4">
                 {storyItems.map((s, idx) => (
-                  <div
+                  <ScrollRevealItem
                     key={s.id || idx}
-                    className={`bg-black/45 backdrop-blur-sm p-3.5 border border-white/10 c-anim-child ${
-                      idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
-                    } c-anim-stagger-${Math.min(idx + 2, 6)}`}
+                    baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                    visibleClass="c-anim-in"
+                    batchStepMs={220}
+                    className="bg-black/45 backdrop-blur-sm p-3.5 border border-white/10"
                   >
                     <p className="text-[10px] font-mono text-[#D4AF6A]">SCENE 0{idx + 1} · {s.year}</p>
                     <h3 className="text-lg mt-0.5" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
                     <p className="text-xs text-white/75 mt-1 leading-relaxed">{s.description}</p>
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
-            </RevealSection>
+            </section>
 
             {/* Contact Sheet Horizontal Gallery */}
-            <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-3">
-              <div className="border-t border-[#D4AF6A]/35 pt-4 flex items-center justify-between c-anim-child c-anim-down c-anim-stagger-1">
+            <section id="sec-gallery" className="space-y-3">
+              <ScrollRevealItem
+                baseClass="c-anim c-anim-down"
+                visibleClass="c-anim-in"
+                batchStepMs={180}
+                className="border-t border-[#D4AF6A]/35 pt-4 flex items-center justify-between"
+              >
                 <div>
                   <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">CONTACT SHEET</p>
                   <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Galeri Film</h2>
                 </div>
                 <span className="text-[11px] text-white/60">Geser →</span>
-              </div>
+              </ScrollRevealItem>
               <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
                 {slides.map((src, i) => (
-                  <button
+                  <ScrollRevealItem
                     key={`cs-${i}`}
-                    type="button"
-                    onClick={() => setLightboxIdx(i)}
-                    className={`shrink-0 w-52 space-y-1.5 text-left c-anim-child ${
-                      i % 2 === 0 ? 'c-anim-clip' : 'c-anim-zoom'
-                    } c-anim-stagger-${Math.min(i + 1, 6)}`}
+                    baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-clip' : 'c-anim-zoom'}`}
+                    visibleClass="c-anim-in"
+                    batchStepMs={140}
+                    className="shrink-0 w-52"
                   >
-                    <div className="w-52 h-64 overflow-hidden border border-[#D4AF6A]/35 bg-black">
-                      <img src={src} alt={`Frame ${i + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-                    </div>
-                    <p className="text-[10px] font-mono text-[#D4AF6A]">FRAME #{String(i + 1).padStart(2, '0')}</p>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIdx(i)}
+                      className="w-52 space-y-1.5 text-left"
+                    >
+                      <div className="w-52 h-64 overflow-hidden border border-[#D4AF6A]/35 bg-black">
+                        <img src={src} alt={`Frame ${i + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                      </div>
+                      <p className="text-[10px] font-mono text-[#D4AF6A]">FRAME #{String(i + 1).padStart(2, '0')}</p>
+                    </button>
+                  </ScrollRevealItem>
                 ))}
               </div>
-            </RevealSection>
+            </section>
 
             {/* Digital Gift */}
             {giftList.length > 0 && (
-              <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A] c-anim-child c-anim-down c-anim-stagger-1">TANDA KASIH</p>
-                {giftNote && <p className="text-xs text-white/75 leading-relaxed c-anim-child c-anim-up c-anim-stagger-2">{giftNote}</p>}
+              <section className="space-y-3">
+                <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                  <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">TANDA KASIH</p>
+                </ScrollRevealItem>
+                {giftNote && (
+                  <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={180}>
+                    <p className="text-xs text-white/75 leading-relaxed">{giftNote}</p>
+                  </ScrollRevealItem>
+                )}
                 {giftList.map((acc, i) => (
-                  <div
+                  <ScrollRevealItem
                     key={i}
-                    className={`p-4 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md flex items-center justify-between gap-2 c-anim-child ${
-                      i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'
-                    } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                    baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'}`}
+                    visibleClass="c-anim-in"
+                    batchStepMs={220}
+                    className="p-4 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md flex items-center justify-between gap-2"
                   >
                     <div>
                       <p className="text-xs text-[#D4AF6A] font-semibold">{acc.bankName}</p>
@@ -1340,9 +1403,9 @@ export const CarouselPhotoExperience: React.FC<{
                     <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#D4AF6A] text-[#14110E] shrink-0">
                       {copiedAccount === String(i) ? 'Tersalin' : 'Salin'}
                     </button>
-                  </div>
+                  </ScrollRevealItem>
                 ))}
-              </RevealSection>
+              </section>
             )}
 
             <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="space-y-4">
@@ -1461,17 +1524,27 @@ export const CarouselPhotoExperience: React.FC<{
         </RevealSection>
 
         {/* Asymmetric 7/5 Magazine Split Profiles */}
-        <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="px-5 space-y-10 pb-10">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
+        <section id="sec-couple" className="px-5 space-y-10 pb-10">
+          <ScrollRevealItem
+            baseClass="c-anim c-anim-left"
+            visibleClass="c-anim-in"
+            batchStepMs={180}
+            className="flex items-baseline justify-between border-b border-[#141416] pb-2"
+          >
             <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Feature Couple</h2>
             <span className="text-xs font-mono text-[#C23B32]">01</span>
-          </div>
+          </ScrollRevealItem>
 
-          <div className="grid grid-cols-12 gap-4 items-end">
-            <div className="col-span-7 overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-clip c-anim-stagger-2">
+          <ScrollRevealItem
+            baseClass="c-anim c-anim-left"
+            visibleClass="c-anim-in"
+            batchStepMs={340}
+            className="grid grid-cols-12 gap-4 items-end"
+          >
+            <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
               <img src={groomPhoto} alt={c.groomName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
             </div>
-            <div className="col-span-5 space-y-1.5 c-anim-child c-anim-right c-anim-stagger-3">
+            <div className="col-span-5 space-y-1.5">
               <p className="text-[10px] font-mono text-[#C23B32]">GROOM</p>
               <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomFullName || c.groomName}</h3>
               {groomBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{groomBio}</p>}
@@ -1482,10 +1555,15 @@ export const CarouselPhotoExperience: React.FC<{
                 </a>
               )}
             </div>
-          </div>
+          </ScrollRevealItem>
 
-          <div className="grid grid-cols-12 gap-4 items-end">
-            <div className="col-span-5 space-y-1.5 text-right c-anim-child c-anim-left c-anim-stagger-2">
+          <ScrollRevealItem
+            baseClass="c-anim c-anim-right"
+            visibleClass="c-anim-in"
+            batchStepMs={340}
+            className="grid grid-cols-12 gap-4 items-end"
+          >
+            <div className="col-span-5 space-y-1.5 text-right">
               <p className="text-[10px] font-mono text-[#C23B32]">BRIDE</p>
               <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.brideFullName || c.brideName}</h3>
               {brideBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{brideBio}</p>}
@@ -1496,11 +1574,11 @@ export const CarouselPhotoExperience: React.FC<{
                 </a>
               )}
             </div>
-            <div className="col-span-7 overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-clip c-anim-stagger-3">
+            <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
               <img src={bridePhoto} alt={c.brideName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
             </div>
-          </div>
-        </RevealSection>
+          </ScrollRevealItem>
+        </section>
 
         {/* Full-Bleed Sticky Locked-Photo Interlude */}
         <div className="relative my-6">
@@ -1534,21 +1612,27 @@ export const CarouselPhotoExperience: React.FC<{
         </div>
 
         {/* Numbered Ledger Schedule (No card boxes!) */}
-        <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="px-5 py-8 space-y-5">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
+        <section id="sec-events" className="px-5 py-8 space-y-5">
+          <ScrollRevealItem
+            baseClass="c-anim c-anim-left"
+            visibleClass="c-anim-in"
+            batchStepMs={180}
+            className="flex items-baseline justify-between border-b border-[#141416] pb-2"
+          >
             <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>The Itinerary</h2>
             <span className="text-xs font-mono text-[#C23B32]">02</span>
-          </div>
+          </ScrollRevealItem>
           <div className="divide-y divide-[#DEDEE2]">
             {[
               { no: '01', title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 – 10.00 WIB', venue: c.ceremonyVenue || 'Kediaman Mempelai', addr: c.ceremonyAddress },
               { no: '02', title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '11.00 – 14.00 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Main Hall', addr: c.receptionAddress },
             ].map((ev, idx) => (
-              <div
+              <ScrollRevealItem
                 key={ev.no}
-                className={`py-5 grid grid-cols-12 gap-3 items-start c-anim-child ${
-                  idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
-                } c-anim-stagger-${idx + 2}`}
+                baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                visibleClass="c-anim-in"
+                batchStepMs={300}
+                className="py-5 grid grid-cols-12 gap-3 items-start"
               >
                 <span className="col-span-2 text-2xl font-mono text-[#C23B32]">{ev.no}</span>
                 <div className="col-span-10 space-y-1">
@@ -1557,74 +1641,122 @@ export const CarouselPhotoExperience: React.FC<{
                   <p className="text-xs font-medium text-[#141416]">{ev.venue}</p>
                   {ev.addr && <p className="text-[11px] text-[#606068]">{ev.addr}</p>}
                 </div>
-              </div>
+              </ScrollRevealItem>
             ))}
           </div>
           {mapsUrl && (
-            <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C23B32] border-b border-[#C23B32] pb-0.5 c-anim-child c-anim-up c-anim-stagger-4">
-              Buka Google Maps <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
+            <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={200}>
+              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C23B32] border-b border-[#C23B32] pb-0.5">
+                Buka Google Maps <ArrowUpRight className="w-3.5 h-3.5" />
+              </a>
+            </ScrollRevealItem>
           )}
-        </RevealSection>
+        </section>
 
         {/* Love Story Magazine Ledger */}
-        <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-6 space-y-4">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
+        <section className="px-5 py-6 space-y-4">
+          <ScrollRevealItem
+            baseClass="c-anim c-anim-left"
+            visibleClass="c-anim-in"
+            batchStepMs={180}
+            className="flex items-baseline justify-between border-b border-[#141416] pb-2"
+          >
             <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Our Story</h2>
             <span className="text-xs font-mono text-[#C23B32]">02B</span>
-          </div>
+          </ScrollRevealItem>
           <div className="divide-y divide-[#DEDEE2]">
             {storyItems.map((s, idx) => (
-              <div
+              <ScrollRevealItem
                 key={s.id || idx}
-                className={`py-4 grid grid-cols-12 gap-3 items-baseline c-anim-child ${
-                  idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
-                } c-anim-stagger-${Math.min(idx + 2, 5)}`}
+                baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                visibleClass="c-anim-in"
+                batchStepMs={220}
+                className="py-4 grid grid-cols-12 gap-3 items-baseline"
               >
                 <span className="col-span-3 text-xs font-mono text-[#C23B32]">{s.year}</span>
                 <div className="col-span-9 space-y-1">
                   <h3 className="text-xl font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
                   <p className="text-xs text-[#606068] leading-relaxed">{s.description}</p>
                 </div>
-              </div>
+              </ScrollRevealItem>
             ))}
           </div>
-        </RevealSection>
+        </section>
 
         {/* Lookbook Peek Spread Gallery */}
-        <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="px-5 py-6 space-y-4">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
+        <section id="sec-gallery" className="px-5 py-6 space-y-4">
+          <ScrollRevealItem
+            baseClass="c-anim c-anim-left"
+            visibleClass="c-anim-in"
+            batchStepMs={180}
+            className="flex items-baseline justify-between border-b border-[#141416] pb-2"
+          >
             <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Lookbook</h2>
             <span className="text-xs font-mono text-[#C23B32]">03</span>
-          </div>
+          </ScrollRevealItem>
           <div className="grid grid-cols-12 gap-2">
-            <button type="button" onClick={() => setLightboxIdx(0)} className="col-span-8 row-span-2 overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-clip c-anim-stagger-2">
-              <img src={slides[0]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-            </button>
-            <button type="button" onClick={() => setLightboxIdx(1)} className="col-span-4 aspect-[3/4] overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-right c-anim-stagger-3">
-              <img src={slides[1 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-            </button>
-            <button type="button" onClick={() => setLightboxIdx(2)} className="col-span-4 aspect-[3/4] overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-up c-anim-stagger-4">
-              <img src={slides[2 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-            </button>
-            {slides[3] && (
-              <button type="button" onClick={() => setLightboxIdx(3)} className="col-span-12 aspect-[16/10] overflow-hidden bg-[#EAEAEF] c-anim-child c-anim-zoom c-anim-stagger-5">
-                <img src={slides[3]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-center" />
+            <ScrollRevealItem
+              baseClass="c-anim c-anim-clip"
+              visibleClass="c-anim-in"
+              batchStepMs={160}
+              className="col-span-8 row-span-2"
+            >
+              <button type="button" onClick={() => setLightboxIdx(0)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
+                <img src={slides[0]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
               </button>
+            </ScrollRevealItem>
+            <ScrollRevealItem
+              baseClass="c-anim c-anim-right"
+              visibleClass="c-anim-in"
+              batchStepMs={160}
+              className="col-span-4 aspect-[3/4]"
+            >
+              <button type="button" onClick={() => setLightboxIdx(1)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
+                <img src={slides[1 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+              </button>
+            </ScrollRevealItem>
+            <ScrollRevealItem
+              baseClass="c-anim c-anim-up"
+              visibleClass="c-anim-in"
+              batchStepMs={160}
+              className="col-span-4 aspect-[3/4]"
+            >
+              <button type="button" onClick={() => setLightboxIdx(2)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
+                <img src={slides[2 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+              </button>
+            </ScrollRevealItem>
+            {slides[3] && (
+              <ScrollRevealItem
+                baseClass="c-anim c-anim-zoom"
+                visibleClass="c-anim-in"
+                batchStepMs={160}
+                className="col-span-12 aspect-[16/10]"
+              >
+                <button type="button" onClick={() => setLightboxIdx(3)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
+                  <img src={slides[3]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-center" />
+                </button>
+              </ScrollRevealItem>
             )}
           </div>
-        </RevealSection>
+        </section>
 
         {giftList.length > 0 && (
-          <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-4 space-y-3">
-            <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em] c-anim-child c-anim-down c-anim-stagger-1">WEDDING GIFT</p>
-            {giftNote && <p className="text-xs text-[#606068] leading-relaxed c-anim-child c-anim-up c-anim-stagger-2">{giftNote}</p>}
+          <section className="px-5 py-4 space-y-3">
+            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+              <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em]">WEDDING GIFT</p>
+            </ScrollRevealItem>
+            {giftNote && (
+              <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={180}>
+                <p className="text-xs text-[#606068] leading-relaxed">{giftNote}</p>
+              </ScrollRevealItem>
+            )}
             {giftList.map((acc, i) => (
-              <div
+              <ScrollRevealItem
                 key={i}
-                className={`border-y border-[#DEDEE2] py-3.5 flex items-center justify-between c-anim-child ${
-                  i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'
-                } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'}`}
+                visibleClass="c-anim-in"
+                batchStepMs={220}
+                className="border-y border-[#DEDEE2] py-3.5 flex items-center justify-between"
               >
                 <div>
                   <p className="text-xs font-semibold">{acc.bankName} · {acc.accountHolder}</p>
@@ -1633,9 +1765,9 @@ export const CarouselPhotoExperience: React.FC<{
                 <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="text-xs font-semibold text-[#C23B32]">
                   {copiedAccount === String(i) ? 'Disalin' : 'Salin'}
                 </button>
-              </div>
+              </ScrollRevealItem>
             ))}
-          </RevealSection>
+          </section>
         )}
 
         <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="px-5 py-8 space-y-4">
@@ -1747,19 +1879,27 @@ export const CarouselPhotoExperience: React.FC<{
           </RevealSection>
 
           {/* Open Journal Couple Spread */}
-          <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-6">
-            <h2 className="text-center text-3xl font-semibold c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Cerita Berdua</h2>
+          <section id="sec-couple" className="space-y-6">
+            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+              <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Cerita Berdua</h2>
+            </ScrollRevealItem>
             {[
               { role: 'Mempelai Pria', photo: groomPhoto, name: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg, rot: '-2.5deg' },
               { role: 'Mempelai Wanita', photo: bridePhoto, name: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg, rot: '2.5deg' },
             ].map((p, i) => (
-              <div key={i} className={`flex items-center gap-4 ${i === 1 ? 'flex-row-reverse text-right' : ''}`}>
-                <div className={`c-anim-child ${i === 0 ? 'c-anim-left' : 'c-anim-right'} c-anim-stagger-2 shrink-0`}>
+              <ScrollRevealItem
+                key={i}
+                baseClass={`c-anim ${i === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                visibleClass="c-anim-in"
+                batchStepMs={340}
+                className={`flex items-center gap-4 ${i === 1 ? 'flex-row-reverse text-right' : ''}`}
+              >
+                <div className="shrink-0">
                   <div className="w-32 bg-[#FFFDF8] p-2 pb-5 shadow-md border border-[#E5DCCD]" style={{ transform: `rotate(${p.rot})` }}>
                     <img src={p.photo} alt={p.name} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
                   </div>
                 </div>
-                <div className={`min-w-0 space-y-1 c-anim-child ${i === 0 ? 'c-anim-right' : 'c-anim-left'} c-anim-stagger-3`}>
+                <div className="min-w-0 space-y-1">
                   <p className="text-[10px] font-mono uppercase text-[#A65E46]">{p.role}</p>
                   <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: pack.displayFont }}>{p.name}</h3>
                   {p.bio && <p className="text-xs text-[#4E4237] leading-relaxed">{p.bio}</p>}
@@ -1770,67 +1910,77 @@ export const CarouselPhotoExperience: React.FC<{
                     </a>
                   )}
                 </div>
-              </div>
+              </ScrollRevealItem>
             ))}
-          </RevealSection>
+          </section>
 
           {/* Boarding-Pass Event Ticket */}
-          <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="space-y-4">
-            <div className="bg-[#FFFDF8] border border-[#DDD3C2] rounded-2xl shadow-md overflow-hidden c-anim-child c-anim-tilt c-anim-stagger-1">
+          <section id="sec-events" className="space-y-4">
+            <div className="bg-[#FFFDF8] border border-[#DDD3C2] rounded-2xl shadow-md overflow-hidden">
               <div className="bg-[#A65E46] text-white px-5 py-3 flex items-center justify-between text-xs font-semibold">
                 <span>UNDANGAN PERJALANAN BARU</span>
                 <span className="font-mono">RSVP</span>
               </div>
               <div className="p-5 space-y-4">
-                <div className="c-anim-child c-anim-left c-anim-stagger-2">
+                <ScrollRevealItem baseClass="c-anim c-anim-left" visibleClass="c-anim-in" batchStepMs={300}>
                   <p className="text-[10px] font-mono text-[#A65E46] uppercase">{ceremonyTitle}</p>
                   <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.ceremonyDate)} · {c.ceremonyTime || '08.00 WIB'}</p>
                   <p className="text-xs text-[#6E6155] font-medium">{c.ceremonyVenue || 'Taman Utama'}</p>
                   {c.ceremonyAddress && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.ceremonyAddress}</p>}
-                </div>
-                <div className="border-t border-dashed border-[#CBBBA3] c-anim-child c-anim-draw-x c-anim-stagger-3" />
-                <div className="c-anim-child c-anim-right c-anim-stagger-3">
+                </ScrollRevealItem>
+                <div className="border-t border-dashed border-[#CBBBA3]" />
+                <ScrollRevealItem baseClass="c-anim c-anim-right" visibleClass="c-anim-in" batchStepMs={300}>
                   <p className="text-[10px] font-mono text-[#A65E46] uppercase">{receptionTitle}</p>
                   <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.receptionDate || c.ceremonyDate)} · {c.receptionTime || '11.00 WIB'}</p>
                   <p className="text-xs text-[#6E6155] font-medium">{c.receptionVenue || c.ceremonyVenue || 'Pendopo Garden'}</p>
                   {c.receptionAddress && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.receptionAddress}</p>}
-                </div>
+                </ScrollRevealItem>
                 {mapsUrl && (
-                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-xl bg-[#2C241E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 c-anim-child c-anim-up c-anim-stagger-4">
-                    <MapPin className="w-3.5 h-3.5" /> Lihat Lokasi di Peta
-                  </a>
+                  <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={200}>
+                    <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-xl bg-[#2C241E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5" /> Lihat Lokasi di Peta
+                    </a>
+                  </ScrollRevealItem>
                 )}
               </div>
             </div>
-          </RevealSection>
+          </section>
 
           {/* Travel Journal Love Story */}
-          <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-            <h2 className="text-center text-3xl font-semibold c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Catatan Perjalanan</h2>
+          <section className="space-y-3">
+            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+              <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Catatan Perjalanan</h2>
+            </ScrollRevealItem>
             <div className="space-y-3">
               {storyItems.map((s, i) => (
-                <div
+                <ScrollRevealItem
                   key={s.id || i}
-                  className={`c-anim-child ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-right'} c-anim-stagger-${Math.min(i + 2, 5)}`}
+                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={220}
                 >
                   <div className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] p-4 rounded-xl" style={{ transform: `rotate(${i % 2 === 0 ? '-0.8deg' : '0.8deg'})` }}>
                     <p className="text-[10px] font-mono text-[#A65E46]">{s.year}</p>
                     <h3 className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
                     <p className="text-xs text-[#6E6155] mt-1 leading-relaxed">{s.description}</p>
                   </div>
-                </div>
+                </ScrollRevealItem>
               ))}
             </div>
-          </RevealSection>
+          </section>
 
           {/* Corkboard Polaroid Gallery */}
-          <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-4">
-            <h2 className="text-center text-3xl font-semibold c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Papan Kenangan</h2>
+          <section id="sec-gallery" className="space-y-4">
+            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+              <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Papan Kenangan</h2>
+            </ScrollRevealItem>
             <div className="grid grid-cols-2 gap-3.5">
               {slides.map((src, i) => (
-                <div
+                <ScrollRevealItem
                   key={i}
-                  className={`c-anim-child ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-zoom'} c-anim-stagger-${Math.min((i % 4) + 1, 5)}`}
+                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-zoom'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={170}
                 >
                   <button
                     type="button"
@@ -1840,20 +1990,25 @@ export const CarouselPhotoExperience: React.FC<{
                   >
                     <img src={src} alt="" referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
                   </button>
-                </div>
+                </ScrollRevealItem>
               ))}
             </div>
-          </RevealSection>
+          </section>
 
           {giftList.length > 0 && (
-            <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-              {giftNote && <p className="text-xs text-center text-[#6E6155] leading-relaxed c-anim-child c-anim-down c-anim-stagger-1">{giftNote}</p>}
+            <section className="space-y-3">
+              {giftNote && (
+                <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                  <p className="text-xs text-center text-[#6E6155] leading-relaxed">{giftNote}</p>
+                </ScrollRevealItem>
+              )}
               {giftList.map((acc, i) => (
-                <div
+                <ScrollRevealItem
                   key={i}
-                  className={`p-4 bg-[#FFFDF8] border border-dashed border-[#CBBBA3] rounded-xl flex items-center justify-between c-anim-child ${
-                    i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'
-                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={220}
+                  className="p-4 bg-[#FFFDF8] border border-dashed border-[#CBBBA3] rounded-xl flex items-center justify-between"
                 >
                   <div>
                     <p className="text-xs font-semibold text-[#A65E46]">{acc.bankName}</p>
@@ -1863,9 +2018,9 @@ export const CarouselPhotoExperience: React.FC<{
                   <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="px-3 py-1.5 rounded-full bg-[#A65E46] text-white text-xs font-semibold">
                     {copiedAccount === String(i) ? 'Disalin' : 'Salin'}
                   </button>
-                </div>
+                </ScrollRevealItem>
               ))}
-            </RevealSection>
+            </section>
           )}
 
           <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
@@ -1969,22 +2124,28 @@ export const CarouselPhotoExperience: React.FC<{
           </RevealSection>
 
           {/* Overlapping 3D Glass Couple Cards */}
-          <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-8 pt-4">
-            <div className="text-center space-y-2">
-              <h2 className="text-3xl c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>The Couple</h2>
-              <p className="text-xs italic text-[#C5DDE1] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-2">&ldquo;{quoteText}&rdquo;</p>
-              {quoteSource && <p className="text-[10px] font-mono text-[#8FD0C7] uppercase c-anim-child c-anim-up c-anim-stagger-3">— {quoteSource}</p>}
-            </div>
+          <section id="sec-couple" className="space-y-8 pt-4">
+            <ScrollRevealItem
+              baseClass="c-anim c-anim-down"
+              visibleClass="c-anim-in"
+              batchStepMs={160}
+              className="text-center space-y-2"
+            >
+              <h2 className="text-3xl" style={{ fontFamily: pack.displayFont }}>The Couple</h2>
+              <p className="text-xs italic text-[#C5DDE1] max-w-xs mx-auto leading-relaxed">&ldquo;{quoteText}&rdquo;</p>
+              {quoteSource && <p className="text-[10px] font-mono text-[#8FD0C7] uppercase">— {quoteSource}</p>}
+            </ScrollRevealItem>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-12 sm:gap-3.5 pt-8">
               {[
                 { role: 'The Groom', photo: groomPhoto, name: c.groomName, full: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg },
                 { role: 'The Bride', photo: bridePhoto, name: c.brideName, full: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg },
               ].map((p, idx) => (
-                <div
+                <ScrollRevealItem
                   key={p.role}
-                  className={`relative pt-14 pb-5 px-4 text-center rounded-2xl bg-[#14272E]/75 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5 c-anim-child ${
-                    idx === 0 ? 'c-anim-left' : 'c-anim-right'
-                  } c-anim-stagger-${idx + 2}`}
+                  baseClass={`c-anim ${idx === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={340}
+                  className="relative pt-14 pb-5 px-4 text-center rounded-2xl bg-[#14272E]/75 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5"
                 >
                   <img
                     src={p.photo}
@@ -2001,83 +2162,103 @@ export const CarouselPhotoExperience: React.FC<{
                       <Instagram className="w-3 h-3" /> {p.ig.handle}
                     </a>
                   )}
-                </div>
+                </ScrollRevealItem>
               ))}
             </div>
-          </RevealSection>
+          </section>
 
           {/* Split Glass Bento Events */}
-          <RevealSection id="sec-events" animClass={pack.sectionAnimClass} className="grid grid-cols-1 gap-3">
+          <section id="sec-events" className="grid grid-cols-1 gap-3">
             {[
               { title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 WIB', venue: c.ceremonyVenue || 'Glasshouse Hall', addr: c.ceremonyAddress },
               { title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '18.30 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Sky Pavilion', addr: c.receptionAddress },
             ].map((ev, idx) => (
-              <div
+              <ScrollRevealItem
                 key={ev.title}
-                className={`p-5 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5 c-anim-child ${
-                  idx === 0 ? 'c-anim-left' : 'c-anim-right'
-                } c-anim-stagger-${idx + 1}`}
+                baseClass={`c-anim ${idx === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                visibleClass="c-anim-in"
+                batchStepMs={300}
+                className="p-5 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5"
               >
                 <p className="text-[11px] font-medium text-[#8FD0C7]">{ev.title}</p>
                 <p className="text-xl" style={{ fontFamily: pack.displayFont }}>{ev.date}</p>
                 <p className="text-xs text-[#EBF5F7]/85">{ev.time} · {ev.venue}</p>
                 {ev.addr && <p className="text-[11px] text-[#9FC0C6]">{ev.addr}</p>}
-              </div>
+              </ScrollRevealItem>
             ))}
             {mapsUrl && (
-              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="py-2.5 rounded-full bg-[#8FD0C7] text-[#0D1B20] text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5 c-anim-child c-anim-up c-anim-stagger-3">
-                <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi
-              </a>
+              <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={200}>
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-full bg-[#8FD0C7] text-[#0D1B20] text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi
+                </a>
+              </ScrollRevealItem>
             )}
-          </RevealSection>
+          </section>
 
           {/* Glass Timeline Love Story */}
-          <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-            <h2 className="text-center text-3xl c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Our Timeline</h2>
+          <section className="space-y-3">
+            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+              <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Our Timeline</h2>
+            </ScrollRevealItem>
             <div className="space-y-2.5">
               {storyItems.map((s, i) => (
-                <div
+                <ScrollRevealItem
                   key={s.id || i}
-                  className={`p-4 rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/24 flex gap-3 items-start c-anim-child ${
-                    i % 2 === 0 ? 'c-anim-tilt' : 'c-anim-right'
-                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-tilt' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={220}
+                  className="p-4 rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/24 flex gap-3 items-start"
                 >
                   <span className="text-xs font-mono text-[#8FD0C7] shrink-0 pt-0.5">{s.year}</span>
                   <div>
                     <h3 className="text-base font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
                     <p className="text-xs text-[#C5DDE1] leading-relaxed mt-0.5">{s.description}</p>
                   </div>
-                </div>
+                </ScrollRevealItem>
               ))}
             </div>
-          </RevealSection>
+          </section>
 
           {/* Gallery Strip */}
-          <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-3">
-            <h2 className="text-center text-3xl c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Gallery</h2>
+          <section id="sec-gallery" className="space-y-3">
+            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+              <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Gallery</h2>
+            </ScrollRevealItem>
             <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
               {slides.map((src, i) => (
-                <button
+                <ScrollRevealItem
                   key={i}
-                  type="button"
-                  onClick={() => setLightboxIdx(i)}
-                  className={`shrink-0 w-44 h-56 rounded-2xl overflow-hidden border border-[#8FD0C7]/35 c-anim-child c-anim-clip c-anim-stagger-${Math.min((i % 4) + 2, 5)}`}
+                  baseClass="c-anim c-anim-clip"
+                  visibleClass="c-anim-in"
+                  batchStepMs={140}
+                  className="shrink-0 w-44 h-56"
                 >
-                  <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIdx(i)}
+                    className="w-44 h-56 rounded-2xl overflow-hidden border border-[#8FD0C7]/35"
+                  >
+                    <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                  </button>
+                </ScrollRevealItem>
               ))}
             </div>
-          </RevealSection>
+          </section>
 
           {giftList.length > 0 && (
-            <RevealSection animClass={pack.sectionAnimClass} className="space-y-2.5">
-              {giftNote && <p className="text-xs text-center text-[#9FC0C6] leading-relaxed c-anim-child c-anim-down c-anim-stagger-1">{giftNote}</p>}
+            <section className="space-y-2.5">
+              {giftNote && (
+                <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                  <p className="text-xs text-center text-[#9FC0C6] leading-relaxed">{giftNote}</p>
+                </ScrollRevealItem>
+              )}
               {giftList.map((acc, i) => (
-                <div
+                <ScrollRevealItem
                   key={i}
-                  className={`p-4 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 flex items-center justify-between c-anim-child ${
-                    i % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
-                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={220}
+                  className="p-4 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 flex items-center justify-between"
                 >
                   <div>
                     <p className="text-xs text-[#8FD0C7] font-semibold">{acc.bankName}</p>
@@ -2087,9 +2268,9 @@ export const CarouselPhotoExperience: React.FC<{
                   <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="px-3 py-1.5 rounded-full bg-[#8FD0C7] text-[#0D1B20] text-xs font-semibold">
                     {copiedAccount === String(i) ? 'Disalin' : 'Salin'}
                   </button>
-                </div>
+                </ScrollRevealItem>
               ))}
-            </RevealSection>
+            </section>
           )}
 
           <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
@@ -2180,18 +2361,21 @@ export const CarouselPhotoExperience: React.FC<{
           </RevealSection>
 
           {/* Symmetrical Side-by-Side Twin Cathedral Arches */}
-          <RevealSection id="sec-couple" animClass={pack.sectionAnimClass} className="space-y-5">
-            <h2 className="text-center text-3xl font-medium c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Mempelai Bahagia</h2>
+          <section id="sec-couple" className="space-y-5">
+            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+              <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Mempelai Bahagia</h2>
+            </ScrollRevealItem>
             <div className="grid grid-cols-2 gap-3.5">
               {[
                 { role: 'Mempelai Pria', photo: groomPhoto, full: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg },
                 { role: 'Mempelai Wanita', photo: bridePhoto, full: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg },
               ].map((p, i) => (
-                <div
+                <ScrollRevealItem
                   key={i}
-                  className={`text-center space-y-2 c-anim-child ${
-                    i === 0 ? 'c-anim-left' : 'c-anim-right'
-                  } c-anim-stagger-${i + 2}`}
+                  baseClass={`c-anim ${i === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={340}
+                  className="text-center space-y-2"
                 >
                   <div className="p-1.5 border border-[#D7D2C6] rounded-t-full rounded-b-xl bg-white">
                     <img src={p.photo} alt={p.full} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top rounded-t-full rounded-b-lg" />
@@ -2205,55 +2389,60 @@ export const CarouselPhotoExperience: React.FC<{
                       <Instagram className="w-3 h-3" /> {p.ig.handle}
                     </a>
                   )}
-                </div>
+                </ScrollRevealItem>
               ))}
             </div>
-          </RevealSection>
+          </section>
 
           {/* Double-Framed Fine-Art Event Plaque */}
-          <RevealSection id="sec-events" animClass={pack.sectionAnimClass}>
-            <div className="p-1.5 border border-[#D7D2C6] bg-white c-anim-child c-anim-tilt c-anim-stagger-1">
+          <section id="sec-events">
+            <div className="p-1.5 border border-[#D7D2C6] bg-white">
               <div className="border border-[#D7D2C6] px-5 py-7 text-center space-y-5">
-                <div className="c-anim-child c-anim-up c-anim-stagger-2">
+                <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={300}>
                   <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{ceremonyTitle}</p>
                   <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.ceremonyDate)}</p>
                   <p className="text-xs text-[#626C63]">{c.ceremonyTime || '08.00 – 10.00 WIB'} · {c.ceremonyVenue || 'Villa Garden'}</p>
                   {c.ceremonyAddress && <p className="text-[11px] text-[#7A837B] mt-1">{c.ceremonyAddress}</p>}
-                </div>
-                <div className="h-[1px] w-16 mx-auto bg-[#D7D2C6] c-anim-child c-anim-draw-x c-anim-stagger-3" />
-                <div className="c-anim-child c-anim-up c-anim-stagger-4">
+                </ScrollRevealItem>
+                <div className="h-[1px] w-16 mx-auto bg-[#D7D2C6]" />
+                <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={300}>
                   <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{receptionTitle}</p>
                   <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.receptionDate || c.ceremonyDate)}</p>
                   <p className="text-xs text-[#626C63]">{c.receptionTime || '11.00 – 14.00 WIB'} · {c.receptionVenue || c.ceremonyVenue || 'Limestone Courtyard'}</p>
                   {c.receptionAddress && <p className="text-[11px] text-[#7A837B] mt-1">{c.receptionAddress}</p>}
-                </div>
+                </ScrollRevealItem>
                 {mapsUrl && (
-                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2B352D] text-[#F6F5F1] text-xs font-semibold c-anim-child c-anim-zoom c-anim-stagger-5">
-                    <MapPin className="w-3.5 h-3.5" /> Petunjuk Lokasi
-                  </a>
+                  <ScrollRevealItem baseClass="c-anim c-anim-zoom" visibleClass="c-anim-in" batchStepMs={200}>
+                    <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2B352D] text-[#F6F5F1] text-xs font-semibold">
+                      <MapPin className="w-3.5 h-3.5" /> Petunjuk Lokasi
+                    </a>
+                  </ScrollRevealItem>
                 )}
               </div>
             </div>
-          </RevealSection>
+          </section>
 
           {/* Double-Line Minimalist Chronology */}
-          <RevealSection animClass={pack.sectionAnimClass} className="space-y-4">
-            <h2 className="text-center text-3xl font-medium c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Kisah Kami</h2>
+          <section className="space-y-4">
+            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+              <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Kisah Kami</h2>
+            </ScrollRevealItem>
             <div className="divide-y divide-[#D7D2C6] border-y border-[#D7D2C6]">
               {storyItems.map((s, i) => (
-                <div
+                <ScrollRevealItem
                   key={s.id || i}
-                  className={`py-4 text-center space-y-1 c-anim-child ${
-                    i % 2 === 0 ? 'c-anim-left' : 'c-anim-right'
-                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={220}
+                  className="py-4 text-center space-y-1"
                 >
                   <p className="text-[10px] font-mono text-[#8B7349]">{s.year}</p>
                   <h3 className="text-lg font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
                   <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed">{s.description}</p>
-                </div>
+                </ScrollRevealItem>
               ))}
             </div>
-          </RevealSection>
+          </section>
 
           {/* Continuous Auto-Scrolling Photo Ribbon Marquee */}
           <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-4 -mx-5 overflow-hidden">
@@ -2273,17 +2462,24 @@ export const CarouselPhotoExperience: React.FC<{
           </RevealSection>
 
           {giftList.length > 0 && (
-            <RevealSection animClass={pack.sectionAnimClass} className="space-y-3">
-              <p className="text-center text-xs italic text-[#8B7349] inline-flex items-center justify-center gap-1.5 w-full c-anim-child c-anim-down c-anim-stagger-1">
-                <Gift className="w-4 h-4" /> Tanda Kasih
-              </p>
-              {giftNote && <p className="text-xs text-center text-[#626C63] leading-relaxed c-anim-child c-anim-up c-anim-stagger-2">{giftNote}</p>}
+            <section className="space-y-3">
+              <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                <p className="text-center text-xs italic text-[#8B7349] inline-flex items-center justify-center gap-1.5 w-full">
+                  <Gift className="w-4 h-4" /> Tanda Kasih
+                </p>
+              </ScrollRevealItem>
+              {giftNote && (
+                <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={180}>
+                  <p className="text-xs text-center text-[#626C63] leading-relaxed">{giftNote}</p>
+                </ScrollRevealItem>
+              )}
               {giftList.map((acc, i) => (
-                <div
+                <ScrollRevealItem
                   key={i}
-                  className={`p-4 border border-[#D7D2C6] bg-white rounded-2xl flex items-center justify-between c-anim-child ${
-                    i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'
-                  } c-anim-stagger-${Math.min(i + 2, 5)}`}
+                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={220}
+                  className="p-4 border border-[#D7D2C6] bg-white rounded-2xl flex items-center justify-between"
                 >
                   <div>
                     <p className="text-xs font-semibold text-[#8B7349]">{acc.bankName}</p>
@@ -2293,9 +2489,9 @@ export const CarouselPhotoExperience: React.FC<{
                   <button type="button" onClick={() => handleCopyAccount(String(i), acc.accountNumber)} className="px-3 py-1.5 rounded-full bg-[#2B352D] text-white text-xs font-semibold">
                     {copiedAccount === String(i) ? 'Disalin' : 'Salin'}
                   </button>
-                </div>
+                </ScrollRevealItem>
               ))}
-            </RevealSection>
+            </section>
           )}
 
           <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>

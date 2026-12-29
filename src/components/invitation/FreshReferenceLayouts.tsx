@@ -3,6 +3,7 @@ import { Calendar, ChevronDown, Clock, Instagram, MailOpen, MapPin, Music, Pause
 import { HeroLayoutVariant, LoveStoryItem, TemplateConfig } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
 import { SafeImage } from './TemplateOrnaments';
+import { ScrollRevealItem } from './ScrollRevealItem';
 
 export type FreshReferenceVariant =
   | 'batak-ulos-ribbon'
@@ -842,60 +843,143 @@ export const FreshReferenceProfiles: React.FC<{
       {variant === 'sage-watercolor-deck' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
           {people.map((person, idx) => (
-            <div
+            <ScrollRevealItem
               key={person.label}
-              className={`bg-white p-3 pb-5 rounded-xl border shadow-sm text-center reveal-child ${
-                idx === 0
-                  ? 'sm:-rotate-2 reveal-child-left reveal-delay-2'
-                  : 'sm:rotate-2 sm:mt-4 reveal-child-right reveal-delay-3'
-              }`}
-              style={{ borderColor: pal.border }}
+              baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+              visibleClass="reveal-item-visible"
+              batchStepMs={340}
+              className={idx === 1 ? 'sm:mt-4' : ''}
             >
-              <div className="aspect-[4/5] w-full overflow-hidden rounded-t-full rounded-b-lg mb-3 reveal-child reveal-child-clip reveal-delay-3">
-                <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-              </div>
-              <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
-                {person.label}
-              </p>
-              <h3 className="text-xl font-semibold mt-0.5" style={{ fontFamily: displayFont, color: pal.text }}>
-                {person.full}
-              </h3>
-              <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
-                {person.bio}
-              </p>
-              {person.ig && (
-                <p className="inline-flex items-center gap-1 text-[11px] mt-2 font-medium" style={{ color: pal.accent }}>
-                  <Instagram className="w-3 h-3" />
-                  <span>{person.ig}</span>
+              <div
+                className={`bg-white p-3 pb-5 rounded-xl border shadow-sm text-center ${
+                  idx === 0 ? 'sm:-rotate-2' : 'sm:rotate-2'
+                }`}
+                style={{ borderColor: pal.border }}
+              >
+                <div className="aspect-[4/5] w-full overflow-hidden rounded-t-full rounded-b-lg mb-3 reveal-child reveal-child-clip reveal-delay-1">
+                  <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                </div>
+                <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
+                  {person.label}
                 </p>
-              )}
-            </div>
+                <h3 className="text-xl font-semibold mt-0.5" style={{ fontFamily: displayFont, color: pal.text }}>
+                  {person.full}
+                </h3>
+                <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
+                  {person.bio}
+                </p>
+                {person.ig && (
+                  <p className="inline-flex items-center gap-1 text-[11px] mt-2 font-medium" style={{ color: pal.accent }}>
+                    <Instagram className="w-3 h-3" />
+                    <span>{person.ig}</span>
+                  </p>
+                )}
+              </div>
+            </ScrollRevealItem>
           ))}
         </div>
       ) : variant === 'noir-aysha-spotlight' ? (
         <div className="space-y-5">
           {people.map((person, idx) => (
-            <div
+            <ScrollRevealItem
               key={person.label}
-              className={`flex items-center gap-4 p-3 rounded-xl border reveal-child ${
-                idx === 1
-                  ? 'flex-row-reverse text-right reveal-child-right reveal-delay-3'
-                  : 'text-left reveal-child-left reveal-delay-2'
-              }`}
-              style={{ backgroundColor: pal.cardBg, borderColor: pal.border }}
+              baseClass={`reveal-item ${idx === 1 ? 'reveal-child-right' : 'reveal-child-left'}`}
+              visibleClass="reveal-item-visible"
+              batchStepMs={340}
             >
-              <div className="w-24 sm:w-28 shrink-0 aspect-[3/4] rounded-t-full rounded-b overflow-hidden border border-[#DFC285]/45 reveal-child reveal-child-zoom reveal-delay-3">
-                <SafeImage
-                  src={person.photo}
-                  alt={person.full}
-                  className="w-full h-full object-cover object-top grayscale-[25%]"
-                />
+              <div
+                className={`flex items-center gap-4 p-3 rounded-xl border ${
+                  idx === 1 ? 'flex-row-reverse text-right' : 'text-left'
+                }`}
+                style={{ backgroundColor: pal.cardBg, borderColor: pal.border }}
+              >
+                <div className="w-24 sm:w-28 shrink-0 aspect-[3/4] rounded-t-full rounded-b overflow-hidden border border-[#DFC285]/45 reveal-child reveal-child-zoom reveal-delay-1">
+                  <SafeImage
+                    src={person.photo}
+                    alt={person.full}
+                    className="w-full h-full object-cover object-top grayscale-[25%]"
+                  />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: pal.accent }}>
+                    0{idx + 1} · {person.label}
+                  </p>
+                  <h3 className="text-2xl font-medium mt-0.5 leading-snug" style={{ fontFamily: displayFont, color: pal.text }}>
+                    {person.full}
+                  </h3>
+                  <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
+                    {person.bio}
+                  </p>
+                  {person.ig && (
+                    <p className="inline-flex items-center gap-1 text-[11px] mt-2" style={{ color: pal.accent }}>
+                      <Instagram className="w-3 h-3" />
+                      <span>{person.ig}</span>
+                    </p>
+                  )}
+                </div>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: pal.accent }}>
-                  0{idx + 1} · {person.label}
+            </ScrollRevealItem>
+          ))}
+        </div>
+      ) : variant === 'batak-ulos-ribbon' ? (
+        <div className="space-y-5">
+          {people.map((person, idx) => (
+            <ScrollRevealItem
+              key={person.label}
+              baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+              visibleClass="reveal-item-visible"
+              batchStepMs={340}
+            >
+              <div
+                className="relative p-5 rounded-xl border-2 text-center"
+                style={{ backgroundColor: pal.cardBg, borderColor: pal.accent }}
+              >
+                <div className="w-28 h-28 mx-auto rounded-full p-1 border border-[#E4BA62] mb-3 reveal-child reveal-child-zoom reveal-delay-1">
+                  <div className="w-full h-full rounded-full overflow-hidden">
+                    <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                  </div>
+                </div>
+                <div className="inline-block px-4 py-1 border-y border-[#E4BA62]/70 mb-2">
+                  <h3 className="text-xl font-semibold" style={{ fontFamily: displayFont, color: pal.text }}>
+                    {person.full}
+                  </h3>
+                </div>
+                <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
+                  {person.label}
                 </p>
-                <h3 className="text-2xl font-medium mt-0.5 leading-snug" style={{ fontFamily: displayFont, color: pal.text }}>
+                <p className="text-[11px] leading-relaxed mt-1.5 max-w-xs mx-auto" style={{ color: pal.muted }}>
+                  {person.bio}
+                </p>
+                {person.ig && (
+                  <p className="inline-flex items-center gap-1 text-[11px] mt-2" style={{ color: pal.accent }}>
+                    <Instagram className="w-3 h-3" />
+                    <span>{person.ig}</span>
+                  </p>
+                )}
+              </div>
+            </ScrollRevealItem>
+          ))}
+        </div>
+      ) : variant === 'ivory-lantern-arch' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {people.map((person, idx) => (
+            <ScrollRevealItem
+              key={person.label}
+              baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+              visibleClass="reveal-item-visible"
+              batchStepMs={340}
+            >
+              <div
+                className="p-4 pt-5 rounded-t-[999px] rounded-b-xl border bg-white text-center shadow-xs h-full"
+                style={{ borderColor: pal.border }}
+              >
+                <div className="w-28 aspect-[4/5] mx-auto rounded-t-[999px] rounded-b-lg overflow-hidden border mb-3 reveal-child reveal-child-zoom reveal-delay-1" style={{ borderColor: pal.accent }}>
+                  <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                </div>
+                <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
+                  {person.label}
+                </p>
+                <h3 className="text-lg font-semibold mt-0.5 leading-snug" style={{ fontFamily: displayFont, color: pal.text }}>
                   {person.full}
                 </h3>
                 <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
@@ -908,84 +992,19 @@ export const FreshReferenceProfiles: React.FC<{
                   </p>
                 )}
               </div>
-            </div>
-          ))}
-        </div>
-      ) : variant === 'batak-ulos-ribbon' ? (
-        <div className="space-y-5">
-          {people.map((person, idx) => (
-            <div
-              key={person.label}
-              className={`relative p-5 rounded-xl border-2 text-center reveal-child ${
-                idx === 0 ? 'reveal-child-left reveal-delay-2' : 'reveal-child-right reveal-delay-3'
-              }`}
-              style={{ backgroundColor: pal.cardBg, borderColor: pal.accent }}
-            >
-              <div className="w-28 h-28 mx-auto rounded-full p-1 border border-[#E4BA62] mb-3 reveal-child reveal-child-zoom reveal-delay-3">
-                <div className="w-full h-full rounded-full overflow-hidden">
-                  <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-                </div>
-              </div>
-              <div className="inline-block px-4 py-1 border-y border-[#E4BA62]/70 mb-2">
-                <h3 className="text-xl font-semibold" style={{ fontFamily: displayFont, color: pal.text }}>
-                  {person.full}
-                </h3>
-              </div>
-              <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
-                {person.label}
-              </p>
-              <p className="text-[11px] leading-relaxed mt-1.5 max-w-xs mx-auto" style={{ color: pal.muted }}>
-                {person.bio}
-              </p>
-              {person.ig && (
-                <p className="inline-flex items-center gap-1 text-[11px] mt-2" style={{ color: pal.accent }}>
-                  <Instagram className="w-3 h-3" />
-                  <span>{person.ig}</span>
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : variant === 'ivory-lantern-arch' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {people.map((person, idx) => (
-            <div
-              key={person.label}
-              className={`p-4 pt-5 rounded-t-[999px] rounded-b-xl border bg-white text-center shadow-xs reveal-child ${
-                idx === 0 ? 'reveal-child-left reveal-delay-2' : 'reveal-child-right reveal-delay-3'
-              }`}
-              style={{ borderColor: pal.border }}
-            >
-              <div className="w-28 aspect-[4/5] mx-auto rounded-t-[999px] rounded-b-lg overflow-hidden border mb-3 reveal-child reveal-child-zoom reveal-delay-3" style={{ borderColor: pal.accent }}>
-                <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-              </div>
-              <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
-                {person.label}
-              </p>
-              <h3 className="text-lg font-semibold mt-0.5 leading-snug" style={{ fontFamily: displayFont, color: pal.text }}>
-                {person.full}
-              </h3>
-              <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
-                {person.bio}
-              </p>
-              {person.ig && (
-                <p className="inline-flex items-center gap-1 text-[11px] mt-2" style={{ color: pal.accent }}>
-                  <Instagram className="w-3 h-3" />
-                  <span>{person.ig}</span>
-                </p>
-              )}
-            </div>
+            </ScrollRevealItem>
           ))}
         </div>
       ) : (
         // phinisi-blush-ribbon
         <div className="space-y-5">
           {people.map((person, idx) => (
-            <div
+            <ScrollRevealItem
               key={person.label}
-              className={`relative reveal-child ${
-                idx === 0 ? 'reveal-child-card-deal reveal-delay-2' : 'reveal-child-tilt reveal-delay-3'
-              }`}
+              baseClass={`reveal-item ${idx === 0 ? 'reveal-child-card-deal' : 'reveal-child-tilt'}`}
+              visibleClass="reveal-item-visible"
+              batchStepMs={340}
+              className="relative"
             >
               <div
                 className="absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-3xl border"
@@ -993,7 +1012,7 @@ export const FreshReferenceProfiles: React.FC<{
                 aria-hidden="true"
               />
               <div className="relative flex items-center gap-4 p-4 rounded-3xl bg-white border border-white shadow-xs">
-                <div className="w-20 h-24 shrink-0 rounded-2xl overflow-hidden border-2 border-[#F5D6DF] reveal-child reveal-child-zoom reveal-delay-3">
+                <div className="w-20 h-24 shrink-0 rounded-2xl overflow-hidden border-2 border-[#F5D6DF] reveal-child reveal-child-zoom reveal-delay-1">
                   <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
                 </div>
                 <div className="text-left min-w-0">
@@ -1014,7 +1033,7 @@ export const FreshReferenceProfiles: React.FC<{
                   )}
                 </div>
               </div>
-            </div>
+            </ScrollRevealItem>
           ))}
         </div>
       )}
@@ -1034,10 +1053,13 @@ export const FreshReferenceCountdown: React.FC<{
       <p className="text-[10px] tracking-[0.28em] uppercase mb-3 reveal-child reveal-child-down reveal-delay-1" style={{ color: pal.accent }}>
         Menuju Hari Bahagia
       </p>
-      <div className={`grid grid-cols-4 reveal-stagger-group ${variant === 'noir-aysha-spotlight' ? 'gap-0 divide-x' : 'gap-2.5'}`} style={variant === 'noir-aysha-spotlight' ? { borderColor: pal.border } : undefined}>
+      <div className={`grid grid-cols-4 ${variant === 'noir-aysha-spotlight' ? 'gap-0 divide-x' : 'gap-2.5'}`} style={variant === 'noir-aysha-spotlight' ? { borderColor: pal.border } : undefined}>
         {units.map((u) => (
-          <div
+          <ScrollRevealItem
             key={u.label}
+            baseClass="reveal-item reveal-child-zoom"
+            visibleClass="reveal-item-visible"
+            batchStepMs={110}
             className={
               variant === 'batak-ulos-ribbon'
                 ? 'py-3 px-1 rounded-lg border-y-2'
@@ -1060,7 +1082,7 @@ export const FreshReferenceCountdown: React.FC<{
             <div className="text-[10px] tracking-[0.14em] uppercase mt-0.5" style={{ color: pal.muted }}>
               {u.label}
             </div>
-          </div>
+          </ScrollRevealItem>
         ))}
       </div>
     </div>
@@ -1186,18 +1208,19 @@ export const FreshReferenceStory: React.FC<{
       </div>
       <div className="space-y-4">
         {stories.map((item, idx) => (
-          <div
+          <ScrollRevealItem
             key={item.id}
-            className={`flex gap-3.5 items-start p-4 rounded-2xl border reveal-child ${
-              idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right'
-            } reveal-delay-${Math.min(idx + 2, 5)}`}
+            baseClass={`reveal-item ${idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+            visibleClass="reveal-item-visible"
+            batchStepMs={220}
+            className="flex gap-3.5 items-start p-4 rounded-2xl border"
             style={{
               backgroundColor: pal.cardBg,
               borderColor: pal.border,
             }}
           >
             <div
-              className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold border reveal-child reveal-child-zoom reveal-delay-3"
+              className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold border reveal-child reveal-child-zoom reveal-delay-1"
               style={{ borderColor: pal.accent, color: pal.accent, fontFamily: displayFont }}
             >
               0{idx + 1}
@@ -1213,7 +1236,7 @@ export const FreshReferenceStory: React.FC<{
                 {item.description}
               </p>
             </div>
-          </div>
+          </ScrollRevealItem>
         ))}
       </div>
     </div>

@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { InvitationDoc, SectionType, TemplateConfig, WishDoc } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
+import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { revealElementWithBatch } from '../../lib/useElementRevealObserver';
 import { FallingPetalsOverlay, SafeImage } from './TemplateOrnaments';
 
 interface KoreanRomanceProps {
@@ -216,6 +218,7 @@ function useKoreanScrollChoreography(
 
     const host = getScrollHost();
     const hostEl = (host as Node)?.nodeType === 1 ? (host as HTMLElement) : null;
+    const batchScope: object = hostEl || root;
     const reduceMotion =
       typeof ownerWin !== 'undefined' &&
       ownerWin.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -226,16 +229,24 @@ function useKoreanScrollChoreography(
 
     const io = new (ownerWin.IntersectionObserver || IntersectionObserver)(
       (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('kr-in');
-          }
+        const hit = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => ({
+            el: entry.target as HTMLElement,
+            top: entry.boundingClientRect.top,
+            left: entry.boundingClientRect.left,
+          }))
+          .sort((a, b) => (Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left));
+
+        hit.forEach(({ el }) => {
+          revealElementWithBatch(el, 'kr-in', batchScope, 210, 4);
+          io.unobserve(el);
         });
       },
       {
         root: hostEl,
-        threshold: 0.08,
-        rootMargin: '0px 0px -10% 0px',
+        threshold: 0.1,
+        rootMargin: '0px 0px -16% 0px',
       }
     );
 
@@ -259,19 +270,26 @@ function useKoreanScrollChoreography(
         return;
       }
       const triggerLine = hostEl
-        ? hostEl.getBoundingClientRect().top + hostEl.clientHeight * 0.88
-        : (ownerWin.innerHeight || 800) * 0.88;
+        ? hostEl.getBoundingClientRect().top + hostEl.clientHeight * 0.78
+        : (ownerWin.innerHeight || 800) * 0.78;
       const nearBottom = hostEl
-        ? hostEl.scrollTop + hostEl.clientHeight >= hostEl.scrollHeight - 48
+        ? hostEl.scrollTop + hostEl.clientHeight >= hostEl.scrollHeight - 40
         : ownerWin.scrollY + (ownerWin.innerHeight || 800) >=
-          ownerDoc.documentElement.scrollHeight - 48;
+          ownerDoc.documentElement.scrollHeight - 40;
 
+      const pending: Array<{ el: HTMLElement; top: number; left: number }> = [];
       els.forEach((el) => {
         if (el.classList.contains('kr-in')) return;
         const rect = el.getBoundingClientRect();
+        if (rect.height === 0 && rect.width === 0) return;
         if (rect.top <= triggerLine || nearBottom) {
-          el.classList.add('kr-in');
+          pending.push({ el, top: rect.top, left: rect.left });
         }
+      });
+
+      pending.sort((a, b) => (Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left));
+      pending.forEach(({ el }) => {
+        revealElementWithBatch(el, 'kr-in', batchScope, 210, 4);
       });
     };
 
@@ -869,7 +887,9 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                   }}
                 >
                   <SafeImage
-                    src={c.groomPhoto || c.coverPhoto || GENERATED_ASSETS.koreanRomanceCover}
+                    src={
+                      resolveCouplePortraits(c, { heroVariant: 'korean-romance', isDark: template.theme.isDark }).groomPhoto
+                    }
                     alt={c.groomFullName || c.groomName}
                     className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
                     style={{ borderRadius: '999px 999px 2px 2px' }}
@@ -954,7 +974,9 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                   }}
                 >
                   <SafeImage
-                    src={c.bridePhoto || c.coverPhoto || GENERATED_ASSETS.koreanRomanceCover}
+                    src={
+                      resolveCouplePortraits(c, { heroVariant: 'korean-romance', isDark: template.theme.isDark }).bridePhoto
+                    }
                     alt={c.brideFullName || c.brideName}
                     className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
                     style={{ borderRadius: '2px 2px 999px 999px' }}

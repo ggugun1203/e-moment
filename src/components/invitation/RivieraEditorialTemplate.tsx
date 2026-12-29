@@ -30,6 +30,7 @@ import {
   generateQrDataUrl,
 } from '../../services/apiClient';
 import { SafeImage } from './TemplateOrnaments';
+import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { useElementRevealObserver } from '../../lib/useElementRevealObserver';
 
 export interface RivieraEditorialProps {
@@ -736,7 +737,9 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               >
                 <div className="aspect-[3/4] overflow-hidden">
                   <SafeImage
-                    src={c.groomPhoto || GENERATED_ASSETS.avatarGroom}
+                    src={
+                      resolveCouplePortraits(c, { heroVariant: 'riviera-editorial', isDark: template.theme.isDark }).groomPhoto
+                    }
                     alt={c.groomFullName || c.groomName}
                     className="w-full h-full object-cover object-top"
                   />
@@ -837,7 +840,9 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               >
                 <div className="aspect-[3/4] overflow-hidden">
                   <SafeImage
-                    src={c.bridePhoto || GENERATED_ASSETS.avatarBride}
+                    src={
+                      resolveCouplePortraits(c, { heroVariant: 'riviera-editorial', isDark: template.theme.isDark }).bridePhoto
+                    }
                     alt={c.brideFullName || c.brideName}
                     className="w-full h-full object-cover object-top"
                   />

@@ -446,8 +446,19 @@
   will-change: transform;
 }
 
-/* Per-element varied entrance animations triggered when parent section enters middle of viewport */
+/* Per-element varied entrance animations triggered when parent section OR independent .reveal-item enters viewport */
+.reveal-item {
+  opacity: 0;
+  will-change: transform, opacity, clip-path, filter;
+  transition:
+    opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .reveal-child,
+.reveal-item .reveal-child,
 .reveal-stagger-group > * {
   opacity: 0;
   will-change: transform, opacity, clip-path;
@@ -531,8 +542,10 @@
   transition-delay: 510ms;
 }
 
-.reveal-block-visible .reveal-child,
-.reveal-block-visible .reveal-stagger-group > * {
+.reveal-block-visible .reveal-child:not(.reveal-item):not(.reveal-item *),
+.reveal-block-visible .reveal-stagger-group > *,
+.reveal-item.reveal-item-visible,
+.reveal-item.reveal-item-visible .reveal-child {
   opacity: 1;
   transform: perspective(900px) rotateX(0deg) rotate(0deg) translate3d(0, 0, 0) scale(1);
   clip-path: inset(0% 0% 0% 0%);
@@ -541,13 +554,16 @@
 
 /* Minimal-clean preset overrides to crisp subtle fade-up on inner elements */
 .reveal-mode-minimal-clean .reveal-child,
+.reveal-mode-minimal-clean .reveal-item,
 .reveal-mode-minimal-clean .reveal-stagger-group > * {
   transform: translate3d(0, 14px, 0);
   filter: none;
   clip-path: none;
 }
 
-.reveal-mode-minimal-clean.reveal-block-visible .reveal-child,
+.reveal-mode-minimal-clean.reveal-block-visible .reveal-child:not(.reveal-item):not(.reveal-item *),
+.reveal-mode-minimal-clean .reveal-item.reveal-item-visible,
+.reveal-mode-minimal-clean .reveal-item.reveal-item-visible .reveal-child,
 .reveal-mode-minimal-clean.reveal-block-visible .reveal-stagger-group > * {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
@@ -746,6 +762,7 @@
     transition: none !important;
   }
   .reveal-block,
+  .reveal-item,
   .reveal-child,
   .reveal-stagger-group > * {
     opacity: 1 !important;
@@ -1989,10 +2006,23 @@
   transition-delay: 470ms;
 }
 
-.em-sunflower-meadow .reveal-block-visible .reveal-child,
+.em-sunflower-meadow .reveal-item,
+.em-seamless-theme .reveal-item {
+  transition:
+    opacity 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.32s cubic-bezier(0.18, 1.18, 0.32, 1),
+    clip-path 1.25s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 1.0s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.em-sunflower-meadow .reveal-block-visible .reveal-child:not(.reveal-item):not(.reveal-item *),
 .em-sunflower-meadow .reveal-block-visible .reveal-stagger-group > *,
-.em-seamless-theme .reveal-block-visible .reveal-child,
-.em-seamless-theme .reveal-block-visible .reveal-stagger-group > * {
+.em-sunflower-meadow .reveal-item.reveal-item-visible,
+.em-sunflower-meadow .reveal-item.reveal-item-visible .reveal-child,
+.em-seamless-theme .reveal-block-visible .reveal-child:not(.reveal-item):not(.reveal-item *),
+.em-seamless-theme .reveal-block-visible .reveal-stagger-group > *,
+.em-seamless-theme .reveal-item.reveal-item-visible,
+.em-seamless-theme .reveal-item.reveal-item-visible .reveal-child {
   opacity: 1;
   transform: perspective(900px) rotateX(0deg) rotate(0deg) translate3d(0, 0, 0) scale(1);
   clip-path: inset(0% 0% 0% 0%);
@@ -2030,6 +2060,7 @@
 .em-capture-freeze .c-anim,
 .em-capture-freeze .c-anim-child,
 .em-capture-freeze .reveal-block,
+.em-capture-freeze .reveal-item,
 .em-capture-freeze .reveal-block-pending,
 .em-capture-freeze .reveal-block-hidden-fade-up,
 .em-capture-freeze .reveal-block-hidden-floral-drift,

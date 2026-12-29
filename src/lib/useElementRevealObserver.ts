@@ -19,6 +19,66 @@ export function findScrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
+interface RevealBatchState {
+  lastAt: number;
+  count: number;
+}
+
+const revealBatchMap = new WeakMap<object, RevealBatchState>();
+
+/**
+ * Tracks elements revealed in the same scroll/observer burst (within ~160ms)
+ * so side-by-side or stacked cards entering simultaneously receive a clean sequential stagger.
+ */
+export function claimRevealBatchDelay(
+  scopeKey: object | null | undefined,
+  stepMs = 240,
+  maxSteps = 4
+): number {
+  const key = scopeKey || revealBatchMap;
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const prev = revealBatchMap.get(key);
+  if (!prev || now - prev.lastAt > 160) {
+    revealBatchMap.set(key, { lastAt: now, count: 1 });
+    return 0;
+  }
+  const slot = Math.min(prev.count, maxSteps);
+  prev.count += 1;
+  prev.lastAt = now;
+  return slot * stepMs;
+}
+
+/**
+ * Applies optional batch stagger + clears the temporary inline delay after completion
+ * so hover/focus transitions stay crisp.
+ */
+export function revealElementWithBatch(
+  el: HTMLElement,
+  activeClass: string,
+  scopeKey: object | null | undefined,
+  stepMs = 220,
+  maxSteps = 4
+): void {
+  if (el.classList.contains(activeClass)) return;
+  const batchDelay = claimRevealBatchDelay(scopeKey, stepMs, maxSteps);
+  if (batchDelay > 0 && !el.dataset.emStaggerApplied) {
+    el.dataset.emStaggerApplied = '1';
+    const doc = el.ownerDocument || document;
+    const win = doc.defaultView || window;
+    const computedDelayStr = win.getComputedStyle(el).transitionDelay || '0s';
+    const firstDelay = computedDelayStr.split(',')[0]?.trim() || '0s';
+    const baseMs = firstDelay.endsWith('ms')
+      ? parseFloat(firstDelay) || 0
+      : (parseFloat(firstDelay) || 0) * 1000;
+    const prevInlineDelay = el.style.transitionDelay;
+    el.style.transitionDelay = `${Math.round(baseMs + batchDelay)}ms`;
+    win.setTimeout(() => {
+      el.style.transitionDelay = prevInlineDelay;
+    }, Math.round(baseMs + batchDelay + 1700));
+  }
+  el.classList.add(activeClass);
+}
+
 const DEFAULT_SELECTOR = '[data-em-reveal]';
 
 export function useElementRevealObserver(
@@ -28,11 +88,13 @@ export function useElementRevealObserver(
     selector?: string;
     activeClass?: string;
     triggerRatio?: number;
+    batchStepMs?: number;
   }
 ): void {
   const selector = options?.selector || DEFAULT_SELECTOR;
   const activeClass = options?.activeClass || 'em-in';
-  const triggerRatio = options?.triggerRatio ?? 0.86;
+  const triggerRatio = options?.triggerRatio ?? 0.78;
+  const batchStepMs = options?.batchStepMs ?? 200;
 
   useEffect(() => {
     const rootEl = containerRef.current;
@@ -52,6 +114,7 @@ export function useElementRevealObserver(
     const doc = rootEl.ownerDocument || document;
     const win = doc.defaultView || window;
     const scrollRoot = findScrollParent(rootEl);
+    const batchScope: object = scrollRoot || rootEl;
 
     const checkVisible = () => {
       const nodes = Array.from(rootEl.querySelectorAll<HTMLElement>(selector));
@@ -59,15 +122,16 @@ export function useElementRevealObserver(
 
       let triggerLine = win.innerHeight * triggerRatio;
       let nearBottom =
-        win.scrollY + win.innerHeight >= doc.documentElement.scrollHeight - 48;
+        win.scrollY + win.innerHeight >= doc.documentElement.scrollHeight - 40;
 
       if (scrollRoot) {
         const rootRect = scrollRoot.getBoundingClientRect();
         triggerLine = rootRect.top + rootRect.height * triggerRatio;
         nearBottom =
-          scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 48;
+          scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 40;
       }
 
+      const pendingToReveal: Array<{ node: HTMLElement; top: number; left: number }> = [];
       let allDone = true;
       for (const node of nodes) {
         if (node.classList.contains(activeClass)) continue;
@@ -77,9 +141,16 @@ export function useElementRevealObserver(
           continue;
         }
         if (rect.top <= triggerLine || nearBottom) {
-          node.classList.add(activeClass);
+          pendingToReveal.push({ node, top: rect.top, left: rect.left });
         } else {
           allDone = false;
+        }
+      }
+
+      if (pendingToReveal.length > 0) {
+        pendingToReveal.sort((a, b) => Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left);
+        for (const item of pendingToReveal) {
+          revealElementWithBatch(item.node, activeClass, batchScope, batchStepMs, 4);
         }
       }
       return allDone;
@@ -87,18 +158,24 @@ export function useElementRevealObserver(
 
     const observer = new (win.IntersectionObserver || IntersectionObserver)(
       (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const target = entry.target as HTMLElement;
-            target.classList.add(activeClass);
-            observer.unobserve(target);
-          }
+        const hit = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => ({
+            node: entry.target as HTMLElement,
+            top: entry.boundingClientRect.top,
+            left: entry.boundingClientRect.left,
+          }))
+          .sort((a, b) => (Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left));
+
+        for (const item of hit) {
+          revealElementWithBatch(item.node, activeClass, batchScope, batchStepMs, 4);
+          observer.unobserve(item.node);
         }
       },
       {
         root: scrollRoot,
-        rootMargin: '0px 0px -8% 0px',
-        threshold: 0.04,
+        rootMargin: '0px 0px -15% 0px',
+        threshold: 0.08,
       }
     );
 
@@ -147,5 +224,5 @@ export function useElementRevealObserver(
       window.removeEventListener('resize', onScroll);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selector, activeClass, triggerRatio, ...deps]);
+  }, [selector, activeClass, triggerRatio, batchStepMs, ...deps]);
 }

@@ -62,6 +62,7 @@ import { auth, BOOTSTRAPPED_SUPER_ADMIN_EMAIL } from '../../lib/firebase';
 import { fetchMusicLibraryTracks, saveMusicTrackDoc } from '../../services/firestoreService';
 import { fetchR2Status, R2StatusResponse, uploadAudioToR2, uploadImageToR2 } from '../../services/r2Client';
 import { GENERATED_ASSETS, ORNAMENT_BACKDROP_PRESETS } from '../../lib/assets';
+import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { compressImageFile, formatFileSize, ImageCompressionOptions } from '../../lib/imageCompressor';
 import {
   WEDDING_MUSIC_LIBRARY,
@@ -893,10 +894,15 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   const sortedSections = [...draft.sections].sort((a, b) => a.order - b.order);
   const overrides = draft.styleOverrides || {};
   const activeBlockDesign = resolveTemplateBlockDesign(template.layout.heroVariant, overrides);
+  const resolvedEditorPortraits = resolveCouplePortraits(draft.content, {
+    heroVariant: template.layout.heroVariant,
+    isDark: template.theme.isDark,
+    profileStyle: activeBlockDesign.profileStyle,
+  });
   const quickBackdropPhotos = [
     { label: 'Foto Sampul', url: draft.content.coverPhoto || GENERATED_ASSETS.weddingCoupleHero },
-    { label: 'Foto Pria', url: draft.content.groomPhoto || GENERATED_ASSETS.avatarGroom },
-    { label: 'Foto Wanita', url: draft.content.bridePhoto || GENERATED_ASSETS.avatarBride },
+    { label: 'Foto Pria', url: resolvedEditorPortraits.groomPhoto },
+    { label: 'Foto Wanita', url: resolvedEditorPortraits.bridePhoto },
     ...(draft.content.galleryPhotos || []).map((url, i) => ({
       label: `Galeri ${i + 1}`,
       url,
@@ -1236,7 +1242,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                       <div className="p-2.5 rounded-xl bg-white border border-[#E4D9C7] space-y-2">
                         <div className="flex items-center gap-2.5">
                           <img
-                            src={draft.content.groomPhoto || GENERATED_ASSETS.avatarGroom}
+                            src={resolvedEditorPortraits.groomPhoto}
                             alt={draft.content.groomName}
                             className="w-12 h-12 rounded-xl object-cover object-top border border-[#DDD3C3] shrink-0"
                           />
@@ -1393,7 +1399,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                       <div className="p-2.5 rounded-xl bg-white border border-[#E4D9C7] space-y-2">
                         <div className="flex items-center gap-2.5">
                           <img
-                            src={draft.content.bridePhoto || GENERATED_ASSETS.avatarBride}
+                            src={resolvedEditorPortraits.bridePhoto}
                             alt={draft.content.brideName}
                             className="w-12 h-12 rounded-xl object-cover object-top border border-[#DDD3C3] shrink-0"
                           />
@@ -2565,7 +2571,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                   <div className="p-2.5 rounded-xl border border-[#EAE1D3] bg-[#FAF7F2]/60 space-y-2">
                     <div className="flex items-center gap-2.5">
                       <img
-                        src={draft.content.groomPhoto || GENERATED_ASSETS.avatarGroom}
+                        src={resolvedEditorPortraits.groomPhoto}
                         alt={draft.content.groomName}
                         className="w-11 h-11 rounded-full object-cover object-top border border-[#DDD3C3] shrink-0"
                       />
@@ -2633,7 +2639,7 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                   <div className="p-2.5 rounded-xl border border-[#EAE1D3] bg-[#FAF7F2]/60 space-y-2">
                     <div className="flex items-center gap-2.5">
                       <img
-                        src={draft.content.bridePhoto || GENERATED_ASSETS.avatarBride}
+                        src={resolvedEditorPortraits.bridePhoto}
                         alt={draft.content.brideName}
                         className="w-11 h-11 rounded-full object-cover object-top border border-[#DDD3C3] shrink-0"
                       />

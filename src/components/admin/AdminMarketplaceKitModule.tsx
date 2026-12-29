@@ -136,7 +136,7 @@ function extractVideoRevealBands(
   // Prefer major top-level sections / reveal cards so animations read cleanly without blank nested boxes
   const candidates = Array.from(
     root.querySelectorAll<HTMLElement>(
-      'section, [data-section-id], .reveal-block, .c-anim, [data-em-reveal], .kr-reveal, .lm-reveal'
+      'section, [data-section-id], .reveal-block, .reveal-item, .c-anim, [data-em-reveal], .kr-reveal, .lm-reveal'
     )
   );
 

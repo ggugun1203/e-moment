@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { InvitationDoc, SectionType, TemplateConfig, WishDoc } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
+import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { revealElementWithBatch } from '../../lib/useElementRevealObserver';
 import { SafeImage } from './TemplateOrnaments';
 
 interface FullBleedModernProps {
@@ -180,6 +182,7 @@ function useLuminaScroll(
     const hostEl = (host as Node)?.nodeType === 1 ? (host as HTMLElement) : null;
     const ownerDoc = root.ownerDocument || document;
     const ownerWin = ownerDoc.defaultView || window;
+    const batchScope: object = hostEl || root;
     const reduceMotion =
       typeof ownerWin !== 'undefined' &&
       ownerWin.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -190,16 +193,24 @@ function useLuminaScroll(
 
     const io = new (ownerWin.IntersectionObserver || IntersectionObserver)(
       (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('lm-in');
-          }
+        const hit = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => ({
+            el: entry.target as HTMLElement,
+            top: entry.boundingClientRect.top,
+            left: entry.boundingClientRect.left,
+          }))
+          .sort((a, b) => (Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left));
+
+        hit.forEach(({ el }) => {
+          revealElementWithBatch(el, 'lm-in', batchScope, 240, 4);
+          io.unobserve(el);
         });
       },
       {
         root: hostEl,
-        threshold: 0.08,
-        rootMargin: '0px 0px -10% 0px',
+        threshold: 0.1,
+        rootMargin: '0px 0px -16% 0px',
       }
     );
 
@@ -222,19 +233,26 @@ function useLuminaScroll(
         return;
       }
       const triggerLine = hostEl
-        ? hostEl.getBoundingClientRect().top + hostEl.clientHeight * 0.88
-        : (ownerWin.innerHeight || 800) * 0.88;
+        ? hostEl.getBoundingClientRect().top + hostEl.clientHeight * 0.78
+        : (ownerWin.innerHeight || 800) * 0.78;
       const nearBottom = hostEl
-        ? hostEl.scrollTop + hostEl.clientHeight >= hostEl.scrollHeight - 48
+        ? hostEl.scrollTop + hostEl.clientHeight >= hostEl.scrollHeight - 40
         : ownerWin.scrollY + (ownerWin.innerHeight || 800) >=
-          ownerDoc.documentElement.scrollHeight - 48;
+          ownerDoc.documentElement.scrollHeight - 40;
 
+      const pending: Array<{ el: HTMLElement; top: number; left: number }> = [];
       els.forEach((el) => {
         if (el.classList.contains('lm-in')) return;
         const rect = el.getBoundingClientRect();
+        if (rect.height === 0 && rect.width === 0) return;
         if (rect.top <= triggerLine || nearBottom) {
-          el.classList.add('lm-in');
+          pending.push({ el, top: rect.top, left: rect.left });
         }
+      });
+
+      pending.sort((a, b) => (Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left));
+      pending.forEach(({ el }) => {
+        revealElementWithBatch(el, 'lm-in', batchScope, 240, 4);
       });
     };
 
@@ -794,7 +812,9 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
             {/* Groom Full-Bleed Portrait Poster */}
             <article className="relative aspect-[4/5] w-full overflow-hidden rounded-[14px] lm-reveal lm-reveal-clip group">
               <SafeImage
-                src={c.groomPhoto || c.coverPhoto || GENERATED_ASSETS.luminaCoverFullbleed}
+                src={
+                  resolveCouplePortraits(c, { heroVariant: 'fullbleed-modern', isDark: template.theme.isDark }).groomPhoto
+                }
                 alt={c.groomFullName || c.groomName}
                 className="w-full h-full object-cover object-top transition-transform duration-1000 ease-out group-hover:scale-105"
               />
@@ -836,9 +856,11 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
             </article>
 
             {/* Bride Full-Bleed Portrait Poster */}
-            <article className="relative aspect-[4/5] w-full overflow-hidden rounded-[14px] lm-reveal lm-reveal-clip lm-delay-1 group">
+            <article className="relative aspect-[4/5] w-full overflow-hidden rounded-[14px] lm-reveal lm-reveal-clip group">
               <SafeImage
-                src={c.bridePhoto || c.coverPhoto || GENERATED_ASSETS.luminaCoverFullbleed}
+                src={
+                  resolveCouplePortraits(c, { heroVariant: 'fullbleed-modern', isDark: template.theme.isDark }).bridePhoto
+                }
                 alt={c.brideFullName || c.brideName}
                 className="w-full h-full object-cover object-top transition-transform duration-1000 ease-out group-hover:scale-105"
               />

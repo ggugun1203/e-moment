@@ -101,6 +101,10 @@ export const GENERATED_ASSETS = {
   luminaClosingFullbleed: '/src/assets/images/lumina_closing_fullbleed.jpg',
   rivieraEditorialCover: '/src/assets/images/riviera_editorial_cover.jpg',
   rivieraVenueSpread: '/src/assets/images/riviera_venue_spread.jpg',
+  koreanRomanceGroom: '/src/assets/images/korean_romance_groom.jpg',
+  koreanRomanceBride: '/src/assets/images/korean_romance_bride.jpg',
+  editorialGroomPortrait: '/src/assets/images/editorial_groom_portrait.jpg',
+  editorialBridePortrait: '/src/assets/images/editorial_bride_portrait.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [

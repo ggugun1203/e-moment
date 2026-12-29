@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { InvitationDoc, WishDoc } from '../../types';
+import { resolveCouplePortraits } from '../../lib/couplePortraits';
 
 interface AiCodeThemeFrameProps {
   invitation: InvitationDoc;
@@ -336,8 +337,9 @@ export const AiCodeThemeFrame: React.FC<AiCodeThemeFrameProps> = ({
   const hydratedHtml = useMemo(() => {
     const primaryBg = safeUrl(ov.backgroundImage) || safeUrl(c.coverPhoto);
     const coverPhoto = safeUrl(c.coverPhoto) || safeUrl(ov.backgroundImage);
-    const groomPhoto = safeUrl(c.groomPhoto) || coverPhoto;
-    const bridePhoto = safeUrl(c.bridePhoto) || coverPhoto;
+    const resolvedPortraits = resolveCouplePortraits(c, { isDark: Boolean(ov.backgroundColor && /^#0|^#1|^#2/.test(ov.backgroundColor)) });
+    const groomPhoto = safeUrl(resolvedPortraits.groomPhoto) || safeUrl(c.groomPhoto) || coverPhoto;
+    const bridePhoto = safeUrl(resolvedPortraits.bridePhoto) || safeUrl(c.bridePhoto) || coverPhoto;
 
     const storyHtml = (
       c.loveStory && c.loveStory.length > 0

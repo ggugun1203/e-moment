@@ -87,6 +87,8 @@ import {
   RivieraEditorialSplash,
 } from './RivieraEditorialTemplate';
 import { WeddingAudioController } from '../../lib/musicLibrary';
+import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { ScrollRevealItem } from './ScrollRevealItem';
 
 interface InvitationRendererProps {
   invitation: InvitationDoc;
@@ -441,8 +443,8 @@ const ScrollRevealSection: React.FC<{
       const rect = el.getBoundingClientRect();
       if (scrollRoot) {
         const rootRect = scrollRoot.getBoundingClientRect();
-        // Trigger smoothly as section enters the lower 80% of the scroll viewport
-        const triggerLine = rootRect.top + rootRect.height * 0.8;
+        // Trigger smoothly once section enters 78% viewport height so stacked cards wait cleanly until scrolled in
+        const triggerLine = rootRect.top + rootRect.height * 0.78;
         const nearBottom =
           scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 48;
         if (rect.top <= triggerLine || nearBottom) {
@@ -450,7 +452,7 @@ const ScrollRevealSection: React.FC<{
           return true;
         }
       } else {
-        const triggerLine = window.innerHeight * 0.8;
+        const triggerLine = window.innerHeight * 0.78;
         const nearBottom =
           window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 48;
         if (rect.top <= triggerLine || nearBottom) {
@@ -473,8 +475,8 @@ const ScrollRevealSection: React.FC<{
       },
       {
         root: scrollRoot,
-        rootMargin: '0px 0px -18% 0px',
-        threshold: 0.01,
+        rootMargin: '0px 0px -16% 0px',
+        threshold: 0.05,
       }
     );
 
@@ -2402,6 +2404,11 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
       case 'profiles': {
         const st = getSectionTheme('profiles');
         const bg = getSectionBackdrop('profiles');
+        const couplePortraits = resolveCouplePortraits(c, {
+          heroVariant: effectiveHeroVariant,
+          isDark: mergedTheme.isDark,
+          profileStyle: blockDesign.profileStyle,
+        });
         const people = [
           {
             label: 'Mempelai Pria',
@@ -2409,7 +2416,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             full: c.groomFullName,
             bio: c.groomBio,
             ig: c.groomInstagram,
-            photo: c.groomPhoto?.trim() || GENERATED_ASSETS.avatarGroom,
+            photo: couplePortraits.groomPhoto,
           },
           {
             label: 'Mempelai Wanita',
@@ -2417,7 +2424,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             full: c.brideFullName,
             bio: c.brideBio,
             ig: c.brideInstagram,
-            photo: c.bridePhoto?.trim() || GENERATED_ASSETS.avatarBride,
+            photo: couplePortraits.bridePhoto,
           },
         ];
 
@@ -2523,11 +2530,12 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         ? `Putra dari ${c.groomFather} & ${c.groomMother}`
                         : `Putri dari ${c.brideFather} & ${c.brideMother}`;
                     return (
-                      <div
+                      <ScrollRevealItem
                         key={person.label}
-                        className={`text-center reveal-child ${
-                          idx === 0 ? 'reveal-child-left reveal-delay-1' : 'reveal-child-right reveal-delay-2'
-                        }`}
+                        baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                        visibleClass="reveal-item-visible"
+                        batchStepMs={340}
+                        className="text-center"
                       >
                         <div className="relative mx-auto w-64 sm:w-72 aspect-[4/5] mb-7">
                           <OgeeMedallionFrame
@@ -2599,13 +2607,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                             {person.ig}
                           </span>
                         )}
-                      </div>
+                      </ScrollRevealItem>
                     );
                   })}
                 </div>
               </>
             ) : blockDesign.profileStyle === 'sand-botanical-cards' ? (
-              <div className="space-y-4 max-w-sm mx-auto reveal-stagger-group">
+              <div className="space-y-4 max-w-sm mx-auto">
                 {people.map((person, idx) => {
                   const lineage =
                     idx === 0
@@ -2614,153 +2622,180 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   return (
                     <React.Fragment key={person.label}>
                       {idx === 1 && (
-                        <div
+                        <ScrollRevealItem
+                          baseClass="reveal-item reveal-child-zoom"
+                          visibleClass="reveal-item-visible"
+                          batchStepMs={160}
                           className="text-center text-3xl py-1"
                           style={{ fontFamily: displayFont, color: st.text }}
                         >
                           &amp;
-                        </div>
+                        </ScrollRevealItem>
                       )}
-                      <div
-                        className={`relative rounded-2xl px-6 pb-6 pt-8 text-center shadow-[0_6px_22px_rgba(74,58,40,0.06)] overflow-hidden ${
-                          bg ? 'backdrop-blur-md' : ''
-                        }`}
-                        style={{ backgroundColor: bg ? 'rgba(251,249,245,0.84)' : '#FBF9F5' }}
+                      <ScrollRevealItem
+                        baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                        visibleClass="reveal-item-visible"
+                        batchStepMs={340}
                       >
-                        <div className="relative mx-auto w-32 h-32 mb-4">
-                          <img
-                            src={GENERATED_ASSETS.watercolorCornerRose}
-                            alt=""
-                            aria-hidden="true"
-                            className={`absolute -top-4 w-24 h-24 object-contain drop-shadow-[0_3px_8px_rgba(42,36,32,0.08)] pointer-events-none select-none ${
-                              idx === 0 ? '-left-10 -scale-x-100' : '-right-10'
-                            }`}
-                          />
-                          <div className="relative z-10 w-full h-full rounded-xl overflow-hidden shadow-sm border border-[#EDE5D9]">
-                            <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
-                          </div>
-                        </div>
-                        <h3
-                          className="text-xl font-medium mb-1"
-                          style={{ fontFamily: displayFont, color: '#2A2420' }}
+                        <div
+                          className={`relative rounded-2xl px-6 pb-6 pt-8 text-center shadow-[0_6px_22px_rgba(74,58,40,0.06)] overflow-hidden ${
+                            bg ? 'backdrop-blur-md' : ''
+                          }`}
+                          style={{ backgroundColor: bg ? 'rgba(251,249,245,0.84)' : '#FBF9F5' }}
                         >
-                          {person.full}
-                        </h3>
-                        <p className="text-[11px] leading-relaxed text-[#6F655B] mb-1.5">
-                          {lineage}
-                        </p>
-                        <p className="text-[11px] leading-relaxed text-[#7B7066] mb-2">
-                          {person.bio}
-                        </p>
-                        {person.ig && (
-                          <span className="inline-block text-[11px] font-medium text-[#8F775E]">
-                            {person.ig}
-                          </span>
-                        )}
-                      </div>
+                          <div className="relative mx-auto w-32 h-32 mb-4">
+                            <img
+                              src={GENERATED_ASSETS.watercolorCornerRose}
+                              alt=""
+                              aria-hidden="true"
+                              className={`absolute -top-4 w-24 h-24 object-contain drop-shadow-[0_3px_8px_rgba(42,36,32,0.08)] pointer-events-none select-none ${
+                                idx === 0 ? '-left-10 -scale-x-100' : '-right-10'
+                              }`}
+                            />
+                            <div className="relative z-10 w-full h-full rounded-xl overflow-hidden shadow-sm border border-[#EDE5D9]">
+                              <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                            </div>
+                          </div>
+                          <h3
+                            className="text-xl font-medium mb-1"
+                            style={{ fontFamily: displayFont, color: '#2A2420' }}
+                          >
+                            {person.full}
+                          </h3>
+                          <p className="text-[11px] leading-relaxed text-[#6F655B] mb-1.5">
+                            {lineage}
+                          </p>
+                          <p className="text-[11px] leading-relaxed text-[#7B7066] mb-2">
+                            {person.bio}
+                          </p>
+                          {person.ig && (
+                            <span className="inline-block text-[11px] font-medium text-[#8F775E]">
+                              {person.ig}
+                            </span>
+                          )}
+                        </div>
+                      </ScrollRevealItem>
                     </React.Fragment>
                   );
                 })}
               </div>
             ) : blockDesign.profileStyle === 'full-photo-card' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 reveal-stagger-group">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {people.map((person, idx) => (
-                  <div
+                  <ScrollRevealItem
                     key={person.label}
-                    className="group relative min-h-[420px] sm:min-h-[450px] overflow-hidden border flex flex-col justify-end text-left"
-                    style={{
-                      borderColor: st.primary,
-                      borderRadius: template.layout.cardRadius,
-                    }}
+                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={340}
                   >
-                    <SafeImage
-                      src={person.photo}
-                      alt={person.full}
-                      className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-1000 group-hover:scale-105"
-                    />
-                    {/* Upper 56% stays completely clear so the couple portrait & faces remain crisp and unobstructed */}
                     <div
-                      className="absolute inset-0 pointer-events-none"
+                      className="group relative min-h-[420px] sm:min-h-[450px] overflow-hidden border flex flex-col justify-end text-left"
                       style={{
-                        background:
-                          'linear-gradient(180deg, rgba(16,13,11,0) 0%, rgba(16,13,11,0) 56%, rgba(16,13,11,0.52) 76%, rgba(16,13,11,0.88) 100%)',
+                        borderColor: st.primary,
+                        borderRadius: template.layout.cardRadius,
                       }}
-                    />
-                    <div
-                      className="absolute inset-2 border pointer-events-none"
-                      style={{
-                        borderColor: 'rgba(232,198,136,0.28)',
-                        borderRadius: '10px',
-                      }}
-                    />
-                    <div className="relative z-10 px-4 pb-3.5 pt-10 text-[#FAF6EE]">
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <p className="text-[10px] tracking-[0.2em] text-[#E8C688] drop-shadow-sm">
-                          0{idx + 1} · {person.label}
+                    >
+                      <SafeImage
+                        src={person.photo}
+                        alt={person.full}
+                        className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-1000 group-hover:scale-105"
+                      />
+                      {/* Upper 56% stays completely clear so the couple portrait & faces remain crisp and unobstructed */}
+                      <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, rgba(16,13,11,0) 0%, rgba(16,13,11,0) 56%, rgba(16,13,11,0.52) 76%, rgba(16,13,11,0.88) 100%)',
+                        }}
+                      />
+                      <div
+                        className="absolute inset-2 border pointer-events-none"
+                        style={{
+                          borderColor: 'rgba(232,198,136,0.28)',
+                          borderRadius: '10px',
+                        }}
+                      />
+                      <div className="relative z-10 px-4 pb-3.5 pt-10 text-[#FAF6EE]">
+                        <div className="flex items-center justify-between gap-2 mb-0.5">
+                          <p className="text-[10px] tracking-[0.2em] text-[#E8C688] drop-shadow-sm">
+                            0{idx + 1} · {person.label}
+                          </p>
+                          {person.ig && (
+                            <span className="text-[10px] font-medium text-[#E8C688]/95 truncate">
+                              {person.ig}
+                            </span>
+                          )}
+                        </div>
+                        <h3
+                          className="text-lg font-semibold leading-snug text-white drop-shadow-sm"
+                          style={{ fontFamily: displayFont }}
+                        >
+                          {person.full}
+                        </h3>
+                        <p className="text-[11px] leading-relaxed text-white/85 mt-0.5 line-clamp-2">
+                          {person.bio}
                         </p>
-                        {person.ig && (
-                          <span className="text-[10px] font-medium text-[#E8C688]/95 truncate">
-                            {person.ig}
-                          </span>
-                        )}
                       </div>
-                      <h3
-                        className="text-lg font-semibold leading-snug text-white drop-shadow-sm"
-                        style={{ fontFamily: displayFont }}
-                      >
-                        {person.full}
-                      </h3>
-                      <p className="text-[11px] leading-relaxed text-white/85 mt-0.5 line-clamp-2">
-                        {person.bio}
-                      </p>
                     </div>
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             ) : blockDesign.profileStyle === 'editorial-split' ? (
               /* 2. EDITORIAL SPLIT: Majalah asimetris kanan-kiri dengan potret persegi panjang tajam */
-              <div className="space-y-5 reveal-stagger-group">
+              <div className="space-y-5">
                 {people.map((person, idx) => (
-                  <div
+                  <ScrollRevealItem
                     key={person.label}
-                    className={`flex items-stretch gap-4 pb-5 border-b ${
-                      idx === 1 ? 'flex-row-reverse text-right' : 'text-left'
-                    }`}
-                    style={{ borderColor: st.border }}
+                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={340}
                   >
                     <div
-                      className="w-28 sm:w-32 aspect-[3/4] shrink-0 overflow-hidden border"
+                      className={`flex items-stretch gap-4 pb-5 border-b ${
+                        idx === 1 ? 'flex-row-reverse text-right' : 'text-left'
+                      }`}
                       style={{ borderColor: st.border }}
                     >
-                      <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
-                    </div>
-                    <div className="min-w-0 flex-1 flex flex-col justify-center">
-                      <p className="text-[10px] tracking-[0.2em]" style={{ color: st.mutedText }}>
-                        0{idx + 1} · {person.label}
-                      </p>
-                      <h3
-                        className="text-2xl font-semibold mt-1 mb-1.5 leading-snug"
-                        style={{ fontFamily: displayFont, color: st.primary }}
+                      <div
+                        className="w-28 sm:w-32 aspect-[3/4] shrink-0 overflow-hidden border"
+                        style={{ borderColor: st.border }}
                       >
-                        {person.full}
-                      </h3>
-                      <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
-                        {person.bio}
-                      </p>
-                      {person.ig && (
-                        <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
-                          {person.ig}
-                        </span>
-                      )}
+                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                      </div>
+                      <div className="min-w-0 flex-1 flex flex-col justify-center">
+                        <p className="text-[10px] tracking-[0.2em]" style={{ color: st.mutedText }}>
+                          0{idx + 1} · {person.label}
+                        </p>
+                        <h3
+                          className="text-2xl font-semibold mt-1 mb-1.5 leading-snug"
+                          style={{ fontFamily: displayFont, color: st.primary }}
+                        >
+                          {person.full}
+                        </h3>
+                        <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                          {person.bio}
+                        </p>
+                        {person.ig && (
+                          <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
+                            {person.ig}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             ) : blockDesign.profileStyle === 'polaroid-tilt' ? (
               /* 3. POLAROID TILT: Bingkai cetak foto polaroid miring artistik dengan selotip dekoratif */
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2 reveal-stagger-group">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
                 {people.map((person, idx) => (
-                  <div key={person.label} className="text-center">
+                  <ScrollRevealItem
+                    key={person.label}
+                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-card-deal' : 'reveal-child-tilt'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={340}
+                    className="text-center"
+                  >
                     <div
                       className={`relative mx-auto max-w-[230px] bg-[#FFFDF9] p-2.5 pb-6 shadow-md border border-[#E5DBC9] transition-transform duration-500 hover:rotate-0 ${
                         idx === 0 ? '-rotate-2' : 'rotate-2'
@@ -2774,7 +2809,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         }}
                       />
                       <div className="aspect-square overflow-hidden bg-[#F1EAE0]">
-                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
                       </div>
                       <p
                         className="text-lg font-semibold mt-3 text-[#2A241E]"
@@ -2799,63 +2834,75 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         </span>
                       )}
                     </div>
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             ) : blockDesign.profileStyle === 'diamond-crest' ? (
               /* 4. DIAMOND CREST: Bingkai potongan segi delapan mewah khas keraton & songket */
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 reveal-stagger-group">
-                {people.map((person) => (
-                  <div
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {people.map((person, idx) => (
+                  <ScrollRevealItem
                     key={person.label}
-                    className="p-5 text-center border relative"
-                    style={{
-                      backgroundColor: st.surface,
-                      borderColor: st.primary,
-                      borderRadius: '8px',
-                      boxShadow: `inset 0 0 0 3px ${mergedTheme.background}, inset 0 0 0 4px ${st.border}`,
-                    }}
+                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={340}
                   >
                     <div
-                      className="w-32 h-36 mx-auto mb-3 p-1"
+                      className="p-5 text-center border relative h-full"
                       style={{
-                        backgroundColor: st.primary,
-                        clipPath:
-                          'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)',
+                        backgroundColor: st.surface,
+                        borderColor: st.primary,
+                        borderRadius: '8px',
+                        boxShadow: `inset 0 0 0 3px ${mergedTheme.background}, inset 0 0 0 4px ${st.border}`,
                       }}
                     >
                       <div
-                        className="w-full h-full overflow-hidden"
+                        className="w-32 h-36 mx-auto mb-3 p-1"
                         style={{
+                          backgroundColor: st.primary,
                           clipPath:
                             'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)',
                         }}
                       >
-                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                        <div
+                          className="w-full h-full overflow-hidden"
+                          style={{
+                            clipPath:
+                              'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)',
+                          }}
+                        >
+                          <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                        </div>
                       </div>
+                      <p className="text-[10px] tracking-[0.22em] mb-1" style={{ color: st.mutedText }}>
+                        ✦ {person.label} ✦
+                      </p>
+                      <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                        {person.full}
+                      </h3>
+                      <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                        {person.bio}
+                      </p>
+                      {person.ig && (
+                        <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                          {person.ig}
+                        </span>
+                      )}
                     </div>
-                    <p className="text-[10px] tracking-[0.22em] mb-1" style={{ color: st.mutedText }}>
-                      ✦ {person.label} ✦
-                    </p>
-                    <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
-                      {person.full}
-                    </h3>
-                    <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
-                      {person.bio}
-                    </p>
-                    {person.ig && (
-                      <span className="text-xs font-medium" style={{ color: st.secondary }}>
-                        {person.ig}
-                      </span>
-                    )}
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             ) : blockDesign.profileStyle === 'overlap-showcase' ? (
               /* 5. OVERLAP SHOWCASE: Foto besar berlapis bingkai offset + kartu nama melayang */
-              <div className="space-y-6 reveal-stagger-group">
+              <div className="space-y-6">
                 {people.map((person, idx) => (
-                  <div key={person.label} className="relative max-w-sm mx-auto">
+                  <ScrollRevealItem
+                    key={person.label}
+                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={340}
+                    className="relative max-w-sm mx-auto"
+                  >
                     <div className="relative mx-2">
                       <div
                         className={`absolute inset-0 border pointer-events-none ${
@@ -2867,7 +2914,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         className="relative aspect-[4/3] overflow-hidden border"
                         style={{ borderColor: st.border, borderRadius: '14px' }}
                       >
-                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
                       </div>
                     </div>
                     <div
@@ -2893,58 +2940,70 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         </span>
                       )}
                     </div>
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             ) : blockDesign.profileStyle === 'arch-sanctuary' ? (
               /* 6. ARCH SANCTUARY: Jendela kubah tinggi berbingkai arsitektural */
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 reveal-stagger-group">
-                {people.map((person) => (
-                  <div
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {people.map((person, idx) => (
+                  <ScrollRevealItem
                     key={person.label}
-                    className="p-5 pt-6 text-center border relative"
-                    style={{
-                      backgroundColor: st.surface,
-                      borderColor: st.border,
-                      borderRadius: '140px 140px 20px 20px',
-                    }}
+                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={340}
                   >
                     <div
-                      className="w-28 h-36 mx-auto mb-3.5 overflow-hidden border-2 p-1"
+                      className="p-5 pt-6 text-center border relative h-full"
                       style={{
-                        borderColor: st.primary,
-                        borderRadius: '999px 999px 14px 14px',
+                        backgroundColor: st.surface,
+                        borderColor: st.border,
+                        borderRadius: '140px 140px 20px 20px',
                       }}
                     >
                       <div
-                        className="w-full h-full overflow-hidden"
-                        style={{ borderRadius: '999px 999px 10px 10px' }}
+                        className="w-28 h-36 mx-auto mb-3.5 overflow-hidden border-2 p-1"
+                        style={{
+                          borderColor: st.primary,
+                          borderRadius: '999px 999px 14px 14px',
+                        }}
                       >
-                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                        <div
+                          className="w-full h-full overflow-hidden"
+                          style={{ borderRadius: '999px 999px 10px 10px' }}
+                        >
+                          <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                        </div>
                       </div>
+                      <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
+                        {person.label}
+                      </p>
+                      <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                        {person.full}
+                      </h3>
+                      <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                        {person.bio}
+                      </p>
+                      {person.ig && (
+                        <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                          {person.ig}
+                        </span>
+                      )}
                     </div>
-                    <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
-                      {person.label}
-                    </p>
-                    <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
-                      {person.full}
-                    </h3>
-                    <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
-                      {person.bio}
-                    </p>
-                    {person.ig && (
-                      <span className="text-xs font-medium" style={{ color: st.secondary }}>
-                        {person.ig}
-                      </span>
-                    )}
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             ) : blockDesign.profileStyle === 'botanical-oval' ? (
               /* 7. BOTANICAL OVAL: Potret oval vertikal tinggi ala cameo taman botani */
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 reveal-stagger-group">
-                {people.map((person) => (
-                  <div key={person.label} className="text-center px-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                {people.map((person, idx) => (
+                  <ScrollRevealItem
+                    key={person.label}
+                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={340}
+                    className="text-center px-2"
+                  >
                     <div
                       className="w-32 h-44 mx-auto mb-3.5 rounded-full p-1.5 border"
                       style={{ borderColor: st.primary }}
@@ -2953,7 +3012,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         className="w-full h-full rounded-full overflow-hidden border"
                         style={{ borderColor: st.border }}
                       >
-                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover" />
+                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
                       </div>
                     </div>
                     <p className="text-[11px] tracking-widest mb-1" style={{ color: st.primary }}>
@@ -2970,47 +3029,53 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         {person.ig}
                       </span>
                     )}
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             ) : (
               /* 8. CLASSIC CIRCLE: Medali lingkaran klasik yang halus */
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 reveal-stagger-group">
-                {people.map((person) => (
-                  <div
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {people.map((person, idx) => (
+                  <ScrollRevealItem
                     key={person.label}
-                    className="p-5 text-center border"
-                    style={{
-                      backgroundColor: st.surface,
-                      borderColor: st.border,
-                      borderRadius: template.layout.cardRadius,
-                    }}
+                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={340}
                   >
                     <div
-                      className="w-24 h-24 rounded-full mx-auto mb-3 overflow-hidden border-2 p-1"
-                      style={{ borderColor: st.primary }}
+                      className="p-5 text-center border h-full"
+                      style={{
+                        backgroundColor: st.surface,
+                        borderColor: st.border,
+                        borderRadius: template.layout.cardRadius,
+                      }}
                     >
-                      <SafeImage
-                        src={person.photo}
-                        alt={person.full}
-                        className="w-full h-full rounded-full object-cover"
-                      />
+                      <div
+                        className="w-24 h-24 rounded-full mx-auto mb-3 overflow-hidden border-2 p-1"
+                        style={{ borderColor: st.primary }}
+                      >
+                        <SafeImage
+                          src={person.photo}
+                          alt={person.full}
+                          className="w-full h-full rounded-full object-cover object-top"
+                        />
+                      </div>
+                      <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
+                        {person.label}
+                      </p>
+                      <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                        {person.full}
+                      </h3>
+                      <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                        {person.bio}
+                      </p>
+                      {person.ig && (
+                        <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                          {person.ig}
+                        </span>
+                      )}
                     </div>
-                    <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
-                      {person.label}
-                    </p>
-                    <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
-                      {person.full}
-                    </h3>
-                    <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
-                      {person.bio}
-                    </p>
-                    {person.ig && (
-                      <span className="text-xs font-medium" style={{ color: st.secondary }}>
-                        {person.ig}
-                      </span>
-                    )}
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             )}
@@ -3043,20 +3108,28 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 Dengan Doa Restu Kedua Orang Tua
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div className="reveal-child reveal-child-left reveal-delay-1">
+                <ScrollRevealItem
+                  baseClass="reveal-item reveal-child-left"
+                  visibleClass="reveal-item-visible"
+                  batchStepMs={300}
+                >
                   <p className="text-xs mb-1" style={{ color: st.mutedText }}>
                     Putra dari Pasangan
                   </p>
                   <p className="font-medium">{c.groomFather}</p>
                   <p className="font-medium">{c.groomMother}</p>
-                </div>
-                <div className="reveal-child reveal-child-right reveal-delay-2">
+                </ScrollRevealItem>
+                <ScrollRevealItem
+                  baseClass="reveal-item reveal-child-right"
+                  visibleClass="reveal-item-visible"
+                  batchStepMs={300}
+                >
                   <p className="text-xs mb-1" style={{ color: st.mutedText }}>
                     Putri dari Pasangan
                   </p>
                   <p className="font-medium">{c.brideFather}</p>
                   <p className="font-medium">{c.brideMother}</p>
-                </div>
+                </ScrollRevealItem>
               </div>
             </div>
           </ScrollRevealSection>
@@ -3152,7 +3225,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           >
             {blockDesign.countdownStyle === 'sand-colon-bar' ? (
               <div className="max-w-sm mx-auto text-center">
-                <div className="flex items-start justify-center gap-2 sm:gap-3 reveal-stagger-group">
+                <div className="flex items-start justify-center gap-2 sm:gap-3">
                   {units.map((unit, idx) => (
                     <React.Fragment key={unit.label}>
                       {idx > 0 && (
@@ -3163,7 +3236,12 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                           :
                         </span>
                       )}
-                      <div className="min-w-[52px]">
+                      <ScrollRevealItem
+                        baseClass="reveal-item reveal-child-zoom"
+                        visibleClass="reveal-item-visible"
+                        batchStepMs={110}
+                        className="min-w-[52px]"
+                      >
                         <div
                           className="text-2xl sm:text-3xl font-normal tabular-nums leading-none"
                           style={{ fontFamily: displayFont, color: st.text }}
@@ -3173,7 +3251,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         <div className="text-[10px] mt-1.5" style={{ color: st.mutedText }}>
                           {unit.label}
                         </div>
-                      </div>
+                      </ScrollRevealItem>
                     </React.Fragment>
                   ))}
                 </div>
@@ -3207,10 +3285,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   <p className="text-[11px] tracking-[0.22em] text-[#E8C688] mb-3 reveal-child reveal-child-down">
                     Menuju Hari Bahagia
                   </p>
-                  <div className="grid grid-cols-4 gap-2 max-w-md mx-auto reveal-stagger-group">
+                  <div className="grid grid-cols-4 gap-2 max-w-md mx-auto">
                     {units.map((unit) => (
-                      <div
+                      <ScrollRevealItem
                         key={unit.label}
+                        baseClass="reveal-item reveal-child-zoom"
+                        visibleClass="reveal-item-visible"
+                        batchStepMs={110}
                         className="py-3 px-1.5 rounded-xl border border-white/25 bg-black/35 backdrop-blur-sm"
                       >
                         <div
@@ -3222,18 +3303,25 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         <div className="text-[10px] tracking-wider text-white/75 mt-0.5">
                           {unit.label}
                         </div>
-                      </div>
+                      </ScrollRevealItem>
                     ))}
                   </div>
                 </div>
               </div>
             ) : blockDesign.countdownStyle === 'editorial-strip' ? (
               <div
-                className="grid grid-cols-4 border-y py-4 max-w-md mx-auto divide-x reveal-stagger-group"
+                className="grid grid-cols-4 border-y py-4 max-w-md mx-auto divide-x"
                 style={{ borderColor: st.border }}
               >
                 {units.map((unit) => (
-                  <div key={unit.label} className="text-center px-2" style={{ borderColor: st.border }}>
+                  <ScrollRevealItem
+                    key={unit.label}
+                    baseClass="reveal-item reveal-child-up"
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={110}
+                    className="text-center px-2"
+                    style={{ borderColor: st.border }}
+                  >
                     <div
                       className="text-3xl font-semibold tabular-nums"
                       style={{ fontFamily: displayFont, color: st.primary }}
@@ -3243,17 +3331,20 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     <div className="text-[10px] tracking-[0.18em] mt-1" style={{ color: st.mutedText }}>
                       {unit.label}
                     </div>
-                  </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-4 gap-2.5 max-w-md mx-auto reveal-stagger-group">
+              <div className="grid grid-cols-4 gap-2.5 max-w-md mx-auto">
                 {units.map((unit) => {
                   const isArchCapsule = blockDesign.countdownStyle === 'arch-capsule';
                   const isRoyalGrid = blockDesign.countdownStyle === 'royal-grid';
                   return (
-                    <div
+                    <ScrollRevealItem
                       key={unit.label}
+                      baseClass="reveal-item reveal-child-zoom"
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={110}
                       className="py-4 px-2 text-center border"
                       style={{
                         backgroundColor: st.surface,
@@ -3274,7 +3365,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                       <div className="text-[11px] mt-0.5" style={{ color: st.mutedText }}>
                         {unit.label}
                       </div>
-                    </div>
+                    </ScrollRevealItem>
                   );
                 })}
               </div>
@@ -3681,9 +3772,14 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         ? resolveStoryItemPhoto(item.photoUrl, idx, false)
                         : '';
                     const dirClass = idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right';
-                    const delayClass = `reveal-delay-${Math.min(4, idx + 1)}`;
                     return (
-                      <div key={item.id} className={`space-y-2.5 reveal-child ${dirClass} ${delayClass}`}>
+                      <ScrollRevealItem
+                        key={item.id}
+                        baseClass={`reveal-item ${dirClass}`}
+                        visibleClass="reveal-item-visible"
+                        batchStepMs={220}
+                        className="space-y-2.5"
+                      >
                         {itemImg && (
                           <button
                             type="button"
@@ -3711,7 +3807,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                             {item.description}
                           </p>
                         </div>
-                      </div>
+                      </ScrollRevealItem>
                     );
                   })}
                 </div>
@@ -3789,14 +3885,20 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     />
                   </div>
                 )}
-                <div className="relative z-10 space-y-5 pt-2 text-center reveal-stagger-group">
+                <div className="relative z-10 space-y-5 pt-2 text-center">
                   {(c.loveStory || []).map((item, idx) => {
                     const itemImg =
                       storyPhotoMode === 'per-story'
                         ? resolveStoryItemPhoto(item.photoUrl, idx, false)
                         : '';
                     return (
-                      <div key={item.id} className="space-y-2">
+                      <ScrollRevealItem
+                        key={item.id}
+                        baseClass={`reveal-item ${idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                        visibleClass="reveal-item-visible"
+                        batchStepMs={220}
+                        className="space-y-2"
+                      >
                         {itemImg && (
                           <button
                             type="button"
@@ -3818,81 +3920,94 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                             {item.description}
                           </p>
                         </div>
-                      </div>
+                      </ScrollRevealItem>
                     );
                   })}
                 </div>
               </div>
             ) : blockDesign.storyStyle === 'photo-magazine' ? (
-              <div className="space-y-4 reveal-stagger-group">
+              <div className="space-y-4">
                 {(c.loveStory || []).map((item, idx) => {
                   const storyImg =
                     storyPhotoMode === 'per-story'
                       ? resolveStoryItemPhoto(item.photoUrl, idx, true)
                       : '';
                   return (
-                    <div
+                    <ScrollRevealItem
                       key={item.id}
-                      className="relative overflow-hidden border"
-                      style={{
-                        borderColor: st.border,
-                        borderRadius: template.layout.cardRadius,
-                        backgroundColor: st.surface,
-                      }}
+                      baseClass={`reveal-item ${idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={220}
                     >
-                      {storyImg ? (
-                        <button
-                          type="button"
-                          onClick={() => setLightboxImg(storyImg)}
-                          className="relative block w-full h-36 overflow-hidden text-left focus:outline-none group"
-                        >
-                          <SafeImage
-                            src={storyImg}
-                            alt={item.title}
-                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                          />
-                          <div
-                            className="absolute inset-0"
-                            style={{
-                              background:
-                                'linear-gradient(180deg, rgba(16,13,11,0.04) 0%, rgba(16,13,11,0.18) 45%, rgba(16,13,11,0.78) 100%)',
-                            }}
-                          />
-                          <div className="absolute bottom-2.5 left-4 right-4 flex items-baseline justify-between text-white">
+                      <div
+                        className="relative overflow-hidden border"
+                        style={{
+                          borderColor: st.border,
+                          borderRadius: template.layout.cardRadius,
+                          backgroundColor: st.surface,
+                        }}
+                      >
+                        {storyImg ? (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImg(storyImg)}
+                            className="relative block w-full h-36 overflow-hidden text-left focus:outline-none group"
+                          >
+                            <SafeImage
+                              src={storyImg}
+                              alt={item.title}
+                              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                            />
+                            <div
+                              className="absolute inset-0"
+                              style={{
+                                background:
+                                  'linear-gradient(180deg, rgba(16,13,11,0.04) 0%, rgba(16,13,11,0.18) 45%, rgba(16,13,11,0.78) 100%)',
+                              }}
+                            />
+                            <div className="absolute bottom-2.5 left-4 right-4 flex items-baseline justify-between text-white">
+                              <h4 className="text-base font-semibold" style={{ fontFamily: displayFont }}>
+                                {item.title}
+                              </h4>
+                              <span className="font-mono text-xs tabular-nums text-[#E8C688]">
+                                {item.year}
+                              </span>
+                            </div>
+                          </button>
+                        ) : (
+                          <div className="px-4 pt-4 pb-1 flex items-baseline justify-between gap-2">
                             <h4 className="text-base font-semibold" style={{ fontFamily: displayFont }}>
                               {item.title}
                             </h4>
-                            <span className="font-mono text-xs tabular-nums text-[#E8C688]">
+                            <span className="font-mono text-xs tabular-nums" style={{ color: st.primary }}>
                               {item.year}
                             </span>
                           </div>
-                        </button>
-                      ) : (
-                        <div className="px-4 pt-4 pb-1 flex items-baseline justify-between gap-2">
-                          <h4 className="text-base font-semibold" style={{ fontFamily: displayFont }}>
-                            {item.title}
-                          </h4>
-                          <span className="font-mono text-xs tabular-nums" style={{ color: st.primary }}>
-                            {item.year}
-                          </span>
-                        </div>
-                      )}
-                      <p className="p-4 pt-3 text-xs leading-relaxed" style={{ color: st.mutedText }}>
-                        {item.description}
-                      </p>
-                    </div>
+                        )}
+                        <p className="p-4 pt-3 text-xs leading-relaxed" style={{ color: st.mutedText }}>
+                          {item.description}
+                        </p>
+                      </div>
+                    </ScrollRevealItem>
                   );
                 })}
               </div>
             ) : blockDesign.storyStyle === 'editorial-chapters' ? (
-              <div className="divide-y border-y reveal-stagger-group" style={{ borderColor: st.border }}>
+              <div className="divide-y border-y" style={{ borderColor: st.border }}>
                 {(c.loveStory || []).map((item, idx) => {
                   const itemImg =
                     storyPhotoMode === 'per-story'
                       ? resolveStoryItemPhoto(item.photoUrl, idx, false)
                       : '';
                   return (
-                    <div key={item.id} className="py-4 text-left space-y-2.5" style={{ borderColor: st.border }}>
+                    <ScrollRevealItem
+                      key={item.id}
+                      baseClass={`reveal-item ${idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={220}
+                      className="py-4 text-left space-y-2.5"
+                      style={{ borderColor: st.border }}
+                    >
                       {itemImg && (
                         <button
                           type="button"
@@ -3920,7 +4035,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                           {item.description}
                         </p>
                       </div>
-                    </div>
+                    </ScrollRevealItem>
                   );
                 })}
               </div>
@@ -3936,7 +4051,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                       ? resolveStoryItemPhoto(item.photoUrl, idx, false)
                       : '';
                   return (
-                    <div key={item.id} className={`relative reveal-child ${idx % 2 === 0 ? 'reveal-child-right' : 'reveal-child-left'} reveal-delay-${Math.min(4, idx + 1)}`}>
+                    <ScrollRevealItem
+                      key={item.id}
+                      baseClass={`reveal-item ${idx % 2 === 0 ? 'reveal-child-right' : 'reveal-child-left'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={220}
+                      className="relative"
+                    >
                       <span
                         className="absolute -left-[20px] top-4 w-2.5 h-2.5 rounded-full border-2"
                         style={{ backgroundColor: mergedTheme.background, borderColor: st.primary }}
@@ -3974,54 +4095,60 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                           </p>
                         </div>
                       </div>
-                    </div>
+                    </ScrollRevealItem>
                   );
                 })}
               </div>
             ) : (
-              <div className="space-y-4 reveal-stagger-group">
+              <div className="space-y-4">
                 {(c.loveStory || []).map((item, idx) => {
                   const itemImg =
                     storyPhotoMode === 'per-story'
                       ? resolveStoryItemPhoto(item.photoUrl, idx, false)
                       : '';
                   return (
-                    <div
+                    <ScrollRevealItem
                       key={item.id}
-                      className={`border text-center overflow-hidden ${
-                        blockDesign.storyStyle === 'postcard-notes' && !isSeamlessTheme ? 'border-dashed' : ''
-                      } ${isSeamlessTheme ? 'backdrop-blur-[6px] shadow-[0_14px_34px_-22px_rgba(58,44,24,0.22)]' : ''}`}
-                      style={{
-                        backgroundColor: st.surface,
-                        borderColor: blockDesign.storyStyle === 'royal-chronicle' ? st.primary : st.border,
-                        borderRadius: template.layout.cardRadius,
-                      }}
+                      baseClass={`reveal-item ${idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={220}
                     >
-                      {itemImg && (
-                        <button
-                          type="button"
-                          onClick={() => setLightboxImg(itemImg)}
-                          className="block w-full aspect-[16/9] overflow-hidden focus:outline-none group"
-                        >
-                          <SafeImage
-                            src={itemImg}
-                            alt={item.title}
-                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                          />
-                        </button>
-                      )}
-                      <div className="p-5">
-                        <div className="text-xs font-semibold tracking-widest tabular-nums mb-1" style={{ color: st.primary }}>
-                          ✦ {item.year} ✦
+                      <div
+                        className={`border text-center overflow-hidden ${
+                          blockDesign.storyStyle === 'postcard-notes' && !isSeamlessTheme ? 'border-dashed' : ''
+                        } ${isSeamlessTheme ? 'backdrop-blur-[6px] shadow-[0_14px_34px_-22px_rgba(58,44,24,0.22)]' : ''}`}
+                        style={{
+                          backgroundColor: st.surface,
+                          borderColor: blockDesign.storyStyle === 'royal-chronicle' ? st.primary : st.border,
+                          borderRadius: template.layout.cardRadius,
+                        }}
+                      >
+                        {itemImg && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImg(itemImg)}
+                            className="block w-full aspect-[16/9] overflow-hidden focus:outline-none group"
+                          >
+                            <SafeImage
+                              src={itemImg}
+                              alt={item.title}
+                              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                            />
+                          </button>
+                        )}
+                        <div className="p-5">
+                          <div className="text-xs font-semibold tracking-widest tabular-nums mb-1" style={{ color: st.primary }}>
+                            ✦ {item.year} ✦
+                          </div>
+                          <h4 className="text-base font-semibold mb-1.5" style={{ fontFamily: displayFont }}>
+                            {item.title}
+                          </h4>
+                          <p className="text-xs leading-relaxed max-w-sm mx-auto" style={{ color: st.mutedText }}>
+                            {item.description}
+                          </p>
                         </div>
-                        <h4 className="text-base font-semibold mb-1.5" style={{ fontFamily: displayFont }}>
-                          {item.title}
-                        </h4>
-                        <p className="text-xs leading-relaxed max-w-sm mx-auto" style={{ color: st.mutedText }}>
-                          {item.description}
-                        </p>
                       </div>
-                    </div>
+                    </ScrollRevealItem>
                   );
                 })}
               </div>
@@ -4058,11 +4185,11 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               </h2>
             </div>
             <div
-              className={`${
+              className={
                 blockDesign.galleryStyle === 'sand-journal-grid'
                   ? 'grid grid-cols-2 gap-2.5'
                   : 'grid grid-cols-2 gap-3'
-              } reveal-stagger-group`}
+              }
             >
               {(c.galleryPhotos || []).map((photoUrl, idx) => {
                 const isSandGrid = blockDesign.galleryStyle === 'sand-journal-grid';
@@ -4078,38 +4205,45 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 const isGilded = blockDesign.galleryStyle === 'gilded-gallery';
 
                 return (
-                  <button
+                  <ScrollRevealItem
                     key={`${photoUrl}-${idx}`}
-                    type="button"
-                    onClick={() => setLightboxImg(photoUrl)}
-                    className={`group relative overflow-hidden border focus:outline-none transition-transform duration-500 ${
-                      isFeaturedWide
-                        ? 'col-span-2 aspect-[16/10]'
-                        : isMasonry && idx % 2 === 1
-                          ? 'aspect-[3/4]'
-                          : 'aspect-[4/3]'
-                    } ${isPolaroid ? 'p-1.5 pb-4 bg-white shadow-sm hover:-translate-y-0.5' : ''}`}
-                    style={{
-                      borderColor: isGilded ? st.primary : st.border,
-                      borderRadius: isSandGrid
-                        ? '12px'
-                        : isArchedTile
-                          ? '80px 80px 12px 12px'
-                          : isPolaroid
-                            ? '8px'
-                            : blockDesign.galleryStyle === 'editorial-filmstrip'
-                              ? '2px'
-                              : template.layout.cardRadius,
-                    }}
+                    baseClass={`reveal-item ${idx % 2 === 0 ? 'reveal-child-zoom' : 'reveal-child-up'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={170}
+                    className={isFeaturedWide ? 'col-span-2' : ''}
                   >
-                    <SafeImage
-                      src={photoUrl}
-                      alt={`Momen galeri pernikahan ${idx + 1}`}
-                      className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${
-                        isPolaroid ? 'rounded-[4px]' : ''
-                      }`}
-                    />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImg(photoUrl)}
+                      className={`group relative w-full overflow-hidden border focus:outline-none transition-transform duration-500 ${
+                        isFeaturedWide
+                          ? 'aspect-[16/10]'
+                          : isMasonry && idx % 2 === 1
+                            ? 'aspect-[3/4]'
+                            : 'aspect-[4/3]'
+                      } ${isPolaroid ? 'p-1.5 pb-4 bg-white shadow-sm hover:-translate-y-0.5' : ''}`}
+                      style={{
+                        borderColor: isGilded ? st.primary : st.border,
+                        borderRadius: isSandGrid
+                          ? '12px'
+                          : isArchedTile
+                            ? '80px 80px 12px 12px'
+                            : isPolaroid
+                              ? '8px'
+                              : blockDesign.galleryStyle === 'editorial-filmstrip'
+                                ? '2px'
+                                : template.layout.cardRadius,
+                      }}
+                    >
+                      <SafeImage
+                        src={photoUrl}
+                        alt={`Momen galeri pernikahan ${idx + 1}`}
+                        className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${
+                          isPolaroid ? 'rounded-[4px]' : ''
+                        }`}
+                      />
+                    </button>
+                  </ScrollRevealItem>
                 );
               })}
             </div>
@@ -4478,7 +4612,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             sectionId="wishes"
             className="px-6 pb-8"
           >
-            <div className="space-y-3 max-h-72 overflow-y-auto pr-1 reveal-stagger-group">
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {localWishes.length === 0 ? (
                 <div
                   className="p-5 text-center border text-xs"
@@ -4492,25 +4626,31 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 </div>
               ) : (
                 localWishes.map((w) => (
-                  <div
+                  <ScrollRevealItem
                     key={w.id}
-                    className="p-4 border"
-                    style={{
-                      backgroundColor: mergedTheme.surface,
-                      borderColor: mergedTheme.border,
-                      borderRadius: template.layout.cardRadius,
-                    }}
+                    baseClass="reveal-item reveal-child-up"
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={130}
                   >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-sm font-semibold">{w.authorName}</span>
-                      <span className="text-[11px]" style={{ color: mergedTheme.mutedText }}>
-                        {w.relation || 'Tamu'}
-                      </span>
+                    <div
+                      className="p-4 border"
+                      style={{
+                        backgroundColor: mergedTheme.surface,
+                        borderColor: mergedTheme.border,
+                        borderRadius: template.layout.cardRadius,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-sm font-semibold">{w.authorName}</span>
+                        <span className="text-[11px]" style={{ color: mergedTheme.mutedText }}>
+                          {w.relation || 'Tamu'}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed" style={{ color: mergedTheme.mutedText }}>
+                        {w.message}
+                      </p>
                     </div>
-                    <p className="text-xs leading-relaxed" style={{ color: mergedTheme.mutedText }}>
-                      {w.message}
-                    </p>
-                  </div>
+                  </ScrollRevealItem>
                 ))
               )}
             </div>
@@ -4554,34 +4694,40 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               >
                 {c.giftNote}
               </p>
-              <div className="space-y-3 reveal-stagger-group">
-                {(c.giftAccounts || []).map((acc) => (
-                  <div
+              <div className="space-y-3">
+                {(c.giftAccounts || []).map((acc, idx) => (
+                  <ScrollRevealItem
                     key={acc.id}
-                    className="p-4 border text-left flex items-center justify-between gap-3"
-                    style={{ borderColor: mergedTheme.border, borderRadius: '12px' }}
+                    baseClass={`reveal-item ${idx % 2 === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={200}
                   >
-                    <div>
-                      <p className="text-xs font-semibold" style={{ color: mergedTheme.primary }}>
-                        {acc.bankName}
-                      </p>
-                      <p className="text-sm font-mono font-semibold tabular-nums mt-0.5">
-                        {acc.accountNumber}
-                      </p>
-                      <p className="text-xs mt-0.5" style={{ color: mergedTheme.mutedText }}>
-                        a.n. {acc.accountHolder}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => copyText(acc.id, acc.accountNumber)}
-                      className="px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
-                      style={{ borderColor: mergedTheme.border }}
+                    <div
+                      className="p-4 border text-left flex items-center justify-between gap-3"
+                      style={{ borderColor: mergedTheme.border, borderRadius: '12px' }}
                     >
-                      {copiedKey === acc.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedKey === acc.id ? 'Tersalin' : 'Salin'}</span>
-                    </button>
-                  </div>
+                      <div>
+                        <p className="text-xs font-semibold" style={{ color: mergedTheme.primary }}>
+                          {acc.bankName}
+                        </p>
+                        <p className="text-sm font-mono font-semibold tabular-nums mt-0.5">
+                          {acc.accountNumber}
+                        </p>
+                        <p className="text-xs mt-0.5" style={{ color: mergedTheme.mutedText }}>
+                          a.n. {acc.accountHolder}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyText(acc.id, acc.accountNumber)}
+                        className="px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
+                        style={{ borderColor: mergedTheme.border }}
+                      >
+                        {copiedKey === acc.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedKey === acc.id ? 'Tersalin' : 'Salin'}</span>
+                      </button>
+                    </div>
+                  </ScrollRevealItem>
                 ))}
               </div>
             </div>
