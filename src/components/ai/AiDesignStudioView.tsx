@@ -70,6 +70,17 @@ const DISPLAY_FONT_MAP: Record<string, string> = {
   'Cormorant Garamond': '"Cormorant Garamond", Georgia, serif',
   'Great Vibes': '"Great Vibes", cursive',
   'Alex Brush': '"Alex Brush", cursive',
+  Allura: '"Allura", cursive',
+  Parisienne: '"Parisienne", cursive',
+  Sacramento: '"Sacramento", cursive',
+  'Pinyon Script': '"Pinyon Script", cursive',
+  Italianno: '"Italianno", cursive',
+  'Petit Formal Script': '"Petit Formal Script", cursive',
+  'Beau Rivage': '"Beau Rivage", cursive',
+  'Herr Von Muellerhoff': '"Herr Von Muellerhoff", cursive',
+  'Mrs Saint Delafield': '"Mrs Saint Delafield", cursive',
+  Qwigley: '"Qwigley", cursive',
+  Tangerine: '"Tangerine", cursive',
   Cinzel: '"Cinzel", Georgia, serif',
   'Bodoni Moda': '"Bodoni Moda", Georgia, serif',
   'Plus Jakarta Sans': '"Plus Jakarta Sans", sans-serif',
@@ -671,6 +682,12 @@ export const AiDesignStudioView: React.FC<AiDesignStudioViewProps> = ({
                     <option>Serif Mewah</option>
                     <option>Kaligrafi Romantis (Great Vibes)</option>
                     <option>Skrip Elegan (Alex Brush)</option>
+                    <option>Kaligrafi Halus Formal (Pinyon Script)</option>
+                    <option>Pena Italia Tipis (Italianno)</option>
+                    <option>Kaligrafi Modern Ringan (Beau Rivage)</option>
+                    <option>Skrip Prancis Ramping (Petit Formal Script)</option>
+                    <option>Kaligrafi Lembut (Allura)</option>
+                    <option>Tanda Tangan Ultra Tipis (Herr Von Muellerhoff)</option>
                     <option>Kerajaan Klasik (Cinzel)</option>
                     <option>Editorial Vogue (Bodoni Moda)</option>
                     <option value="Modern Sans">Sans Modern</option>

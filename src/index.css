@@ -1706,6 +1706,297 @@
     filter: none !important;
     transition: none !important;
   }
+  .em-sunflower-backdrop,
+  .em-sunflower-meadow .open-stagger-floral,
+  .em-sunflower-meadow .open-stagger-1,
+  .em-sunflower-meadow .open-stagger-2,
+  .em-sunflower-meadow .open-stagger-3,
+  .em-sunflower-meadow .open-stagger-photo,
+  .em-sunflower-meadow .open-stagger-4,
+  .em-sunflower-meadow .open-stagger-5,
+  .em-sunflower-meadow .open-stagger-6,
+  .em-seamless-theme .open-stagger-floral,
+  .em-seamless-theme .open-stagger-1,
+  .em-seamless-theme .open-stagger-2,
+  .em-seamless-theme .open-stagger-3,
+  .em-seamless-theme .open-stagger-photo,
+  .em-seamless-theme .open-stagger-4,
+  .em-seamless-theme .open-stagger-5,
+  .em-seamless-theme .open-stagger-6 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* ==================== DELICATE CALLIGRAPHY SAFEGUARD ==================== */
+/* Prevent browsers from faux-bolding thin wedding script fonts */
+[style*='Great Vibes'],
+[style*='Alex Brush'],
+[style*='Allura'],
+[style*='Parisienne'],
+[style*='Sacramento'],
+[style*='Pinyon Script'],
+[style*='Italianno'],
+[style*='Petit Formal Script'],
+[style*='Beau Rivage'],
+[style*='Herr Von Muellerhoff'],
+[style*='Mrs Saint Delafield'],
+[style*='Qwigley'],
+[style*='Tangerine'] {
+  font-weight: 400 !important;
+  font-synthesis: none;
+  letter-spacing: 0.01em;
+}
+
+/* ==================== PILOT: SUNFLOWER MEADOW BLOOM ==================== */
+@keyframes sunflowerBackdropBreath {
+  0%, 100% {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.085) translate3d(0, -1.2%, 0);
+  }
+}
+
+@keyframes sunflowerBloomUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 34px, 0) scale(0.92);
+    filter: blur(3px);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1.015);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes sunflowerBloomFloral {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -22px, 0) scale(0.84) rotate(-6deg);
+    filter: blur(3px);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.04) rotate(1.5deg);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    filter: blur(0px);
+  }
+}
+
+@keyframes sunflowerPhotoFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) scale(0.89) rotate(-2.5deg);
+    filter: blur(3.5px);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.02) rotate(0.6deg);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    filter: blur(0px);
+  }
+}
+
+@keyframes sunflowerBtnBloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.88);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.em-sunflower-backdrop {
+  animation: sunflowerBackdropBreath 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Soften prominent dashed & outer borders so cards float effortlessly on watercolor */
+.em-sunflower-meadow .border-dashed,
+.em-seamless-theme .border-dashed {
+  border-style: solid !important;
+}
+
+.em-sunflower-meadow .border-dashed {
+  border-color: rgba(199, 138, 44, 0.14) !important;
+}
+
+.em-sunflower-meadow .rounded-xl.border:not(button):not(input):not(textarea):not(select),
+.em-sunflower-meadow .rounded-2xl.border:not(button):not(input):not(textarea):not(select),
+.em-sunflower-meadow .rounded-3xl.border:not(button):not(input):not(textarea):not(select) {
+  border-color: rgba(199, 138, 44, 0.13);
+  box-shadow: 0 12px 34px -22px rgba(138, 96, 32, 0.22);
+}
+
+.em-seamless-light .rounded-xl.border:not(button):not(input):not(textarea):not(select),
+.em-seamless-light .rounded-2xl.border:not(button):not(input):not(textarea):not(select),
+.em-seamless-light .rounded-3xl.border:not(button):not(input):not(textarea):not(select) {
+  box-shadow: 0 12px 34px -22px rgba(58, 44, 24, 0.2);
+}
+
+.em-seamless-dark .rounded-xl.border:not(button):not(input):not(textarea):not(select),
+.em-seamless-dark .rounded-2xl.border:not(button):not(input):not(textarea):not(select),
+.em-seamless-dark .rounded-3xl.border:not(button):not(input):not(textarea):not(select) {
+  box-shadow: 0 16px 40px -22px rgba(0, 0, 0, 0.55);
+}
+
+.em-sunflower-meadow input:not(:focus),
+.em-sunflower-meadow textarea:not(:focus),
+.em-sunflower-meadow select:not(:focus) {
+  border-color: rgba(199, 138, 44, 0.22);
+  background-color: rgba(255, 253, 247, 0.85);
+}
+
+.em-seamless-light input:not(:focus),
+.em-seamless-light textarea:not(:focus),
+.em-seamless-light select:not(:focus) {
+  background-color: rgba(255, 253, 249, 0.84);
+}
+
+/* Livelier choreographed opening sequence with organic sunlit bloom */
+.em-sunflower-meadow .open-stagger-floral,
+.em-seamless-theme .open-stagger-floral {
+  animation: sunflowerBloomFloral 1.35s cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.em-sunflower-meadow .open-stagger-1,
+.em-seamless-theme .open-stagger-1 {
+  animation: sunflowerBloomUp 1.15s cubic-bezier(0.22, 1, 0.36, 1) 170ms both;
+}
+
+.em-sunflower-meadow .open-stagger-2,
+.em-seamless-theme .open-stagger-2 {
+  animation: sunflowerBloomUp 1.25s cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+}
+
+.em-sunflower-meadow .open-stagger-3,
+.em-seamless-theme .open-stagger-3 {
+  animation: sunflowerBloomUp 1.2s cubic-bezier(0.22, 1, 0.36, 1) 430ms both;
+}
+
+.em-sunflower-meadow .open-stagger-photo,
+.em-seamless-theme .open-stagger-photo {
+  animation: sunflowerPhotoFloat 1.45s cubic-bezier(0.22, 1, 0.36, 1) 540ms both;
+}
+
+.em-sunflower-meadow .open-stagger-4,
+.em-seamless-theme .open-stagger-4 {
+  animation: sunflowerBloomUp 1.18s cubic-bezier(0.22, 1, 0.36, 1) 690ms both;
+}
+
+.em-sunflower-meadow .open-stagger-5,
+.em-seamless-theme .open-stagger-5 {
+  animation: sunflowerBtnBloom 1.1s cubic-bezier(0.22, 1, 0.36, 1) 830ms both;
+}
+
+.em-sunflower-meadow .open-stagger-6,
+.em-seamless-theme .open-stagger-6 {
+  animation: sunflowerBloomUp 1.1s cubic-bezier(0.22, 1, 0.36, 1) 960ms both;
+}
+
+/* Livelier scroll-reveal choreography with subtle spring-bloom overshoot */
+.em-sunflower-meadow .reveal-child,
+.em-sunflower-meadow .reveal-stagger-group > *,
+.em-seamless-theme .reveal-child,
+.em-seamless-theme .reveal-stagger-group > * {
+  transition:
+    opacity 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.32s cubic-bezier(0.18, 1.18, 0.32, 1),
+    clip-path 1.25s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 1.0s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.em-sunflower-meadow .reveal-child-left,
+.em-seamless-theme .reveal-child-left {
+  transform: translate3d(-44px, 10px, 0) rotate(-1.5deg);
+  filter: blur(2.5px);
+}
+
+.em-sunflower-meadow .reveal-child-right,
+.em-seamless-theme .reveal-child-right {
+  transform: translate3d(44px, 10px, 0) rotate(1.5deg);
+  filter: blur(2.5px);
+}
+
+.em-sunflower-meadow .reveal-child-up,
+.em-seamless-theme .reveal-child-up {
+  transform: translate3d(0, 38px, 0) scale(0.95);
+  filter: blur(2px);
+}
+
+.em-sunflower-meadow .reveal-child-down,
+.em-seamless-theme .reveal-child-down {
+  transform: translate3d(0, -28px, 0) scale(0.96);
+  filter: blur(2px);
+}
+
+.em-sunflower-meadow .reveal-child-zoom,
+.em-seamless-theme .reveal-child-zoom {
+  transform: scale(0.84) translate3d(0, 18px, 0);
+  filter: blur(3px);
+}
+
+.em-sunflower-meadow .reveal-child-card-deal,
+.em-seamless-theme .reveal-child-card-deal {
+  transform: translate3d(0, 42px, 0) rotate(-4deg) scale(0.9);
+  filter: blur(2px);
+}
+
+.em-sunflower-meadow .reveal-stagger-group > *:nth-child(4n + 1),
+.em-seamless-theme .reveal-stagger-group > *:nth-child(4n + 1) {
+  transform: translate3d(-34px, 16px, 0) rotate(-1.8deg) scale(0.94);
+  transition-delay: 80ms;
+}
+
+.em-sunflower-meadow .reveal-stagger-group > *:nth-child(4n + 2),
+.em-seamless-theme .reveal-stagger-group > *:nth-child(4n + 2) {
+  transform: translate3d(34px, 16px, 0) rotate(1.8deg) scale(0.94);
+  transition-delay: 210ms;
+}
+
+.em-sunflower-meadow .reveal-stagger-group > *:nth-child(4n + 3),
+.em-seamless-theme .reveal-stagger-group > *:nth-child(4n + 3) {
+  transform: scale(0.88) translate3d(0, 26px, 0);
+  transition-delay: 340ms;
+}
+
+.em-sunflower-meadow .reveal-stagger-group > *:nth-child(4n + 4),
+.em-seamless-theme .reveal-stagger-group > *:nth-child(4n + 4) {
+  transform: translate3d(0, 34px, 0) scale(0.92);
+  transition-delay: 470ms;
+}
+
+.em-sunflower-meadow .reveal-block-visible .reveal-child,
+.em-sunflower-meadow .reveal-block-visible .reveal-stagger-group > *,
+.em-seamless-theme .reveal-block-visible .reveal-child,
+.em-seamless-theme .reveal-block-visible .reveal-stagger-group > * {
+  opacity: 1;
+  transform: perspective(900px) rotateX(0deg) rotate(0deg) translate3d(0, 0, 0) scale(1);
+  clip-path: inset(0% 0% 0% 0%);
+  filter: blur(0px);
 }
 
 /* Scoped settled-frame freeze used when capturing real theme screenshots for Marketplace Kit */
@@ -1750,6 +2041,23 @@
 .em-capture-freeze .reveal-block-hidden-minimal-clean,
 .em-capture-freeze .reveal-child,
 .em-capture-freeze .reveal-stagger-group > *,
+.em-capture-freeze .em-sunflower-meadow .open-stagger-floral,
+.em-capture-freeze .em-sunflower-meadow .open-stagger-1,
+.em-capture-freeze .em-sunflower-meadow .open-stagger-2,
+.em-capture-freeze .em-sunflower-meadow .open-stagger-3,
+.em-capture-freeze .em-sunflower-meadow .open-stagger-photo,
+.em-capture-freeze .em-sunflower-meadow .open-stagger-4,
+.em-capture-freeze .em-sunflower-meadow .open-stagger-5,
+.em-capture-freeze .em-sunflower-meadow .open-stagger-6,
+.em-capture-freeze .em-seamless-theme .open-stagger-floral,
+.em-capture-freeze .em-seamless-theme .open-stagger-1,
+.em-capture-freeze .em-seamless-theme .open-stagger-2,
+.em-capture-freeze .em-seamless-theme .open-stagger-3,
+.em-capture-freeze .em-seamless-theme .open-stagger-photo,
+.em-capture-freeze .em-seamless-theme .open-stagger-4,
+.em-capture-freeze .em-seamless-theme .open-stagger-5,
+.em-capture-freeze .em-seamless-theme .open-stagger-6,
+.em-capture-freeze .em-sunflower-backdrop,
 .em-capture-freeze [data-em-reveal] {
   animation: none !important;
   opacity: 1 !important;

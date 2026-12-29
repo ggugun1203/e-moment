@@ -842,9 +842,9 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
       isDark: false,
     },
     typography: {
-      displayFont: '"Cormorant Garamond", Georgia, serif',
+      displayFont: '"Italianno", cursive',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Alex Brush", cursive',
+      accentFont: '"Cormorant Garamond", Georgia, serif',
       headingScale: 'grand',
     },
     background: {
@@ -889,7 +889,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     typography: {
       displayFont: '"Playfair Display", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Great Vibes", cursive',
+      accentFont: '"Pinyon Script", cursive',
       headingScale: 'grand',
     },
     background: {
@@ -928,13 +928,13 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
       text: '#382226',
       mutedText: '#7D5C62',
       accent: '#EBC6CA',
-      border: '#EAD6D5',
+      border: 'rgba(184, 107, 119, 0.16)',
       isDark: false,
     },
     typography: {
-      displayFont: '"Cormorant Garamond", Georgia, serif',
+      displayFont: '"Petit Formal Script", cursive',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Alex Brush", cursive',
+      accentFont: '"Cormorant Garamond", Georgia, serif',
       headingScale: 'grand',
     },
     background: {
@@ -944,7 +944,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     },
     decorations: {
       motif: 'botanical-petals',
-      frameStyle: 'double-line',
+      frameStyle: 'minimal',
       dividerStyle: 'botanical',
     },
     layout: {
@@ -979,7 +979,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     typography: {
       displayFont: '"Marcellus", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Cormorant Garamond", Georgia, serif',
+      accentFont: '"Mrs Saint Delafield", cursive',
       headingScale: 'classic',
     },
     background: {
@@ -1024,7 +1024,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     typography: {
       displayFont: '"Playfair Display", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Great Vibes", cursive',
+      accentFont: '"Beau Rivage", cursive',
       headingScale: 'grand',
     },
     background: {
@@ -1067,9 +1067,9 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
       isDark: false,
     },
     typography: {
-      displayFont: '"Cormorant Garamond", Georgia, serif',
+      displayFont: '"Pinyon Script", cursive',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Alex Brush", cursive',
+      accentFont: '"Cormorant Garamond", Georgia, serif',
       headingScale: 'grand',
     },
     background: {
@@ -1112,9 +1112,9 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
       isDark: false,
     },
     typography: {
-      displayFont: '"Playfair Display", Georgia, serif',
+      displayFont: '"Beau Rivage", cursive',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Great Vibes", cursive',
+      accentFont: '"Cormorant Garamond", Georgia, serif',
       headingScale: 'grand',
     },
     background: {
@@ -1153,13 +1153,13 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
       text: '#352A18',
       mutedText: '#766547',
       accent: '#EDD089',
-      border: '#E9DEC1',
+      border: 'rgba(199, 138, 44, 0.14)',
       isDark: false,
     },
     typography: {
       displayFont: '"Fraunces", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Cormorant Garamond", Georgia, serif',
+      accentFont: '"Italianno", cursive',
       headingScale: 'classic',
     },
     background: {
@@ -1169,7 +1169,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     },
     decorations: {
       motif: 'garden-butterfly',
-      frameStyle: 'double-line',
+      frameStyle: 'minimal',
       dividerStyle: 'botanical',
     },
     layout: {
@@ -1204,7 +1204,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     typography: {
       displayFont: '"Marcellus", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Alex Brush", cursive',
+      accentFont: '"Qwigley", cursive',
       headingScale: 'classic',
     },
     background: {
@@ -1249,7 +1249,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     typography: {
       displayFont: '"Cormorant Garamond", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Great Vibes", cursive',
+      accentFont: '"Herr Von Muellerhoff", cursive',
       headingScale: 'grand',
     },
     background: {
@@ -1690,7 +1690,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     typography: {
       displayFont: '"Playfair Display", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Cormorant Garamond", Georgia, serif',
+      accentFont: '"Pinyon Script", cursive',
       headingScale: 'grand',
     },
     background: {
@@ -1717,8 +1717,8 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     name: 'Nocturne Gold Sovereign',
     category: 'Luxury',
     description: 'Kanvas hitam beludru mewah berhias bingkai emas metalik dan tipografi megah bergaya ballroom.',
-    thumbnail: GENERATED_ASSETS.thumbLuxuryObsidian,
-    previewImage: GENERATED_ASSETS.thumbLuxuryObsidian,
+    thumbnail: GENERATED_ASSETS.floralEmeraldGold,
+    previewImage: GENERATED_ASSETS.floralEmeraldGold,
     isPremium: true,
     isPublished: true,
     theme: {
@@ -1863,7 +1863,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
       text: '#36261E',
       mutedText: '#7D675B',
       accent: '#BD7554',
-      border: '#E2D3C1',
+      border: 'rgba(163, 92, 62, 0.16)',
       isDark: false,
     },
     typography: {
@@ -1878,7 +1878,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     },
     decorations: {
       motif: 'rustic-wreath',
-      frameStyle: 'double-line',
+      frameStyle: 'minimal',
       dividerStyle: 'botanical',
     },
     layout: {
@@ -1985,8 +1985,8 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     name: 'Madinah Emerald Mihrab',
     category: 'Islamic',
     description: 'Nuansa hijau zamrud yang tenang dengan bingkai lengkung mihrab, ornamen geometris halus, dan aksen emas hangat.',
-    thumbnail: GENERATED_ASSETS.thumbIslamicEmerald,
-    previewImage: GENERATED_ASSETS.thumbIslamicEmerald,
+    thumbnail: GENERATED_ASSETS.islamicEmeraldMihrabBg,
+    previewImage: GENERATED_ASSETS.islamicEmeraldMihrabBg,
     isPremium: true,
     isPublished: true,
     theme: {
@@ -2003,12 +2003,12 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     typography: {
       displayFont: '"Cormorant Garamond", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Playfair Display", Georgia, serif',
+      accentFont: '"Italianno", cursive',
       headingScale: 'grand',
     },
     background: {
       pattern: 'arch',
-      imageUrl: GENERATED_ASSETS.ornamentIslamicMihrab,
+      imageUrl: GENERATED_ASSETS.islamicEmeraldMihrabBg,
       overlayOpacity: 0.22,
     },
     decorations: {
@@ -2136,7 +2136,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     typography: {
       displayFont: '"Playfair Display", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", sans-serif',
-      accentFont: '"Cormorant Garamond", Georgia, serif',
+      accentFont: '"Petit Formal Script", cursive',
       headingScale: 'grand',
     },
     background: {
@@ -2269,7 +2269,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
       isDark: false,
     },
     typography: {
-      displayFont: '"Great Vibes", cursive',
+      displayFont: '"Allura", cursive',
       bodyFont: '"Quicksand", sans-serif',
       accentFont: '"Cormorant Garamond", Georgia, serif',
       headingScale: 'classic',
@@ -2310,7 +2310,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
       text: '#322216',
       mutedText: '#735B47',
       accent: '#BF814C',
-      border: '#DFCEB2',
+      border: 'rgba(156, 98, 51, 0.16)',
       isDark: false,
     },
     typography: {
@@ -2326,7 +2326,7 @@ export const INITIAL_TEMPLATES: TemplateConfig[] = [
     },
     decorations: {
       motif: 'rustic-wreath',
-      frameStyle: 'double-line',
+      frameStyle: 'minimal',
       dividerStyle: 'botanical',
     },
     layout: {

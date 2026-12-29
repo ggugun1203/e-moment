@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Calendar,
@@ -330,6 +330,84 @@ function findScrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
+const SEAMLESS_EXCLUDED_VARIANTS = new Set<string>([
+  'riviera-editorial',
+  'fullbleed-modern',
+  'korean-romance',
+  'carousel-cinema-noir',
+  'carousel-polaroid-story',
+  'carousel-editorial-vogue',
+  'carousel-3d-coverflow',
+  'carousel-atelier-arch',
+  'misty-sage-highland',
+  'misty-sakura-garden',
+  'misty-azure-hydrangea',
+  'misty-lavender-valley',
+  'misty-amber-autumn',
+  'misty-terracotta-oasis',
+  'misty-emerald-terrace',
+  'misty-glacier-fjord',
+  'misty-twilight-alpine',
+  'sand-botanical',
+  'batak-ulos-ribbon',
+  'sage-watercolor-deck',
+  'noir-aysha-spotlight',
+  'ivory-lantern-arch',
+  'phinisi-blush-ribbon',
+]);
+
+const SEAMLESS_AIRY_SECTIONS = new Set<string>([
+  'couple_intro',
+  'parents',
+  'countdown',
+  'reception',
+  'gallery',
+  'maps',
+  'rsvp',
+  'wishes',
+  'gift',
+  'whatsapp_share',
+]);
+
+const SEAMLESS_SECTION_FLIP: Record<string, string> = {
+  parents: 'scale-x-[-1]',
+  countdown: 'scale-x-[-1] scale-y-[-1]',
+  ceremony: 'scale-x-[-1]',
+  reception: 'scale-y-[-1]',
+  gallery: 'scale-x-[-1]',
+  location: 'scale-x-[-1]',
+  maps: 'scale-y-[-1]',
+  rsvp: 'scale-x-[-1]',
+  guestbook: 'scale-x-[-1]',
+  gift: 'scale-x-[-1] scale-y-[-1]',
+  whatsapp_share: 'scale-x-[-1]',
+};
+
+function hexToRgbTuple(hex?: string, fallback: [number, number, number] = [252, 248, 238]): [number, number, number] {
+  const clean = (hex || '').trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(clean)) {
+    return [
+      parseInt(clean[0] + clean[0], 16),
+      parseInt(clean[1] + clean[1], 16),
+      parseInt(clean[2] + clean[2], 16),
+    ];
+  }
+  if (/^[0-9a-f]{6}$/i.test(clean)) {
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+  return fallback;
+}
+
+const SeamlessSectionContext = createContext<{
+  active: boolean;
+  templateBgUrl?: string;
+  isDark: boolean;
+}>({ active: false, isDark: false });
+
 /** Silky center-triggered scroll reveal wrapper with optional full-bleed photo backdrop */
 const ScrollRevealSection: React.FC<{
   preset: AnimationPreset;
@@ -340,6 +418,7 @@ const ScrollRevealSection: React.FC<{
   themeBgColor?: string;
   children: React.ReactNode;
 }> = ({ preset, sectionId, className = '', style, backdrop, themeBgColor, children }) => {
+  const seamlessCtx = useContext(SeamlessSectionContext);
   const ref = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
 
@@ -428,19 +507,69 @@ const ScrollRevealSection: React.FC<{
   const overlayOpacity = Math.min(0.92, Math.max(0.1, backdrop?.overlayOpacity ?? 0.55));
   const blurPx = backdrop?.blurPx ?? 0;
 
+  const isSunflowerSectionBg =
+    hasPhotoBackdrop &&
+    (backdrop?.imageUrl === GENERATED_ASSETS.gardenSunflowerMeadowSection ||
+      backdrop?.imageUrl === GENERATED_ASSETS.gardenSunflowerClosing ||
+      backdrop?.imageUrl === GENERATED_ASSETS.gardenSunflowerWash);
+
+  const isAutoTemplateSeamless =
+    hasPhotoBackdrop &&
+    !isSunflowerSectionBg &&
+    seamlessCtx.active &&
+    Boolean(seamlessCtx.templateBgUrl) &&
+    backdrop?.imageUrl === seamlessCtx.templateBgUrl;
+
+  const isAnySeamlessBg = isSunflowerSectionBg || isAutoTemplateSeamless;
+
   const scrimStyle: React.CSSProperties | undefined = hasPhotoBackdrop
-    ? backdrop?.overlayTone === 'light'
-      ? {
-          background: `linear-gradient(180deg, rgba(255,252,247,${Math.max(0.12, overlayOpacity - 0.14)}) 0%, rgba(255,252,247,${overlayOpacity}) 55%, rgba(255,252,247,${Math.min(0.95, overlayOpacity + 0.1)}) 100%)`,
-        }
-      : backdrop?.overlayTone === 'theme'
+    ? isSunflowerSectionBg
+      ? sectionId === 'closing'
         ? {
-            backgroundColor: themeBgColor || '#1C1815',
-            opacity: overlayOpacity,
+            background:
+              'linear-gradient(180deg, #FCF8EE 0%, rgba(252,248,238,0.72) 12%, rgba(252,248,238,0.14) 28%, rgba(252,248,238,0.06) 65%, rgba(252,248,238,0.02) 100%)',
           }
         : {
-            background: `linear-gradient(180deg, rgba(16,13,11,${Math.max(0.1, overlayOpacity - 0.22)}) 0%, rgba(16,13,11,${overlayOpacity}) 58%, rgba(16,13,11,${Math.min(0.92, overlayOpacity + 0.12)}) 100%)`,
+            background:
+              'linear-gradient(180deg, #FCF8EE 0%, rgba(252,248,238,0.78) 11%, rgba(252,248,238,0.16) 26%, rgba(252,248,238,0.06) 50%, rgba(252,248,238,0.16) 74%, rgba(252,248,238,0.78) 89%, #FCF8EE 100%)',
           }
+      : isAutoTemplateSeamless
+        ? (() => {
+            const [r, g, b] = hexToRgbTuple(
+              themeBgColor,
+              seamlessCtx.isDark ? [18, 16, 14] : [252, 248, 238]
+            );
+            const isAiry = Boolean(sectionId && SEAMLESS_AIRY_SECTIONS.has(sectionId));
+            const centerAlpha = seamlessCtx.isDark
+              ? isAiry
+                ? 0.7
+                : 0.48
+              : isAiry
+                ? 0.62
+                : 0.28;
+            const shoulderAlpha = Math.min(0.92, centerAlpha + 0.2);
+            const edgeFade = Math.min(0.94, Math.max(0.76, centerAlpha + 0.34));
+            if (sectionId === 'closing') {
+              return {
+                background: `linear-gradient(180deg, rgb(${r},${g},${b}) 0%, rgba(${r},${g},${b},${edgeFade}) 12%, rgba(${r},${g},${b},${centerAlpha + 0.06}) 28%, rgba(${r},${g},${b},${Math.max(0.18, centerAlpha - 0.08)}) 65%, rgba(${r},${g},${b},${Math.max(0.12, centerAlpha - 0.14)}) 100%)`,
+              };
+            }
+            return {
+              background: `linear-gradient(180deg, rgb(${r},${g},${b}) 0%, rgba(${r},${g},${b},${edgeFade}) 11%, rgba(${r},${g},${b},${shoulderAlpha}) 24%, rgba(${r},${g},${b},${centerAlpha}) 50%, rgba(${r},${g},${b},${shoulderAlpha}) 76%, rgba(${r},${g},${b},${edgeFade}) 89%, rgb(${r},${g},${b}) 100%)`,
+            };
+          })()
+        : backdrop?.overlayTone === 'light'
+          ? {
+              background: `linear-gradient(180deg, rgba(255,252,247,${Math.max(0.12, overlayOpacity - 0.14)}) 0%, rgba(255,252,247,${overlayOpacity}) 55%, rgba(255,252,247,${Math.min(0.95, overlayOpacity + 0.1)}) 100%)`,
+            }
+          : backdrop?.overlayTone === 'theme'
+            ? {
+                backgroundColor: themeBgColor || '#1C1815',
+                opacity: overlayOpacity,
+              }
+            : {
+                background: `linear-gradient(180deg, rgba(16,13,11,${Math.max(0.1, overlayOpacity - 0.22)}) 0%, rgba(16,13,11,${overlayOpacity}) 58%, rgba(16,13,11,${Math.min(0.92, overlayOpacity + 0.12)}) 100%)`,
+              }
     : undefined;
 
   return (
@@ -456,17 +585,32 @@ const ScrollRevealSection: React.FC<{
         visible ? 'reveal-block-visible' : 'reveal-block-pending'
       } ${hasPhotoBackdrop ? 'relative overflow-hidden' : ''} ${className}`}
     >
-      {hasPhotoBackdrop && backdrop?.imageUrl && (
-        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
-          <SafeImage
-            src={backdrop.imageUrl}
-            alt="Latar foto bagian undangan"
-            className="w-full h-full object-cover object-top scale-105"
-            style={blurPx > 0 ? { filter: `blur(${blurPx}px)` } : undefined}
-          />
-          <div className="absolute inset-0" style={scrimStyle} />
-        </div>
-      )}
+      {hasPhotoBackdrop && backdrop?.imageUrl && (() => {
+        const isSunflowerBottomBg =
+          backdrop.imageUrl === GENERATED_ASSETS.gardenSunflowerMeadowSection ||
+          backdrop.imageUrl === GENERATED_ASSETS.gardenSunflowerClosing;
+        const isSunflowerWashBg = backdrop.imageUrl === GENERATED_ASSETS.gardenSunflowerWash;
+        const posClass = isSunflowerBottomBg
+          ? 'object-bottom'
+          : isSunflowerWashBg || isAutoTemplateSeamless
+            ? 'object-center'
+            : 'object-top';
+        const motionClass = isAnySeamlessBg ? 'em-sunflower-backdrop' : '';
+        const flipClass = isAnySeamlessBg && sectionId ? SEAMLESS_SECTION_FLIP[sectionId] || '' : '';
+        return (
+          <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+            <div className={`w-full h-full ${flipClass}`}>
+              <SafeImage
+                src={backdrop.imageUrl}
+                alt="Latar foto bagian undangan"
+                className={`w-full h-full object-cover ${posClass} scale-105 ${motionClass}`}
+                style={blurPx > 0 ? { filter: `blur(${blurPx}px)` } : undefined}
+              />
+            </div>
+            <div className="absolute inset-0" style={scrimStyle} />
+          </div>
+        );
+      })()}
       {hasPhotoBackdrop ? <div className="relative z-10">{children}</div> : children}
     </div>
   );
@@ -505,6 +649,20 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const isKoreanRomanceTemplate = template.layout.heroVariant === 'korean-romance';
   const isFullBleedModernTemplate = template.layout.heroVariant === 'fullbleed-modern';
   const isRivieraEditorialTemplate = template.layout.heroVariant === 'riviera-editorial';
+  const isSunflowerMeadow = template.id === 'tpl-garden-sunflower-meadow';
+  const isSeamlessTheme =
+    !isFreshAi && !SEAMLESS_EXCLUDED_VARIANTS.has(template.layout.heroVariant);
+  const templateAutoBgUrl =
+    isSeamlessTheme && !isSunflowerMeadow && template.background?.imageUrl?.trim()
+      ? template.background.imageUrl.trim()
+      : undefined;
+  const hideRedundantCornerPngs =
+    isSunflowerMeadow ||
+    (isSeamlessTheme &&
+      Boolean(templateAutoBgUrl) &&
+      (template.id.startsWith('tpl-garden-') ||
+        template.id.startsWith('tpl-botanical-') ||
+        template.id.startsWith('tpl-floral-')));
   const effectiveHeroVariant =
     isFreshAi &&
     !isCarouselTemplate &&
@@ -526,19 +684,42 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   })();
   const effectiveIsDark = isFreshAi ? (computedDark ?? template.theme.isDark) : template.theme.isDark;
   const primaryColor = overrides.primaryColor || template.theme.primary;
+  const [bgR, bgG, bgB] = hexToRgbTuple(bgHex, effectiveIsDark ? [18, 16, 14] : [252, 248, 238]);
+  const [primR, primG, primB] = hexToRgbTuple(primaryColor, [199, 138, 44]);
+  const softBorderColor = isSunflowerMeadow
+    ? 'rgba(199, 138, 44, 0.13)'
+    : effectiveIsDark
+      ? `rgba(${primR}, ${primG}, ${primB}, 0.2)`
+      : `rgba(${primR}, ${primG}, ${primB}, 0.14)`;
+  const softSurfaceColor = isSunflowerMeadow
+    ? 'rgba(255, 253, 247, 0.72)'
+    : effectiveIsDark
+      ? `rgba(${bgR}, ${bgG}, ${bgB}, 0.62)`
+      : 'rgba(255, 253, 249, 0.74)';
+  const seamlessRootClass = isSunflowerMeadow
+    ? 'em-sunflower-meadow'
+    : isSeamlessTheme
+      ? `em-seamless-theme ${effectiveIsDark ? 'em-seamless-dark' : 'em-seamless-light'}`
+      : '';
   const mergedTheme = {
     ...template.theme,
     primary: primaryColor,
     secondary: overrides.secondaryColor || template.theme.secondary,
     background: bgHex,
-    surface: overrides.surfaceColor || template.theme.surface,
+    surface:
+      overrides.surfaceColor ||
+      (isSeamlessTheme && !isFreshAi ? softSurfaceColor : template.theme.surface),
     text: overrides.textColor || template.theme.text,
     mutedText: isFreshAi
       ? effectiveIsDark
         ? 'rgba(248, 242, 232, 0.8)'
         : 'rgba(42, 36, 30, 0.72)'
       : template.theme.mutedText,
-    border: isFreshAi ? `${primaryColor}55` : template.theme.border,
+    border: isFreshAi
+      ? `${primaryColor}55`
+      : isSeamlessTheme
+        ? softBorderColor
+        : template.theme.border,
     isDark: effectiveIsDark,
   };
 
@@ -594,6 +775,129 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     if (isFreshAi) {
       return undefined;
     }
+    if (isSunflowerMeadow) {
+      const sunflowerDefaults: Partial<Record<SectionType, SectionBackgroundConfig>> = {
+        couple_intro: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        profiles: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerMeadowSection,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        parents: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        wedding_date: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerMeadowSection,
+          overlayTone: 'light',
+          overlayOpacity: 0.12,
+          blurPx: 0,
+        },
+        countdown: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        ceremony: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerMeadowSection,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        reception: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        love_story: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerMeadowSection,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        gallery: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        location: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerMeadowSection,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        maps: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        rsvp: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.16,
+          blurPx: 0,
+        },
+        guestbook: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerClosing,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        wishes: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        gift: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.16,
+          blurPx: 0,
+        },
+        qrcode: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerMeadowSection,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        whatsapp_share: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerWash,
+          overlayTone: 'light',
+          overlayOpacity: 0.14,
+          blurPx: 0,
+        },
+        closing: {
+          imageUrl: GENERATED_ASSETS.gardenSunflowerClosing,
+          overlayTone: 'light',
+          overlayOpacity: 0.12,
+          blurPx: 0,
+        },
+      };
+      const sfBg = sunflowerDefaults[sectionId];
+      if (sfBg) return sfBg;
+    }
+    if (templateAutoBgUrl && sectionId !== 'splash') {
+      const isAiry = SEAMLESS_AIRY_SECTIONS.has(sectionId);
+      return {
+        imageUrl: templateAutoBgUrl,
+        overlayTone: effectiveIsDark ? 'dark' : 'light',
+        overlayOpacity: effectiveIsDark ? (isAiry ? 0.7 : 0.48) : isAiry ? 0.62 : 0.28,
+        blurPx: 0,
+      };
+    }
     const def = blockDesign.defaultSectionBackgrounds?.[sectionId];
     return def && def.imageUrl.trim() ? def : undefined;
   };
@@ -602,6 +906,18 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     const bg = getSectionBackdrop(sectionId);
     if (!bg) return mergedTheme;
     if (bg.overlayTone === 'dark') {
+      if (isSeamlessTheme && !isSunflowerMeadow) {
+        return {
+          ...mergedTheme,
+          primary: mergedTheme.isDark ? mergedTheme.primary : '#E8C688',
+          secondary: '#D9BA82',
+          text: '#FAF6EE',
+          mutedText: 'rgba(248, 242, 232, 0.84)',
+          surface: `rgba(${bgR}, ${bgG}, ${bgB}, 0.6)`,
+          border: `rgba(${primR}, ${primG}, ${primB}, 0.22)`,
+          isDark: true,
+        };
+      }
       return {
         ...mergedTheme,
         primary: mergedTheme.isDark ? mergedTheme.primary : '#E8C688',
@@ -614,6 +930,24 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
       };
     }
     if (bg.overlayTone === 'light') {
+      if (isSunflowerMeadow) {
+        return {
+          ...mergedTheme,
+          text: '#352A18',
+          mutedText: '#6F5D40',
+          surface: 'rgba(255, 253, 247, 0.72)',
+          border: 'rgba(199, 138, 44, 0.12)',
+          isDark: false,
+        };
+      }
+      if (isSeamlessTheme) {
+        return {
+          ...mergedTheme,
+          surface: 'rgba(255, 253, 249, 0.74)',
+          border: `rgba(${primR}, ${primG}, ${primB}, 0.14)`,
+          isDark: false,
+        };
+      }
       return {
         ...mergedTheme,
         text: '#231E1A',
@@ -1300,7 +1634,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
 
     return (
       <div
-        className={`relative w-full ${splashViewportClass} flex flex-col items-center justify-center py-8 px-5 overflow-x-clip text-center ${typographyWeightClasses}`}
+        className={`relative w-full ${splashViewportClass} flex flex-col items-center justify-center py-8 px-5 overflow-x-clip text-center ${typographyWeightClasses} ${seamlessRootClass}`}
         style={{
           backgroundColor: mergedTheme.background,
           color: mergedTheme.text,
@@ -1359,19 +1693,34 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             count={mode === 'public' ? 18 : 12}
           />
         )}
-        <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-left" />
-        <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-right" />
-        <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-left" />
-        <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-right" />
+        {!hideRedundantCornerPngs && (
+          <>
+            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-left" />
+            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-right" />
+            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-left" />
+            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-right" />
+          </>
+        )}
 
         <div
           key={`splash-${animationPreset}`}
           className={`relative z-10 w-full max-w-sm mx-auto p-6 sm:p-7 flex flex-col items-center ${animClass}`}
           style={{
-            backgroundColor: mergedTheme.isDark ? 'rgba(20,20,18,0.74)' : 'rgba(255,253,249,0.88)',
-            border: `1px solid ${mergedTheme.border}`,
+            backgroundColor: isSeamlessTheme
+              ? softSurfaceColor
+              : mergedTheme.isDark
+                ? 'rgba(20,20,18,0.74)'
+                : 'rgba(255,253,249,0.88)',
+            border: isSeamlessTheme
+              ? `1px solid ${softBorderColor}`
+              : `1px solid ${mergedTheme.border}`,
+            boxShadow: isSeamlessTheme
+              ? effectiveIsDark
+                ? '0 20px 50px -24px rgba(0, 0, 0, 0.55)'
+                : `0 18px 46px -24px rgba(${primR}, ${primG}, ${primB}, 0.22)`
+              : undefined,
             borderRadius: isArch ? '180px 180px 24px 24px' : template.layout.cardRadius,
-            backdropFilter: 'blur(6px)',
+            backdropFilter: isSeamlessTheme ? 'blur(10px)' : 'blur(6px)',
           }}
         >
           <div className="open-stagger-1">
@@ -1664,29 +2013,46 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             className={`relative w-full ${heroViewportClass} flex flex-col items-center justify-center overflow-hidden px-6 py-12 ${animClass} ${
               isEditorialHero ? 'text-left' : 'text-center'
             }`}
-            style={{ borderBottom: `1px solid ${mergedTheme.border}` }}
+            style={
+              isSeamlessTheme
+                ? undefined
+                : { borderBottom: `1px solid ${mergedTheme.border}` }
+            }
           >
             {heroBgImage && (
               <div className="absolute inset-0 pointer-events-none">
                 <SafeImage
                   src={heroBgImage}
                   alt="Latar ornamen undangan"
-                  className="w-full h-full object-cover"
+                  className={`w-full h-full object-cover ${isSeamlessTheme ? 'em-sunflower-backdrop' : ''}`}
                 />
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    backgroundColor: mergedTheme.background,
-                    opacity:
-                      ornamentMotif === 'garden-butterfly' || ornamentMotif === 'botanical-petals'
-                        ? mergedTheme.isDark
-                          ? 0.38
-                          : 0.42
-                        : mergedTheme.isDark
-                          ? 0.68
-                          : 0.72,
-                  }}
-                />
+                {isSeamlessTheme ? (
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: isSunflowerMeadow
+                        ? 'linear-gradient(180deg, rgba(252,248,238,0.16) 0%, rgba(252,248,238,0.14) 68%, rgba(252,248,238,0.72) 86%, #FCF8EE 100%)'
+                        : effectiveIsDark
+                          ? `linear-gradient(180deg, rgba(${bgR},${bgG},${bgB},0.48) 0%, rgba(${bgR},${bgG},${bgB},0.36) 66%, rgba(${bgR},${bgG},${bgB},0.78) 86%, rgb(${bgR},${bgG},${bgB}) 100%)`
+                          : `linear-gradient(180deg, rgba(${bgR},${bgG},${bgB},0.22) 0%, rgba(${bgR},${bgG},${bgB},0.18) 66%, rgba(${bgR},${bgG},${bgB},0.72) 86%, rgb(${bgR},${bgG},${bgB}) 100%)`,
+                    }}
+                  />
+                ) : (
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      backgroundColor: mergedTheme.background,
+                      opacity:
+                        ornamentMotif === 'garden-butterfly' || ornamentMotif === 'botanical-petals'
+                          ? mergedTheme.isDark
+                            ? 0.38
+                            : 0.42
+                          : mergedTheme.isDark
+                            ? 0.68
+                            : 0.72,
+                    }}
+                  />
+                )}
               </div>
             )}
             <FloatingAmbientParticles
@@ -1696,10 +2062,14 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               motif={ornamentMotif}
               hideButterflies
             />
-            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-left" />
-            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-right" />
-            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-left" />
-            <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-right" />
+            {!hideRedundantCornerPngs && (
+              <>
+                <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-left" />
+                <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="top-right" />
+                <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-left" />
+                <CornerOrnament motif={ornamentMotif} color={mergedTheme.primary} position="bottom-right" />
+              </>
+            )}
 
             <div className="relative z-10">
               {isEditorialHero ? (
@@ -1817,11 +2187,17 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     </p>
                   )}
                   <div
-                    className={`mx-auto max-w-[240px] overflow-hidden shadow-sm my-4 open-stagger-photo ${
-                      isPostcardHero ? 'p-2.5 bg-white border border-dashed' : 'border-2'
+                    className={`mx-auto max-w-[240px] overflow-hidden my-4 open-stagger-photo ${
+                      isSeamlessTheme
+                        ? effectiveIsDark
+                          ? 'p-2 bg-black/25 shadow-[0_16px_38px_-18px_rgba(0,0,0,0.6)] border'
+                          : 'p-2 bg-[#FFFDF7]/90 shadow-[0_14px_34px_-18px_rgba(92,72,38,0.26)] border'
+                        : isPostcardHero
+                          ? 'p-2.5 bg-white border border-dashed shadow-sm'
+                          : 'border-2 shadow-sm'
                     }`}
                     style={{
-                      borderColor: mergedTheme.primary,
+                      borderColor: isSeamlessTheme ? softBorderColor : mergedTheme.primary,
                       borderRadius: isFloralOvalHero
                         ? '999px'
                         : isPostcardHero
@@ -1986,7 +2362,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               </>
             ) : (
               <>
-                {isFloralPngMotif(ornamentMotif) && (
+                {isFloralPngMotif(ornamentMotif) && !hideRedundantCornerPngs && (
                   <>
                     <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-left" subtle />
                     <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-right" subtle />
@@ -2656,7 +3032,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             style={{ color: st.text }}
           >
             <div
-              className={`p-6 border ${blockDesign.eventStyle === 'postcard-stamp' ? 'border-dashed' : ''}`}
+              className={`p-6 border ${blockDesign.eventStyle === 'postcard-stamp' && !isSeamlessTheme ? 'border-dashed' : ''} ${isSeamlessTheme ? 'backdrop-blur-[6px] shadow-[0_12px_34px_-22px_rgba(58,44,24,0.22)]' : ''}`}
               style={{
                 backgroundColor: blockDesign.eventStyle === 'editorial-ledger' && !bg ? 'transparent' : st.surface,
                 borderColor: st.border,
@@ -3155,8 +3531,8 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 className={`p-6 border text-center relative overflow-hidden reveal-child ${
                   isCeremony ? 'reveal-child-right' : 'reveal-child-left'
                 } ${
-                  blockDesign.eventStyle === 'postcard-stamp' ? 'border-dashed' : ''
-                }`}
+                  blockDesign.eventStyle === 'postcard-stamp' && !isSeamlessTheme ? 'border-dashed' : ''
+                } ${isSeamlessTheme ? 'backdrop-blur-[6px] shadow-[0_14px_36px_-22px_rgba(58,44,24,0.24)]' : ''}`}
                 style={{
                   backgroundColor: st.surface,
                   borderColor: blockDesign.eventStyle === 'gilded-plaque' ? st.primary : st.border,
@@ -3613,8 +3989,8 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     <div
                       key={item.id}
                       className={`border text-center overflow-hidden ${
-                        blockDesign.storyStyle === 'postcard-notes' ? 'border-dashed' : ''
-                      }`}
+                        blockDesign.storyStyle === 'postcard-notes' && !isSeamlessTheme ? 'border-dashed' : ''
+                      } ${isSeamlessTheme ? 'backdrop-blur-[6px] shadow-[0_14px_34px_-22px_rgba(58,44,24,0.22)]' : ''}`}
                       style={{
                         backgroundColor: st.surface,
                         borderColor: blockDesign.storyStyle === 'royal-chronicle' ? st.primary : st.border,
@@ -4466,7 +4842,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             sectionId="closing"
             backdrop={bg}
             themeBgColor={mergedTheme.background}
-            className="relative px-6 pt-14 pb-28 text-center border-t overflow-hidden"
+            className={`relative px-6 pt-14 pb-28 text-center overflow-hidden ${isSeamlessTheme ? '' : 'border-t'}`}
             style={{ borderColor: st.border, color: st.text }}
           >
             <FloatingAmbientParticles
@@ -4476,10 +4852,14 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               motif={ornamentMotif}
               hideButterflies
             />
-            <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-left" />
-            <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-right" />
-            <CornerOrnament motif={ornamentMotif} color={st.primary} position="bottom-left" />
-            <CornerOrnament motif={ornamentMotif} color={st.primary} position="bottom-right" />
+            {!hideRedundantCornerPngs && (
+              <>
+                <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-left" />
+                <CornerOrnament motif={ornamentMotif} color={st.primary} position="top-right" />
+                <CornerOrnament motif={ornamentMotif} color={st.primary} position="bottom-left" />
+                <CornerOrnament motif={ornamentMotif} color={st.primary} position="bottom-right" />
+              </>
+            )}
             <div className="relative z-10">
               <div className="mb-4 reveal-child reveal-child-zoom">
                 <MonogramWreathCrest
@@ -4647,9 +5027,16 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   }
 
   return (
+    <SeamlessSectionContext.Provider
+      value={{
+        active: isSeamlessTheme && !isSunflowerMeadow,
+        templateBgUrl: templateAutoBgUrl,
+        isDark: effectiveIsDark,
+      }}
+    >
     <div
       ref={rootContainerRef}
-      className={`relative w-full min-h-full ${typographyWeightClasses}`}
+      className={`relative w-full min-h-full ${typographyWeightClasses} ${seamlessRootClass}`}
       style={{
         backgroundColor: mergedTheme.background,
         color: mergedTheme.text,
@@ -5118,5 +5505,6 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
       )}
       {autoScrollNode}
     </div>
+    </SeamlessSectionContext.Provider>
   );
 };
