@@ -81,6 +81,33 @@ function formatReadableTimeId(dateTimeLocal: string): string {
   return `${timePart.replace(':', '.')} WIB - Selesai`;
 }
 
+function formatOrderSubmitError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  let innerMsg = raw;
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    if (parsed && typeof parsed.error === 'string') {
+      innerMsg = parsed.error;
+    }
+  } catch {
+    // plain text error
+  }
+
+  const lower = innerMsg.toLowerCase();
+  if (lower.includes('missing or insufficient permissions') || lower.includes('permission-denied')) {
+    return 'Data belum dapat dikirim karena izin akses server sedang diperbarui atau ada kolom wajib yang belum lengkap. Silakan muat ulang halaman lalu coba kirim ulang, atau hubungi admin via WhatsApp.';
+  }
+  if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
+    return 'Koneksi internet sedang tidak stabil atau server sibuk. Periksa koneksi Anda lalu coba kirim ulang.';
+  }
+  if (lower.includes('quota')) {
+    return 'Layanan sedang mengalami batas kuota harian. Silakan hubungi admin melalui WhatsApp untuk kirim data langsung.';
+  }
+  return innerMsg && innerMsg.length <= 220
+    ? innerMsg
+    : 'Maaf, formulir belum berhasil terkirim. Periksa kembali isian wajib dan koneksi internet Anda, lalu coba lagi.';
+}
+
 export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackHome }) => {
   const init = useMemo(() => parseInitialParams(), []);
   const publishedTemplates = useMemo(
@@ -287,7 +314,7 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
     setErrorMsg(null);
 
     if (orderNumber.trim().length < 2) {
-      setErrorMsg('Mohon isi Nomor Pesanan Shopee/Tokopedia atau nama pemesan.');
+      setErrorMsg('Mohon isi Nomor Pesanan Shopee/Tokopedia atau nama pemesan (minimal 2 karakter).');
       return;
     }
     if (buyerWhatsapp.trim().length < 6) {
@@ -298,7 +325,11 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
       setErrorMsg('Mohon lengkapi nama panggilan mempelai pria dan wanita.');
       return;
     }
-    if (!ceremonyVenue.trim() || ceremonyAddress.trim().length < 4) {
+    if (!ceremonyDate.trim() || !ceremonyTime.trim()) {
+      setErrorMsg('Mohon lengkapi tanggal dan jam acara akad/pemberkatan.');
+      return;
+    }
+    if (ceremonyVenue.trim().length < 2 || ceremonyAddress.trim().length < 4) {
       setErrorMsg('Mohon lengkapi nama gedung/tempat dan alamat acara.');
       return;
     }
@@ -350,11 +381,7 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
       setSubmittedOrder(saved);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Maaf, formulir belum berhasil terkirim. Periksa koneksi internet Anda lalu coba lagi.'
-      );
+      setErrorMsg(formatOrderSubmitError(err));
     } finally {
       setSubmitting(false);
     }
@@ -1248,7 +1275,7 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
           </section>
 
           {errorMsg && (
-            <div className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs font-medium">
+            <div className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs font-medium break-words">
               {errorMsg}
             </div>
           )}

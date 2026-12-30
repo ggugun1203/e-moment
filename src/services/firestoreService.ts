@@ -2381,29 +2381,34 @@ export async function submitOrderForm(input: SubmitOrderFormInput): Promise<Orde
     .filter(Boolean)
     .slice(0, 8);
 
+  const rawIso = (input.weddingDateIso || '').trim().slice(0, 40);
+  const safeWeddingDateIso = rawIso.length >= 8 ? rawIso : '2027-01-25T08:00';
+  const safePackageName = (input.packageName || 'Reguler').trim().slice(0, 80);
+  const safeTemplateName = (input.templateName || 'Template Pilihan').trim().slice(0, 140);
+
   const payload = {
     id,
     orderNumber: (input.orderNumber || '').trim().slice(0, 80),
     channel: input.channel,
-    packageName: (input.packageName || 'Reguler').trim().slice(0, 80),
+    packageName: safePackageName.length >= 2 ? safePackageName : 'Varian Reguler',
     buyerWhatsapp: (input.buyerWhatsapp || '').trim().slice(0, 32),
     buyerEmail: (input.buyerEmail || '').trim().slice(0, 160),
     templateId: safeTemplateId,
-    templateName: (input.templateName || 'Template Pilihan').trim().slice(0, 140),
+    templateName: safeTemplateName.length >= 2 ? safeTemplateName : 'Template Pilihan',
     desiredSlug: input.desiredSlug ? sanitizeSlug(input.desiredSlug).slice(0, 80) : '',
     groomName: (input.groomName || '').trim().slice(0, 60),
-    groomFullName: (input.groomFullName || '').trim().slice(0, 140),
+    groomFullName: (input.groomFullName || input.groomName || '').trim().slice(0, 140),
     groomFather: (input.groomFather || '').trim().slice(0, 120),
     groomMother: (input.groomMother || '').trim().slice(0, 120),
     groomInstagram: (input.groomInstagram || '').trim().slice(0, 80),
     brideName: (input.brideName || '').trim().slice(0, 60),
-    brideFullName: (input.brideFullName || '').trim().slice(0, 140),
+    brideFullName: (input.brideFullName || input.brideName || '').trim().slice(0, 140),
     brideFather: (input.brideFather || '').trim().slice(0, 120),
     brideMother: (input.brideMother || '').trim().slice(0, 120),
     brideInstagram: (input.brideInstagram || '').trim().slice(0, 80),
-    weddingDateIso: (input.weddingDateIso || '').trim().slice(0, 40),
-    ceremonyDate: (input.ceremonyDate || '').trim().slice(0, 100),
-    ceremonyTime: (input.ceremonyTime || '').trim().slice(0, 80),
+    weddingDateIso: safeWeddingDateIso,
+    ceremonyDate: (input.ceremonyDate || 'Segera dikonfirmasi').trim().slice(0, 100) || 'Segera dikonfirmasi',
+    ceremonyTime: (input.ceremonyTime || '08.00 WIB - Selesai').trim().slice(0, 80) || '08.00 WIB - Selesai',
     ceremonyVenue: (input.ceremonyVenue || '').trim().slice(0, 160),
     ceremonyAddress: (input.ceremonyAddress || '').trim().slice(0, 400),
     receptionDate: (input.receptionDate || '').trim().slice(0, 100),
