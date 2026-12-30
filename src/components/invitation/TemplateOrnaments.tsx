@@ -24,12 +24,9 @@ export const SafeImage: React.FC<{
   fallbackLabel?: string;
   eager?: boolean;
 }> = ({ src, alt, className = '', style, fallbackLabel, eager = false }) => {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const safeSrc = isSafeMediaUrl(src) ? src!.trim() : '';
-
-  useEffect(() => {
-    setFailed(false);
-  }, [safeSrc]);
+  const failed = Boolean(safeSrc && failedSrc === safeSrc);
 
   if (!safeSrc || failed) {
     return (
@@ -59,8 +56,9 @@ export const SafeImage: React.FC<{
       style={style}
       referrerPolicy="no-referrer"
       loading={eager ? 'eager' : 'lazy'}
-      decoding="async"
-      onError={() => setFailed(true)}
+      decoding={eager ? 'sync' : 'async'}
+      fetchPriority={eager ? 'high' : 'auto'}
+      onError={() => setFailedSrc(safeSrc)}
       className={className}
     />
   );

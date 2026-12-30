@@ -1,5 +1,17 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  reload,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User as FirebaseUser,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import defaultFirebaseConfig from '../../firebase-applet-config.json';
 
@@ -96,6 +108,75 @@ export async function testFirestoreConnection(): Promise<boolean> {
 
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
+}
+
+export async function registerWithEmail(params: {
+  displayName: string;
+  email: string;
+  password: string;
+}) {
+  const safeName = params.displayName.trim().slice(0, 120);
+  const safeEmail = params.email.trim().toLowerCase();
+  const cred = await createUserWithEmailAndPassword(auth, safeEmail, params.password);
+  if (safeName) {
+    await updateProfile(cred.user, { displayName: safeName }).catch(() => {});
+  }
+  await sendEmailVerification(cred.user).catch(() => {});
+  return cred;
+}
+
+export async function signInWithEmail(email: string, password: string) {
+  return signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+}
+
+export async function resetPasswordByEmail(email: string) {
+  return sendPasswordResetEmail(auth, email.trim().toLowerCase());
+}
+
+export async function resendVerificationEmail(user: FirebaseUser) {
+  return sendEmailVerification(user);
+}
+
+export async function refreshAuthUser(user: FirebaseUser): Promise<FirebaseUser> {
+  await reload(user);
+  await user.getIdToken(true);
+  return auth.currentUser || user;
+}
+
+export function formatFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return 'Email ini sudah terdaftar. Silakan masuk menggunakan kata sandi Anda atau pilih lupa kata sandi.';
+    case 'auth/invalid-email':
+      return 'Format alamat email tidak valid.';
+    case 'auth/weak-password':
+      return 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Email atau kata sandi tidak sesuai. Silakan periksa kembali.';
+    case 'auth/user-disabled':
+      return 'Akun ini sedang dinonaktifkan. Hubungi admin e-Moment.';
+    case 'auth/too-many-requests':
+      return 'Terlalu banyak percobaan. Silakan tunggu beberapa saat lalu coba lagi.';
+    case 'auth/operation-not-allowed':
+      return 'Metode login Email & Kata Sandi belum diaktifkan di Firebase Console.';
+    case 'auth/popup-closed-by-user':
+      return 'Jendela masuk Google ditutup sebelum selesai.';
+    case 'auth/popup-blocked':
+      return 'Pop-up browser diblokir. Izinkan pop-up untuk melanjutkan masuk dengan Google.';
+    case 'auth/network-request-failed':
+      return 'Koneksi internet bermasalah. Silakan coba kembali.';
+    default:
+      return error instanceof Error
+        ? error.message
+        : 'Terjadi kesalahan saat memproses autentikasi. Silakan coba lagi.';
+  }
 }
 
 export async function signOutUser() {

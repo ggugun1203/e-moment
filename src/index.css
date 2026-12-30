@@ -94,10 +94,12 @@
 
 @keyframes silkCurtainBloom {
   0% {
-    opacity: 0;
+    opacity: 0.94;
+    transform: translate3d(0, 6px, 0);
   }
   100% {
     opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -299,7 +301,7 @@
 }
 
 .animate-curtain-bloom {
-  animation: silkCurtainBloom 0.7s ease-out backwards;
+  animation: silkCurtainBloom 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* Section wrapper stays completely stationary; only individual inner elements animate */
@@ -336,47 +338,41 @@
 
 @keyframes openBloomFloral {
   0% {
-    opacity: 0;
-    transform: translate3d(18px, -18px, 0) scale(0.9);
-    filter: blur(3.5px);
+    opacity: 0.15;
+    transform: translate3d(14px, -14px, 0) scale(0.94);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
-    filter: blur(0px);
   }
 }
 
 @keyframes openBloomText {
   0% {
     opacity: 0;
-    transform: translate3d(0, 22px, 0);
-    filter: blur(2.5px);
+    transform: translate3d(0, 14px, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0px);
   }
 }
 
 @keyframes openBloomPhoto {
   0% {
-    opacity: 0;
-    transform: translate3d(0, 26px, 0) scale(0.925);
-    filter: blur(4px);
+    opacity: 0.25;
+    transform: translate3d(0, 14px, 0) scale(0.96);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
-    filter: blur(0px);
   }
 }
 
 @keyframes openBloomButton {
   0% {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.95);
+    transform: translate3d(0, 12px, 0) scale(0.97);
   }
   100% {
     opacity: 1;
@@ -385,35 +381,35 @@
 }
 
 .open-stagger-floral {
-  animation: openBloomFloral 1.45s cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  animation: openBloomFloral 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
 }
 
 .open-stagger-1 {
-  animation: openBloomText 1.28s cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+  animation: openBloomText 0.72s cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
 }
 
 .open-stagger-2 {
-  animation: openBloomText 1.35s cubic-bezier(0.22, 1, 0.36, 1) 310ms both;
+  animation: openBloomText 0.78s cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
 
 .open-stagger-3 {
-  animation: openBloomText 1.35s cubic-bezier(0.22, 1, 0.36, 1) 450ms both;
+  animation: openBloomText 0.78s cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
 }
 
 .open-stagger-photo {
-  animation: openBloomPhoto 1.48s cubic-bezier(0.22, 1, 0.36, 1) 580ms both;
+  animation: openBloomPhoto 0.85s cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
 }
 
 .open-stagger-4 {
-  animation: openBloomText 1.3s cubic-bezier(0.22, 1, 0.36, 1) 720ms both;
+  animation: openBloomText 0.72s cubic-bezier(0.22, 1, 0.36, 1) 280ms both;
 }
 
 .open-stagger-5 {
-  animation: openBloomButton 1.25s cubic-bezier(0.22, 1, 0.36, 1) 860ms both;
+  animation: openBloomButton 0.7s cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
 }
 
 .open-stagger-6 {
-  animation: openBloomText 1.2s cubic-bezier(0.22, 1, 0.36, 1) 980ms both;
+  animation: openBloomText 0.65s cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
 }
 
 .animate-soft-float {
@@ -1149,26 +1145,22 @@
 @keyframes krSplashTextIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 18px, 0);
-    filter: blur(2px);
+    transform: translate3d(0, 14px, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0px);
   }
 }
 
 @keyframes krSplashArchIn {
   0% {
-    opacity: 0;
-    transform: translate3d(0, 24px, 0) scale(0.94);
-    filter: blur(3px);
+    opacity: 0.25;
+    transform: translate3d(0, 14px, 0) scale(0.96);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
-    filter: blur(0px);
   }
 }
 
@@ -1247,12 +1239,12 @@
   pointer-events: none;
 }
 
-.kr-splash-1 { animation: krSplashTextIn 1.15s cubic-bezier(0.22, 1, 0.36, 1) 80ms both; }
-.kr-splash-2 { animation: krDateDrop 1.2s cubic-bezier(0.22, 1, 0.36, 1) 220ms both; }
-.kr-splash-arch { animation: krSplashArchIn 1.38s cubic-bezier(0.22, 1, 0.36, 1) 240ms both; }
-.kr-splash-3 { animation: krSplashTextIn 1.22s cubic-bezier(0.22, 1, 0.36, 1) 460ms both; }
-.kr-splash-4 { animation: krSplashTextIn 1.2s cubic-bezier(0.22, 1, 0.36, 1) 620ms both; }
-.kr-splash-5 { animation: krSplashTextIn 1.18s cubic-bezier(0.22, 1, 0.36, 1) 780ms both; }
+.kr-splash-1 { animation: krSplashTextIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) 30ms both; }
+.kr-splash-2 { animation: krDateDrop 0.78s cubic-bezier(0.22, 1, 0.36, 1) 90ms both; }
+.kr-splash-arch { animation: krSplashArchIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) 60ms both; }
+.kr-splash-3 { animation: krSplashTextIn 0.78s cubic-bezier(0.22, 1, 0.36, 1) 180ms both; }
+.kr-splash-4 { animation: krSplashTextIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) 260ms both; }
+.kr-splash-5 { animation: krSplashTextIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) 340ms both; }
 
 /* Scroll-triggered reveals for Korean Romance */
 .kr-reveal {
@@ -1390,13 +1382,11 @@
 @keyframes lmSplashRise {
   0% {
     opacity: 0;
-    transform: translate3d(0, 28px, 0);
-    filter: blur(3px);
+    transform: translate3d(0, 18px, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0px);
   }
 }
 
@@ -1449,10 +1439,10 @@
   animation: lmDigitTick 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.lm-splash-1 { animation: lmSplashRise 1.25s cubic-bezier(0.22, 1, 0.36, 1) 90ms both; }
-.lm-splash-2 { animation: lmSplashRise 1.38s cubic-bezier(0.22, 1, 0.36, 1) 240ms both; }
-.lm-splash-3 { animation: lmSplashRise 1.25s cubic-bezier(0.22, 1, 0.36, 1) 420ms both; }
-.lm-splash-4 { animation: lmSplashRise 1.22s cubic-bezier(0.22, 1, 0.36, 1) 580ms both; }
+.lm-splash-1 { animation: lmSplashRise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 30ms both; }
+.lm-splash-2 { animation: lmSplashRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 110ms both; }
+.lm-splash-3 { animation: lmSplashRise 0.76s cubic-bezier(0.22, 1, 0.36, 1) 200ms both; }
+.lm-splash-4 { animation: lmSplashRise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 290ms both; }
 
 .lm-marquee-track {
   display: flex;

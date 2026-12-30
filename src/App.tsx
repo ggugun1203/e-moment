@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import {
   BarChart3,
   CheckCircle2,
@@ -36,6 +36,8 @@ import {
 } from './types';
 import {
   auth,
+  refreshAuthUser,
+  resendVerificationEmail,
   signOutUser,
   testFirestoreConnection,
 } from './lib/firebase';
@@ -61,7 +63,7 @@ import { INITIAL_TEMPLATES } from './data/templateRegistry';
 import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS } from './data/defaultData';
 import { resolveEffectiveSubscription } from './lib/subscription';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AuthScreen } from './components/auth/AuthScreen';
+import { AuthScreen, EmailVerificationScreen } from './components/auth/AuthScreen';
 import { LandingPage } from './pages/LandingPage';
 import { PublicBlogPage } from './pages/BlogPages';
 import { PublicLegalPage } from './pages/LegalPages';
@@ -185,6 +187,7 @@ function AppInner() {
   const [orderFormRoute, setOrderFormRoute] = useState<boolean>(parseOrderFormRoute);
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [unverifiedUser, setUnverifiedUser] = useState<FirebaseUser | null>(null);
   const [showAuthScreen, setShowAuthScreen] = useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<'customer' | 'admin'>('customer');
   const [adminInitialSection, setAdminInitialSection] = useState<AdminNavSection>('admin-dashboard');
@@ -384,11 +387,42 @@ function AppInner() {
     setWishes(w);
   }, []);
 
+  const bootstrapSignedInUser = useCallback(
+    async (fbUser: FirebaseUser) => {
+      const [profile] = await Promise.all([ensureUserProfile(fbUser), refreshSharedCatalog()]);
+      setUser(profile);
+      setUnverifiedUser(null);
+
+      let userInvs = await fetchUserInvitations(profile.uid);
+      if (userInvs.length === 0) {
+        const starter = await createInvitationProject({
+          ownerId: profile.uid,
+          groomName: 'Rizky',
+          brideName: 'Sinta',
+          slug: `rizky-sinta-${profile.uid.slice(0, 4).toLowerCase()}`,
+          templateId: 'tpl-classic-ivory',
+          isPublished: true,
+        });
+        userInvs = [starter];
+      }
+      setInvitations(userInvs);
+      const initialInv = userInvs[0] || null;
+      setActiveInvitationId(initialInv?.id || null);
+      const [med] = await Promise.all([
+        fetchUserMedia(profile.uid),
+        loadInvitationSubdata(initialInv, profile.uid),
+      ]);
+      setMediaItems(med);
+    },
+    [refreshSharedCatalog, loadInvitationSubdata]
+  );
+
   // Auth Readiness Gate
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
         setUser(null);
+        setUnverifiedUser(null);
         setInvitations([]);
         setActiveInvitationId(null);
         refreshSharedCatalog().catch(() => {});
@@ -396,36 +430,24 @@ function AppInner() {
         return;
       }
 
-      try {
-        const [profile] = await Promise.all([ensureUserProfile(fbUser), refreshSharedCatalog()]);
-        setUser(profile);
+      if (!fbUser.emailVerified) {
+        setUser(null);
+        setInvitations([]);
+        setActiveInvitationId(null);
+        setUnverifiedUser(fbUser);
+        refreshSharedCatalog().catch(() => {});
+        setAuthReady(true);
+        return;
+      }
 
-        let userInvs = await fetchUserInvitations(profile.uid);
-        if (userInvs.length === 0) {
-          const starter = await createInvitationProject({
-            ownerId: profile.uid,
-            groomName: 'Rizky',
-            brideName: 'Sinta',
-            slug: `rizky-sinta-${profile.uid.slice(0, 4).toLowerCase()}`,
-            templateId: 'tpl-classic-ivory',
-            isPublished: true,
-          });
-          userInvs = [starter];
-        }
-        setInvitations(userInvs);
-        const initialInv = userInvs[0] || null;
-        setActiveInvitationId(initialInv?.id || null);
-        const [med] = await Promise.all([
-          fetchUserMedia(profile.uid),
-          loadInvitationSubdata(initialInv, profile.uid),
-        ]);
-        setMediaItems(med);
+      try {
+        await bootstrapSignedInUser(fbUser);
       } finally {
         setAuthReady(true);
       }
     });
     return unsub;
-  }, [refreshSharedCatalog, loadInvitationSubdata]);
+  }, [refreshSharedCatalog, bootstrapSignedInUser]);
 
   const activeInvitation =
     invitations.find((i) => i.id === activeInvitationId) || invitations[0] || null;
@@ -592,6 +614,30 @@ function AppInner() {
   // Loading Auth Gate
   if (!authReady) {
     return <LuxuryLoader variant="studio" />;
+  }
+
+  // Email Verification Gate (email/password accounts must verify before Firestore access)
+  if (unverifiedUser && !user) {
+    return (
+      <EmailVerificationScreen
+        email={unverifiedUser.email || ''}
+        onCheckVerified={async () => {
+          const refreshed = await refreshAuthUser(unverifiedUser);
+          if (!refreshed.emailVerified) {
+            return false;
+          }
+          await bootstrapSignedInUser(refreshed);
+          return true;
+        }}
+        onResendEmail={async () => {
+          await resendVerificationEmail(unverifiedUser);
+        }}
+        onSignOut={async () => {
+          await signOutUser();
+          setUnverifiedUser(null);
+        }}
+      />
+    );
   }
 
   // Unauthenticated Landing Page / Sign-In Screen

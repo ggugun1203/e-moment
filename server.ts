@@ -228,7 +228,18 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath, { index: false }));
+    app.use(
+      express.static(distPath, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (/\.(jpg|jpeg|png|webp|avif|svg|ico|woff2?|mp3|m4a)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+          } else if (/\.(js|css)$/i.test(filePath) && filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
   }
 
   // SPA fallback with dynamic OpenGraph / SEO metadata for /i/:slug public invitation URLs

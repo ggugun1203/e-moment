@@ -1227,6 +1227,35 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     : overrides.backgroundImage || template.background.imageUrl;
   const coupleMonogram = `${(c.groomName || 'R')[0]} & ${(c.brideName || 'S')[0]}`;
 
+  // Preload key opened-view images quietly while the visitor is on the splash cover
+  useEffect(() => {
+    const resolved = resolveCouplePortraits(c, {
+      heroVariant: template.layout.heroVariant,
+      isDark: mergedTheme.isDark,
+    });
+    const targets = Array.from(
+      new Set([heroBgImage, c.coverPhoto, resolved.groomPhoto, resolved.bridePhoto])
+    ).filter((u): u is string => Boolean(u && typeof u === 'string' && u.trim()));
+
+    const preloaded: HTMLImageElement[] = [];
+    for (const url of targets) {
+      const img = new window.Image();
+      img.decoding = 'async';
+      img.src = url;
+      preloaded.push(img);
+    }
+    return () => {
+      preloaded.length = 0;
+    };
+  }, [
+    heroBgImage,
+    c.coverPhoto,
+    c.groomPhoto,
+    c.bridePhoto,
+    template.layout.heroVariant,
+    mergedTheme.isDark,
+  ]);
+
   const [codeFrameFailed, setCodeFrameFailed] = useState(false);
   useEffect(() => {
     setCodeFrameFailed(false);
@@ -5341,7 +5370,10 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         </>
       )}
 
-      <div className="mx-auto w-full overflow-x-clip animate-curtain-bloom" style={{ maxWidth: mode === 'public' ? '640px' : '100%' }}>
+      <div
+        className="mx-auto w-full overflow-x-clip animate-curtain-bloom"
+        style={{ maxWidth: mode === 'public' ? '640px' : '100%', backgroundColor: mergedTheme.background }}
+      >
         {enabledSections.map((section) => renderSection(section))}
       </div>
 
