@@ -946,9 +946,14 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 pt-3 border-t text-[11px] font-medium" style={{ borderColor: rule }}>
-                      {c.mapsUrl && hasAny(['maps', 'location']) && (
+                      {hasAny(['maps', 'location']) && (c.mapsUrl || c.mapsQuery || evt.venue || c.ceremonyVenue) && (
                         <a
-                          href={c.mapsUrl}
+                          href={
+                            c.mapsUrl?.trim() ||
+                            `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                              c.mapsQuery || evt.venue || c.ceremonyVenue || 'Jakarta'
+                            )}`
+                          }
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 px-3 py-1.5 border hover:opacity-80"

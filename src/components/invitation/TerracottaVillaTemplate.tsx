@@ -11,11 +11,14 @@ import {
   Home,
   Image as ImageIcon,
   Instagram,
+  Link2,
   MapPin,
   MessageCircle,
   Pause,
   Play,
+  QrCode,
   Send,
+  Share2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -24,6 +27,7 @@ import { GENERATED_ASSETS } from '../../lib/assets';
 import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { SafeImage } from './TemplateOrnaments';
 import { ScrollRevealItem } from './ScrollRevealItem';
+import { useInvitationShare } from './useInvitationShare';
 
 interface TerracottaVillaProps {
   invitation: InvitationDoc;
@@ -116,6 +120,21 @@ function buildCalendarUrl(title: string, date: Date, venue: string, details: str
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
+function useCountdown(target: Date) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const diff = Math.max(0, target.getTime() - now);
+  return {
+    days: Math.floor(diff / 86400000),
+    hours: Math.floor((diff % 86400000) / 3600000),
+    minutes: Math.floor((diff % 3600000) / 60000),
+    seconds: Math.floor((diff % 60000) / 1000),
+  };
+}
+
 /** Delicate curved olive sprig SVG matching Mediterranean terracotta villa motif */
 const OliveSprig: React.FC<{ color?: string; className?: string }> = ({
   color = PALETTE.olive,
@@ -184,7 +203,7 @@ export const TerracottaVillaSplash: React.FC<
       {/* Top bar */}
       <div className="relative z-10 flex items-center justify-between px-6 pt-6">
         <span className="text-[11px] tracking-[0.22em] uppercase text-[#F6EFE6]/85">
-          Sunlit Villa Edition
+          {c.coverTagline || 'Sunlit Villa Edition'}
         </span>
         {invitation.music?.enabled && (
           <button
@@ -283,6 +302,12 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
   const weddingDate = useMemo(
     () => parseDateSafe(c.weddingDateIso || c.ceremonyDate),
     [c.weddingDateIso, c.ceremonyDate]
+  );
+  const cd = useCountdown(weddingDate);
+  const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
+    invitation.slug,
+    `${c.groomName} & ${c.brideName}`,
+    guestName
   );
   const portraits = useMemo(
     () => resolveCouplePortraits(c, { heroVariant: 'terracotta-desert', isDark: false }),
@@ -450,7 +475,7 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
         </div>
         <div className="space-y-1">
           <p className="text-[11px] tracking-[0.26em] uppercase" style={{ color: clay }}>
-            We Are Getting Married
+            {c.coverTagline || 'We Are Getting Married'}
           </p>
           <h1
             className="text-5xl sm:text-6xl font-normal leading-[0.95]"
@@ -477,12 +502,48 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
             style={{ borderRadius: '999px 999px 14px 14px' }}
           />
         </div>
-        <p className="text-xs max-w-sm mx-auto leading-relaxed italic" style={{ color: PALETTE.muted }}>
-          “
-          {c.openingQuote ||
-            'Semoga cinta kita senantiasa hangat seperti matahari sore, tumbuh kuat seperti pohon zaitun.'}
-          ”
-        </p>
+        {hasSection('couple_intro') && (
+          <div className="space-y-2 max-w-sm mx-auto">
+            <p className="text-xs leading-relaxed italic" style={{ color: PALETTE.muted }}>
+              “
+              {c.openingQuote ||
+                'Semoga cinta kita senantiasa hangat seperti matahari sore, tumbuh kuat seperti pohon zaitun.'}
+              ”
+            </p>
+            {c.openingQuoteSource && (
+              <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: clay }}>
+                — {c.openingQuoteSource}
+              </p>
+            )}
+            {c.invitationHeadline && (
+              <p className="text-xs leading-relaxed pt-1" style={{ color: PALETTE.ink }}>
+                {c.invitationHeadline}
+              </p>
+            )}
+          </div>
+        )}
+        {(hasSection('countdown') || hasSection('wedding_date')) && (
+          <div
+            className="max-w-sm mx-auto grid grid-cols-4 gap-2 rounded-2xl p-3.5 tabular-nums border"
+            style={{ backgroundColor: '#FFFFFF', borderColor: PALETTE.border }}
+          >
+            {[
+              { v: cd.days, l: 'Hari' },
+              { v: cd.hours, l: 'Jam' },
+              { v: cd.minutes, l: 'Menit' },
+              { v: cd.seconds, l: 'Detik' },
+            ].map((it) => (
+              <div key={it.l} className="text-center">
+                <p className="text-xl font-normal" style={{ fontFamily: displayFont, color: clay }}>
+                  {String(it.v).padStart(2, '0')}
+                </p>
+                <p className="text-[10px] uppercase tracking-wider" style={{ color: PALETTE.muted }}>
+                  {it.l}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 2. ALTERNATING CLAY & CREAM COUPLE CARDS */}
@@ -521,9 +582,16 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
               <h3 className="text-2xl font-normal leading-tight" style={{ fontFamily: displayFont, color: PALETTE.olive }}>
                 {c.groomFullName || c.groomName}
               </h3>
-              <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
-                Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
-              </p>
+              {hasSection('parents') && (c.groomFather || c.groomMother) && (
+                <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
+                  Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
+                </p>
+              )}
+              {c.groomBio && (
+                <p className="text-xs leading-relaxed" style={{ color: PALETTE.ink }}>
+                  {c.groomBio}
+                </p>
+              )}
               {groomIg && (
                 <a
                   href={groomIg.url}
@@ -563,9 +631,16 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
               <h3 className="text-2xl font-normal leading-tight" style={{ fontFamily: displayFont }}>
                 {c.brideFullName || c.brideName}
               </h3>
-              <p className="text-xs leading-relaxed text-[#F6EFE6]/85">
-                Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
-              </p>
+              {hasSection('parents') && (c.brideFather || c.brideMother) && (
+                <p className="text-xs leading-relaxed text-[#F6EFE6]/85">
+                  Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
+                </p>
+              )}
+              {c.brideBio && (
+                <p className="text-xs leading-relaxed text-[#F6EFE6]/90">
+                  {c.brideBio}
+                </p>
+              )}
               {brideIg && (
                 <a
                   href={brideIg.url}
@@ -680,7 +755,7 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
                   }}
                 >
                   <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: clay }}>
-                    Akad Nikah
+                    {c.ceremonyTitle || 'Akad Nikah'}
                   </p>
                   <h3 className="text-base font-medium" style={{ fontFamily: displayFont, color: PALETTE.olive }}>
                     {formatLongDateId(c.ceremonyDate)}
@@ -706,7 +781,7 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
                   }}
                 >
                   <p className="text-[10px] tracking-[0.22em] uppercase text-[#F6EFE6]/90">
-                    Resepsi
+                    {c.receptionTitle || 'Resepsi'}
                   </p>
                   <h3 className="text-base font-medium" style={{ fontFamily: displayFont }}>
                     {formatLongDateId(c.receptionDate || c.ceremonyDate)}
@@ -935,14 +1010,19 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
       )}
 
       {/* 7. DIGITAL GIFT */}
-      {hasSection('gift') && c.giftAccounts && c.giftAccounts.length > 0 && (
+      {hasSection('gift') && Boolean(c.giftAccounts?.length || c.giftNote) && (
         <section className="px-6 py-8">
           <div className="max-w-sm mx-auto space-y-3 text-center">
             <Gift className="w-5 h-5 mx-auto" style={{ color: clay }} />
             <h2 className="text-2xl font-normal" style={{ fontFamily: displayFont, color: PALETTE.olive }}>
               Tanda Kasih
             </h2>
-            {c.giftAccounts.map((acc, idx) => {
+            {c.giftNote && (
+              <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
+                {c.giftNote}
+              </p>
+            )}
+            {c.giftAccounts?.map((acc, idx) => {
               const key = acc.id || `tv-g-${idx}`;
               return (
                 <div
@@ -975,6 +1055,57 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
         </section>
       )}
 
+      {/* 7B. QR CHECK-IN & BAGIKAN */}
+      {(hasSection('qrcode') || hasSection('whatsapp_share')) && (
+        <section className="px-6 py-8">
+          <div
+            className="max-w-sm mx-auto rounded-3xl bg-white border p-6 text-center space-y-4 shadow-xs"
+            style={{ borderColor: PALETTE.border }}
+          >
+            <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: clay }}>
+              Akses Tamu &amp; Bagikan
+            </p>
+            <h2 className="text-2xl font-normal" style={{ fontFamily: displayFont, color: PALETTE.olive }}>
+              Tiket Check-In Digital
+            </h2>
+            {hasSection('qrcode') && qrDataUrl && (
+              <div className="flex flex-col items-center space-y-2">
+                <div className="p-2 rounded-2xl border bg-white" style={{ borderColor: PALETTE.border }}>
+                  <img src={qrDataUrl} alt="QR Check-In Undangan" className="w-32 h-32 object-contain" />
+                </div>
+                <p className="text-xs font-medium inline-flex items-center gap-1.5" style={{ color: PALETTE.olive }}>
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>{guestName || 'Tamu Undangan'}</span>
+                </p>
+              </div>
+            )}
+            {hasSection('whatsapp_share') && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <a
+                  href={waShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-4 py-2 rounded-full text-xs font-medium text-white inline-flex items-center gap-2"
+                  style={{ backgroundColor: PALETTE.olive }}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Bagikan WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={copyInviteLink}
+                  className="min-h-[40px] px-4 py-2 rounded-full border text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
+                  style={{ borderColor: PALETTE.border, color: PALETTE.olive }}
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  <span>{copiedLink ? 'Tautan Disalin' : 'Salin Tautan'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* 8. CLOSING */}
       {hasSection('closing') && (
         <section className="px-6 pt-10 pb-8 text-center space-y-3">
@@ -983,7 +1114,7 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
             {c.closingMessage || 'Terima kasih atas doa restu dan kehadiran Anda di hari bahagia kami.'}
           </p>
           <p className="text-5xl leading-none" style={{ fontFamily: scriptFont, color: PALETTE.olive }}>
-            {c.groomName} &amp; {c.brideName}
+            {c.closingSignature || `${c.groomName} & ${c.brideName}`}
           </p>
         </section>
       )}

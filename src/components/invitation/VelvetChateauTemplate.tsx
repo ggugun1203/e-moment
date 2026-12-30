@@ -11,11 +11,14 @@ import {
   Home,
   Image as ImageIcon,
   Instagram,
+  Link2,
   MapPin,
   MessageCircle,
   Pause,
   Play,
+  QrCode,
   Send,
+  Share2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -24,6 +27,7 @@ import { GENERATED_ASSETS } from '../../lib/assets';
 import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { SafeImage } from './TemplateOrnaments';
 import { ScrollRevealItem } from './ScrollRevealItem';
+import { useInvitationShare } from './useInvitationShare';
 
 interface VelvetChateauProps {
   invitation: InvitationDoc;
@@ -299,7 +303,7 @@ export const VelvetChateauSplash: React.FC<
       {/* Central Oval Cameo Portrait Frame + Side Roman Numeral Day/Month */}
       <div className="relative z-10 flex flex-col items-center space-y-5 my-auto py-4">
         <p className="text-[11px] tracking-[0.3em] uppercase" style={{ color: brass }}>
-          Undangan Pernikahan
+          {c.coverTagline || 'Undangan Pernikahan'}
         </p>
 
         <div className="relative flex items-center justify-center gap-4">
@@ -471,6 +475,11 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
     [c.loveStory]
   );
 
+  const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
+    invitation.slug,
+    `${c.groomName} & ${c.brideName}`,
+    guestName
+  );
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [rsvpName, setRsvpName] = useState(guestName || '');
@@ -593,7 +602,7 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
             <BrassWaxSeal g={gInit} b={bInit} displayFont={displayFont} />
           </div>
           <p className="text-[10px] tracking-[0.34em] uppercase" style={{ color: brass }}>
-            The Royal Union Of
+            {c.coverTagline || 'The Royal Union Of'}
           </p>
           <h1
             className="text-5xl sm:text-6xl font-normal leading-[0.95]"
@@ -602,35 +611,53 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
             {c.groomName} <span style={{ color: brass }}>&amp;</span> {c.brideName}
           </h1>
           <BrassDiamondDivider color={brass} />
-          <p className="text-xs italic leading-relaxed" style={{ color: PALETTE.muted }}>
-            {c.openingQuote ||
-              'Cinta sejati bukan hanya tentang saling memandang, melainkan melihat bersama ke arah yang sama.'}
-          </p>
+          {hasSection('couple_intro') && (
+            <div className="space-y-2">
+              <p className="text-xs italic leading-relaxed" style={{ color: PALETTE.muted }}>
+                “
+                {c.openingQuote ||
+                  'Cinta sejati bukan hanya tentang saling memandang, melainkan melihat bersama ke arah yang sama.'}
+                ”
+              </p>
+              {c.openingQuoteSource && (
+                <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
+                  — {c.openingQuoteSource}
+                </p>
+              )}
+              {c.invitationHeadline && (
+                <p className="text-xs leading-relaxed pt-1" style={{ color: `${cream}CC` }}>
+                  {c.invitationHeadline}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Compact Antique Brass Countdown Box */}
-          <div
-            className="grid grid-cols-4 border py-3 mt-4 tabular-nums"
-            style={{
-              borderColor: PALETTE.brassSoft,
-              backgroundColor: 'rgba(26,8,11,0.65)',
-            }}
-          >
-            {[
-              { v: cd.days, l: 'Hari' },
-              { v: cd.hours, l: 'Jam' },
-              { v: cd.minutes, l: 'Menit' },
-              { v: cd.seconds, l: 'Detik' },
-            ].map((it) => (
-              <div key={it.l} className="px-1 border-r last:border-r-0" style={{ borderColor: PALETTE.brassSoft }}>
-                <p className="text-xl font-medium" style={{ fontFamily: displayFont, color: brass }}>
-                  {String(it.v).padStart(2, '0')}
-                </p>
-                <p className="text-[9px] tracking-[0.18em] uppercase" style={{ color: PALETTE.muted }}>
-                  {it.l}
-                </p>
-              </div>
-            ))}
-          </div>
+          {(hasSection('countdown') || hasSection('wedding_date')) && (
+            <div
+              className="grid grid-cols-4 border py-3 mt-4 tabular-nums"
+              style={{
+                borderColor: PALETTE.brassSoft,
+                backgroundColor: 'rgba(26,8,11,0.65)',
+              }}
+            >
+              {[
+                { v: cd.days, l: 'Hari' },
+                { v: cd.hours, l: 'Jam' },
+                { v: cd.minutes, l: 'Menit' },
+                { v: cd.seconds, l: 'Detik' },
+              ].map((it) => (
+                <div key={it.l} className="px-1 border-r last:border-r-0" style={{ borderColor: PALETTE.brassSoft }}>
+                  <p className="text-xl font-medium" style={{ fontFamily: displayFont, color: brass }}>
+                    {String(it.v).padStart(2, '0')}
+                  </p>
+                  <p className="text-[9px] tracking-[0.18em] uppercase" style={{ color: PALETTE.muted }}>
+                    {it.l}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -654,7 +681,11 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
                 label: 'Mempelai Pria',
                 photo: portraits.groomPhoto,
                 name: c.groomFullName || c.groomName,
-                parents: `Putra dari Bpk. ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`,
+                parents:
+                  hasSection('parents') && (c.groomFather || c.groomMother)
+                    ? `Putra dari Bpk. ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`
+                    : '',
+                bio: c.groomBio,
                 ig: groomIg,
                 reveal: 'reveal-item reveal-child-left',
               },
@@ -663,7 +694,11 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
                 label: 'Mempelai Wanita',
                 photo: portraits.bridePhoto,
                 name: c.brideFullName || c.brideName,
-                parents: `Putri dari Bpk. ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`,
+                parents:
+                  hasSection('parents') && (c.brideFather || c.brideMother)
+                    ? `Putri dari Bpk. ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`
+                    : '',
+                bio: c.brideBio,
                 ig: brideIg,
                 reveal: 'reveal-item reveal-child-right',
               },
@@ -690,9 +725,16 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
                 <h3 className="text-lg leading-snug" style={{ fontFamily: displayFont, color: cream }}>
                   {p.name}
                 </h3>
-                <p className="text-xs italic leading-relaxed" style={{ color: PALETTE.muted }}>
-                  {p.parents}
-                </p>
+                {p.parents && (
+                  <p className="text-xs italic leading-relaxed" style={{ color: PALETTE.muted }}>
+                    {p.parents}
+                  </p>
+                )}
+                {p.bio && (
+                  <p className="text-xs leading-relaxed" style={{ color: `${cream}B8` }}>
+                    {p.bio}
+                  </p>
+                )}
                 {p.ig && (
                   <a
                     href={p.ig.url}
@@ -781,7 +823,7 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
                 style={{ borderColor: brass, backgroundColor: plumDark }}
               >
                 <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: brass }}>
-                  Akad Nikah
+                  {c.ceremonyTitle || 'Akad Nikah'}
                 </p>
                 <h3 className="text-base" style={{ fontFamily: displayFont, color: cream }}>
                   {formatLongDateId(c.ceremonyDate)}
@@ -803,7 +845,7 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
                 style={{ borderColor: brass, backgroundColor: plumDark }}
               >
                 <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: brass }}>
-                  Resepsi Gala
+                  {c.receptionTitle || 'Resepsi Gala'}
                 </p>
                 <h3 className="text-base" style={{ fontFamily: displayFont, color: cream }}>
                   {formatLongDateId(c.receptionDate || c.ceremonyDate)}
@@ -1051,44 +1093,102 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
       )}
 
       {/* 7. DIGITAL GIFT */}
-      {hasSection('gift') && c.giftAccounts && c.giftAccounts.length > 0 && (
+      {hasSection('gift') && Boolean(c.giftAccounts?.length || c.giftNote) && (
         <section className="px-6 py-10 space-y-4">
-          <div className="text-center">
-            <Gift className="w-5 h-5 mx-auto mb-2" style={{ color: brass }} />
+          <div className="text-center space-y-2 max-w-sm mx-auto">
+            <Gift className="w-5 h-5 mx-auto" style={{ color: brass }} />
             <h2 className="text-2xl" style={{ fontFamily: displayFont, color: cream }}>
               Tanda Kasih
             </h2>
+            {c.giftNote && (
+              <p className="text-xs italic leading-relaxed" style={{ color: PALETTE.muted }}>
+                {c.giftNote}
+              </p>
+            )}
           </div>
-          <div className="max-w-sm mx-auto space-y-3">
-            {c.giftAccounts.map((acc, idx) => {
-              const key = acc.id || `vc-g-${idx}`;
-              return (
-                <div
-                  key={key}
-                  className="border p-4 flex items-center justify-between gap-3"
-                  style={{ borderColor: brass, backgroundColor: plumDark }}
-                >
-                  <div className="text-left min-w-0">
-                    <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
-                      {acc.bankName}
-                    </p>
-                    <p className="text-base tabular-nums font-medium">{acc.accountNumber}</p>
-                    <p className="text-[11px] truncate" style={{ color: PALETTE.muted }}>
-                      a.n. {acc.accountHolder}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => copy(key, acc.accountNumber)}
-                    className="shrink-0 min-h-[38px] px-3 border text-xs inline-flex items-center gap-1 cursor-pointer"
-                    style={{ borderColor: brass, color: brass }}
+          {c.giftAccounts && c.giftAccounts.length > 0 && (
+            <div className="max-w-sm mx-auto space-y-3">
+              {c.giftAccounts.map((acc, idx) => {
+                const key = acc.id || `vc-g-${idx}`;
+                return (
+                  <div
+                    key={key}
+                    className="border p-4 flex items-center justify-between gap-3"
+                    style={{ borderColor: brass, backgroundColor: plumDark }}
                   >
-                    {copiedKey === key ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedKey === key ? 'Disalin' : 'Salin'}</span>
-                  </button>
+                    <div className="text-left min-w-0">
+                      <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
+                        {acc.bankName}
+                      </p>
+                      <p className="text-base tabular-nums font-medium">{acc.accountNumber}</p>
+                      <p className="text-[11px] truncate" style={{ color: PALETTE.muted }}>
+                        a.n. {acc.accountHolder}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copy(key, acc.accountNumber)}
+                      className="shrink-0 min-h-[38px] px-3 border text-xs inline-flex items-center gap-1 cursor-pointer"
+                      style={{ borderColor: brass, color: brass }}
+                    >
+                      {copiedKey === key ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedKey === key ? 'Disalin' : 'Salin'}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 7B. QR CHECK-IN & BAGIKAN UNDANGAN */}
+      {(hasSection('qrcode') || hasSection('whatsapp_share')) && (
+        <section className="px-6 py-8">
+          <div
+            className="max-w-md mx-auto border p-6 text-center space-y-4"
+            style={{ borderColor: PALETTE.brassSoft, backgroundColor: plumDark }}
+          >
+            <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: brass }}>
+              Akses Tamu &amp; Bagikan
+            </p>
+            <h2 className="text-xl" style={{ fontFamily: displayFont, color: cream }}>
+              Tiket Check-In Digital
+            </h2>
+            {hasSection('qrcode') && qrDataUrl && (
+              <div className="flex flex-col items-center space-y-2">
+                <div className="p-2 bg-white border" style={{ borderColor: brass }}>
+                  <img src={qrDataUrl} alt="QR Check-In Undangan" className="w-32 h-32 object-contain" />
                 </div>
-              );
-            })}
+                <p className="text-[11px] inline-flex items-center gap-1.5" style={{ color: brass }}>
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>{guestName || 'Tamu Undangan'}</span>
+                </p>
+              </div>
+            )}
+            {hasSection('whatsapp_share') && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <a
+                  href={waShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-4 py-2 text-xs font-semibold tracking-[0.14em] uppercase inline-flex items-center gap-2"
+                  style={{ backgroundColor: brass, color: wine }}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Bagikan WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={copyInviteLink}
+                  className="min-h-[40px] px-4 py-2 border text-xs inline-flex items-center gap-2 cursor-pointer"
+                  style={{ borderColor: PALETTE.brassSoft, color: cream }}
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  <span>{copiedLink ? 'Tautan Disalin' : 'Salin Tautan'}</span>
+                </button>
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -1101,7 +1201,7 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
             {c.closingMessage || 'Terima kasih atas doa restu dan kehadiran Bapak/Ibu/Saudara/i.'}
           </p>
           <p className="text-5xl leading-none" style={{ fontFamily: scriptFont, color: brass }}>
-            {c.groomName} &amp; {c.brideName}
+            {c.closingSignature || `${c.groomName} & ${c.brideName}`}
           </p>
         </section>
       )}

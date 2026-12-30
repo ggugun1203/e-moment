@@ -9,16 +9,19 @@ import {
   Gift,
   Heart,
   Instagram,
+  Link2,
   MailOpen,
   MapPin,
   Pause,
   Play,
+  QrCode,
   Send,
+  Share2,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { HeroLayoutVariant, InvitationDoc, WishDoc } from '../../types';
+import { HeroLayoutVariant, InvitationDoc, SectionType, WishDoc } from '../../types';
 import {
   CarouselThemePack,
   getCarouselThemePack,
@@ -28,6 +31,7 @@ import { GENERATED_ASSETS } from '../../lib/assets';
 import { claimRevealBatchDelay, findScrollParent } from '../../lib/useElementRevealObserver';
 import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { ScrollRevealItem } from './ScrollRevealItem';
+import { useInvitationShare } from './useInvitationShare';
 
 export { isCarouselPhotoVariant };
 
@@ -385,6 +389,104 @@ const RsvpAndWishesBlock: React.FC<{
   );
 };
 
+const QrSharePassBlock: React.FC<{
+  pack: CarouselThemePack;
+  glass?: boolean;
+  sharp?: boolean;
+  guestName?: string;
+  showQr: boolean;
+  showShare: boolean;
+  qrDataUrl: string;
+  waShareUrl: string;
+  copiedLink: boolean;
+  onCopyLink: () => void;
+}> = ({
+  pack,
+  glass = false,
+  sharp = false,
+  guestName,
+  showQr,
+  showShare,
+  qrDataUrl,
+  waShareUrl,
+  copiedLink,
+  onCopyLink,
+}) => {
+  if (!showQr && !showShare) return null;
+
+  const cardStyle: React.CSSProperties = {
+    backgroundColor: glass
+      ? pack.isDark
+        ? 'rgba(12, 16, 18, 0.58)'
+        : 'rgba(255, 253, 249, 0.80)'
+      : pack.surface,
+    border: `1px solid ${pack.border}`,
+    borderRadius: sharp ? '2px' : pack.radiusCard,
+    backdropFilter: glass ? 'blur(14px)' : undefined,
+    WebkitBackdropFilter: glass ? 'blur(14px)' : undefined,
+  };
+
+  return (
+    <div className="p-5 text-center space-y-4 c-anim-child c-anim-tilt c-anim-stagger-1" style={cardStyle}>
+      <div className="space-y-1">
+        <p className="text-[10px] font-mono uppercase tracking-[0.2em]" style={{ color: pack.accent }}>
+          Akses Tamu &amp; Bagikan
+        </p>
+        <h3 className="text-xl font-medium" style={{ fontFamily: pack.displayFont, color: pack.text }}>
+          Tiket Check-In Digital
+        </h3>
+      </div>
+
+      {showQr && qrDataUrl && (
+        <div className="flex flex-col items-center space-y-2">
+          <div
+            className="p-2.5 bg-white border"
+            style={{ borderColor: pack.border, borderRadius: sharp ? '2px' : '10px' }}
+          >
+            <img src={qrDataUrl} alt="QR Check-In Tamu" className="w-28 h-28 object-contain" />
+          </div>
+          <p className="text-[11px] inline-flex items-center gap-1.5" style={{ color: pack.muted }}>
+            <QrCode className="w-3.5 h-3.5" style={{ color: pack.accent }} />
+            <span>{guestName || 'Tamu Undangan'}</span>
+          </p>
+        </div>
+      )}
+
+      {showShare && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <a
+            href={waShareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[38px] px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+            style={{
+              borderRadius: sharp ? '2px' : '999px',
+              backgroundColor: pack.accent,
+              color: pack.accentText,
+            }}
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>Bagikan WhatsApp</span>
+          </a>
+          <button
+            type="button"
+            onClick={onCopyLink}
+            className="min-h-[38px] px-4 py-2 border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            style={{
+              borderRadius: sharp ? '2px' : '999px',
+              borderColor: pack.border,
+              color: pack.text,
+            }}
+          >
+            {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+            <span>{copiedLink ? 'Tautan Disalin' : 'Salin Tautan'}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 // ==================== MINIATURE PHONE THUMBNAIL ====================
 
 export const CarouselPhotoThumbnail: React.FC<{
@@ -577,6 +679,7 @@ export const CarouselPhotoSplash: React.FC<{
   coverPhoto?: string;
   galleryPhotos?: string[];
   ceremonyDate?: string;
+  coverTagline?: string;
   guestName?: string;
   accentColor?: string;
   backgroundColor?: string;
@@ -596,6 +699,7 @@ export const CarouselPhotoSplash: React.FC<{
   coverPhoto,
   galleryPhotos = [],
   ceremonyDate,
+  coverTagline,
   guestName,
   accentColor,
   backgroundColor,
@@ -709,7 +813,7 @@ export const CarouselPhotoSplash: React.FC<{
           className={`text-xs font-medium tracking-wide ${isEditorial ? 'em-splash-left' : 'em-splash-down'} em-sd-2`}
           style={{ color: isEditorial ? '#FF9B93' : resolvedAccent }}
         >
-          {basePack.kicker}
+          {coverTagline || basePack.kicker}
         </p>
         <h1
           className="text-4xl sm:text-5xl font-medium leading-tight text-white em-splash-up em-sd-3"
@@ -748,6 +852,7 @@ export const CarouselPhotoExperience: React.FC<{
   variant: HeroLayoutVariant;
   invitation: InvitationDoc;
   wishes: WishDoc[];
+  guestName?: string;
   mode?: 'public' | 'preview' | 'editor';
   showMusicButton?: boolean;
   isPlaying?: boolean;
@@ -770,6 +875,7 @@ export const CarouselPhotoExperience: React.FC<{
   variant,
   invitation,
   wishes,
+  guestName,
   mode = 'preview',
   showMusicButton = false,
   isPlaying = false,
@@ -854,14 +960,14 @@ export const CarouselPhotoExperience: React.FC<{
   }, [lightboxIdx, slides.length]);
 
   // RSVP & Wish handlers
-  const [rsvpName, setRsvpName] = useState('');
+  const [rsvpName, setRsvpName] = useState(guestName || '');
   const [rsvpStatus, setRsvpStatus] = useState<'attending' | 'not_attending' | 'pending'>('attending');
   const [rsvpCount, setRsvpCount] = useState(2);
   const [rsvpMsg, setRsvpMsg] = useState('');
   const [rsvpBusy, setRsvpBusy] = useState(false);
   const [rsvpDone, setRsvpDone] = useState(false);
 
-  const [wishName, setWishName] = useState('');
+  const [wishName, setWishName] = useState(guestName || '');
   const [wishRelation, setWishRelation] = useState('');
   const [wishText, setWishText] = useState('');
   const [wishBusy, setWishBusy] = useState(false);
@@ -926,6 +1032,19 @@ export const CarouselPhotoExperience: React.FC<{
     }
   };
 
+  const enabledSections = useMemo(
+    () => [...(invitation.sections || [])].filter((s) => s.enabled).sort((a, b) => a.order - b.order),
+    [invitation.sections]
+  );
+  const hasSection = (id: SectionType) =>
+    enabledSections.length === 0 || enabledSections.some((s) => s.id === id);
+
+  const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
+    invitation.slug,
+    `${c.groomName} & ${c.brideName}`,
+    guestName
+  );
+
   const groomParents =
     c.groomFather || c.groomMother
       ? `Putra dari Bapak ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`
@@ -950,7 +1069,14 @@ export const CarouselPhotoExperience: React.FC<{
   const receptionTitle = c.receptionTitle?.trim() || 'Resepsi Pernikahan';
   const giftList = c.giftAccounts || [];
   const giftNote = c.giftNote?.trim() || '';
-  const mapsUrl = c.mapsUrl?.startsWith('https://') ? c.mapsUrl : '';
+  const showGift = hasSection('gift') && (giftList.length > 0 || Boolean(giftNote));
+  const mapsUrl = c.mapsUrl?.startsWith('https://')
+    ? c.mapsUrl
+    : c.mapsQuery || c.ceremonyVenue || c.receptionVenue
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+          c.mapsQuery || c.ceremonyVenue || c.receptionVenue
+        )}`
+      : '';
   const dateLabel = formatDisplayDate(c.ceremonyDate);
   const { groomPhoto, bridePhoto } = resolveCouplePortraits(c, {
     heroVariant: variant,
@@ -960,10 +1086,22 @@ export const CarouselPhotoExperience: React.FC<{
     c.openingQuote ||
     'Dan di antara tanda-tanda kekuasaan-Nya ialah Dia menciptakan untukmu pasangan hidup agar kamu merasa tenteram.';
   const quoteSource = c.openingQuoteSource?.trim() || '';
+  const headlineText = c.invitationHeadline?.trim() || '';
   const closingMessage =
     c.closingMessage?.trim() ||
     'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.';
   const closingSignature = c.closingSignature?.trim() || 'Kami yang berbahagia';
+  const showQrShare = hasSection('qrcode') || hasSection('whatsapp_share');
+  const qrShareProps = {
+    pack,
+    guestName,
+    showQr: hasSection('qrcode'),
+    showShare: hasSection('whatsapp_share'),
+    qrDataUrl,
+    waShareUrl,
+    copiedLink,
+    onCopyLink: copyInviteLink,
+  };
 
   const rsvpProps = {
     pack,
@@ -1116,7 +1254,7 @@ export const CarouselPhotoExperience: React.FC<{
             onPointerUp={onSwipeEnd}
           >
             <div className="flex items-center justify-between text-[11px] font-mono text-[#D4AF6A] tracking-widest em-splash-down em-sd-1">
-              <span>{pack.kicker.toUpperCase()}</span>
+              <span>{(c.coverTagline || pack.kicker).toUpperCase()}</span>
               <button
                 type="button"
                 onClick={() => setPaused((p) => !p)}
@@ -1189,6 +1327,11 @@ export const CarouselPhotoExperience: React.FC<{
                   — {quoteSource}
                 </p>
               )}
+              {headlineText && (
+                <p className="text-[11px] text-white/75 max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-5">
+                  {headlineText}
+                </p>
+              )}
             </RevealSection>
 
             {/* Starring Credits — independent per-person scroll reveals */}
@@ -1221,7 +1364,7 @@ export const CarouselPhotoExperience: React.FC<{
                     {c.groomFullName || c.groomName}
                   </h3>
                   {groomBio && <p className="text-[11px] text-white/80 mt-1 leading-relaxed">{groomBio}</p>}
-                  <p className="text-[11px] text-white/70 mt-1">{groomParents}</p>
+                  {hasSection('parents') && <p className="text-[11px] text-white/70 mt-1">{groomParents}</p>}
                   {groomIg && (
                     <a
                       href={groomIg.url}
@@ -1253,7 +1396,7 @@ export const CarouselPhotoExperience: React.FC<{
                     {c.brideFullName || c.brideName}
                   </h3>
                   {brideBio && <p className="text-[11px] text-white/80 mt-1 leading-relaxed">{brideBio}</p>}
-                  <p className="text-[11px] text-white/70 mt-1">{brideParents}</p>
+                  {hasSection('parents') && <p className="text-[11px] text-white/70 mt-1">{brideParents}</p>}
                   {brideIg && (
                     <a
                       href={brideIg.url}
@@ -1377,7 +1520,7 @@ export const CarouselPhotoExperience: React.FC<{
             </section>
 
             {/* Digital Gift */}
-            {giftList.length > 0 && (
+            {showGift && (
               <section className="space-y-3">
                 <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
                   <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">TANDA KASIH</p>
@@ -1415,6 +1558,12 @@ export const CarouselPhotoExperience: React.FC<{
               </div>
               <RsvpAndWishesBlock {...rsvpProps} glass />
             </RevealSection>
+
+            {showQrShare && (
+              <RevealSection animClass={pack.sectionAnimClass}>
+                <QrSharePassBlock {...qrShareProps} glass />
+              </RevealSection>
+            )}
 
             <RevealSection animClass={pack.sectionAnimClass} className="text-center py-8 space-y-3">
               <p className="text-xs text-white/75 max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
@@ -1503,6 +1652,9 @@ export const CarouselPhotoExperience: React.FC<{
             {quoteSource && (
               <p className="text-[10px] font-mono tracking-[0.18em] text-[#606068] uppercase c-anim-child c-anim-up c-anim-stagger-3">— {quoteSource}</p>
             )}
+            {headlineText && (
+              <p className="text-xs text-[#606068] leading-relaxed c-anim-child c-anim-up c-anim-stagger-4">{headlineText}</p>
+            )}
           </div>
         </RevealSection>
 
@@ -1548,7 +1700,7 @@ export const CarouselPhotoExperience: React.FC<{
               <p className="text-[10px] font-mono text-[#C23B32]">GROOM</p>
               <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomFullName || c.groomName}</h3>
               {groomBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{groomBio}</p>}
-              <p className="text-[11px] text-[#606068] leading-relaxed">{groomParents}</p>
+              {hasSection('parents') && <p className="text-[11px] text-[#606068] leading-relaxed">{groomParents}</p>}
               {groomIg && (
                 <a href={groomIg.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-mono text-[#C23B32] hover:underline">
                   <Instagram className="w-3 h-3" /> {groomIg.handle}
@@ -1567,7 +1719,7 @@ export const CarouselPhotoExperience: React.FC<{
               <p className="text-[10px] font-mono text-[#C23B32]">BRIDE</p>
               <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.brideFullName || c.brideName}</h3>
               {brideBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{brideBio}</p>}
-              <p className="text-[11px] text-[#606068] leading-relaxed">{brideParents}</p>
+              {hasSection('parents') && <p className="text-[11px] text-[#606068] leading-relaxed">{brideParents}</p>}
               {brideIg && (
                 <a href={brideIg.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-mono text-[#C23B32] hover:underline">
                   <Instagram className="w-3 h-3" /> {brideIg.handle}
@@ -1740,7 +1892,7 @@ export const CarouselPhotoExperience: React.FC<{
           </div>
         </section>
 
-        {giftList.length > 0 && (
+        {showGift && (
           <section className="px-5 py-4 space-y-3">
             <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
               <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em]">WEDDING GIFT</p>
@@ -1777,6 +1929,12 @@ export const CarouselPhotoExperience: React.FC<{
           </div>
           <RsvpAndWishesBlock {...rsvpProps} sharp />
         </RevealSection>
+
+        {showQrShare && (
+          <RevealSection animClass={pack.sectionAnimClass} className="px-5 pb-6">
+            <QrSharePassBlock {...qrShareProps} sharp />
+          </RevealSection>
+        )}
 
         <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-8 text-center border-t border-[#141416] space-y-2">
           <p className="text-xs text-[#606068] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
@@ -1816,7 +1974,7 @@ export const CarouselPhotoExperience: React.FC<{
         <div className="relative z-10 -mt-[100dvh] pb-24 px-5 space-y-10">
           {/* Interactive Stacked Polaroid Hero */}
           <div id="sec-top" className="pt-8 text-center space-y-4">
-            <p className="text-xs font-medium text-[#A65E46] em-splash-down em-sd-1">{pack.kicker}</p>
+            <p className="text-xs font-medium text-[#A65E46] em-splash-down em-sd-1">{c.coverTagline || pack.kicker}</p>
             <h1 className="text-4xl font-semibold leading-tight em-splash-up em-sd-2" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
@@ -1876,6 +2034,7 @@ export const CarouselPhotoExperience: React.FC<{
           <RevealSection animClass={pack.sectionAnimClass} className="text-center px-2 space-y-1.5">
             <p className="text-xs italic text-[#4E4237] leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">&ldquo;{quoteText}&rdquo;</p>
             {quoteSource && <p className="text-[10px] font-mono text-[#A65E46] uppercase c-anim-child c-anim-down c-anim-stagger-2">— {quoteSource}</p>}
+            {headlineText && <p className="text-xs text-[#6E6155] leading-relaxed c-anim-child c-anim-up c-anim-stagger-3">{headlineText}</p>}
           </RevealSection>
 
           {/* Open Journal Couple Spread */}
@@ -1903,7 +2062,7 @@ export const CarouselPhotoExperience: React.FC<{
                   <p className="text-[10px] font-mono uppercase text-[#A65E46]">{p.role}</p>
                   <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: pack.displayFont }}>{p.name}</h3>
                   {p.bio && <p className="text-xs text-[#4E4237] leading-relaxed">{p.bio}</p>}
-                  <p className="text-xs text-[#6E6155]">{p.sub}</p>
+                  {hasSection('parents') && <p className="text-xs text-[#6E6155]">{p.sub}</p>}
                   {p.ig && (
                     <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-medium text-[#A65E46] hover:underline">
                       <Instagram className="w-3 h-3" /> {p.ig.handle}
@@ -1995,7 +2154,7 @@ export const CarouselPhotoExperience: React.FC<{
             </div>
           </section>
 
-          {giftList.length > 0 && (
+          {showGift && (
             <section className="space-y-3">
               {giftNote && (
                 <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
@@ -2026,6 +2185,12 @@ export const CarouselPhotoExperience: React.FC<{
           <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
             <RsvpAndWishesBlock {...rsvpProps} glass />
           </RevealSection>
+
+          {showQrShare && (
+            <RevealSection animClass={pack.sectionAnimClass}>
+              <QrSharePassBlock {...qrShareProps} glass />
+            </RevealSection>
+          )}
 
           <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 py-4">
             <p className="text-xs text-[#6E6155] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
@@ -2070,7 +2235,7 @@ export const CarouselPhotoExperience: React.FC<{
         <div className="relative z-10 -mt-[100dvh] pb-24 px-5 space-y-10">
           {/* 3D Coverflow Hero */}
           <div id="sec-top" className="pt-8 text-center space-y-4">
-            <p className="text-xs font-medium text-[#8FD0C7] tracking-wide em-splash-down em-sd-1">{pack.kicker}</p>
+            <p className="text-xs font-medium text-[#8FD0C7] tracking-wide em-splash-down em-sd-1">{c.coverTagline || pack.kicker}</p>
             <h1 className="text-4xl font-normal tracking-wide em-splash-up em-sd-2" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
@@ -2134,6 +2299,7 @@ export const CarouselPhotoExperience: React.FC<{
               <h2 className="text-3xl" style={{ fontFamily: pack.displayFont }}>The Couple</h2>
               <p className="text-xs italic text-[#C5DDE1] max-w-xs mx-auto leading-relaxed">&ldquo;{quoteText}&rdquo;</p>
               {quoteSource && <p className="text-[10px] font-mono text-[#8FD0C7] uppercase">— {quoteSource}</p>}
+              {headlineText && <p className="text-xs text-[#9FC0C6] max-w-xs mx-auto leading-relaxed">{headlineText}</p>}
             </ScrollRevealItem>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-12 sm:gap-3.5 pt-8">
               {[
@@ -2156,7 +2322,7 @@ export const CarouselPhotoExperience: React.FC<{
                   <p className="text-[10px] font-mono uppercase text-[#8FD0C7]">{p.role}</p>
                   <h3 className="text-xl leading-snug" style={{ fontFamily: pack.displayFont }}>{p.full}</h3>
                   {p.bio && <p className="text-[11px] text-white/80 leading-relaxed">{p.bio}</p>}
-                  <p className="text-[11px] text-[#9FC0C6]">{p.sub}</p>
+                  {hasSection('parents') && <p className="text-[11px] text-[#9FC0C6]">{p.sub}</p>}
                   {p.ig && (
                     <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] text-[#8FD0C7] hover:underline">
                       <Instagram className="w-3 h-3" /> {p.ig.handle}
@@ -2245,7 +2411,7 @@ export const CarouselPhotoExperience: React.FC<{
             </div>
           </section>
 
-          {giftList.length > 0 && (
+          {showGift && (
             <section className="space-y-2.5">
               {giftNote && (
                 <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
@@ -2276,6 +2442,12 @@ export const CarouselPhotoExperience: React.FC<{
           <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
             <RsvpAndWishesBlock {...rsvpProps} glass />
           </RevealSection>
+
+          {showQrShare && (
+            <RevealSection animClass={pack.sectionAnimClass}>
+              <QrSharePassBlock {...qrShareProps} glass />
+            </RevealSection>
+          )}
 
           <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 py-4">
             <p className="text-xs text-[#C5DDE1] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
@@ -2313,7 +2485,7 @@ export const CarouselPhotoExperience: React.FC<{
       <div className="relative z-10 -mt-[100dvh] pb-24">
         {/* Transparent Window Arch Hero revealing the pinned background */}
         <div id="sec-top" className="min-h-[96dvh] flex flex-col justify-between items-center px-6 py-8 text-white text-center">
-          <p className="text-xs italic tracking-wide em-splash-down em-sd-1" style={{ fontFamily: pack.displayFont }}>{pack.kicker}</p>
+          <p className="text-xs italic tracking-wide em-splash-down em-sd-1" style={{ fontFamily: pack.displayFont }}>{c.coverTagline || pack.kicker}</p>
           <div className="w-full max-w-[300px] border border-white/75 rounded-t-full rounded-b-2xl px-6 pt-16 pb-10 bg-white/10 backdrop-blur-[1.5px] space-y-2 em-splash-clip em-sd-2">
             <h1 className="text-4xl font-medium leading-tight em-splash-up em-sd-3" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
@@ -2345,6 +2517,7 @@ export const CarouselPhotoExperience: React.FC<{
             <p className="text-xs italic text-[#8B7349] c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Menghitung Hari</p>
             <p className="text-xs leading-relaxed text-[#626C63] max-w-xs mx-auto c-anim-child c-anim-up c-anim-stagger-2">&ldquo;{quoteText}&rdquo;</p>
             {quoteSource && <p className="text-[10px] font-mono text-[#8B7349] uppercase c-anim-child c-anim-up c-anim-stagger-2">— {quoteSource}</p>}
+            {headlineText && <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-3">{headlineText}</p>}
             <div className="grid grid-cols-4 border-y border-[#D7D2C6] py-4 divide-x divide-[#D7D2C6]">
               {[
                 { label: 'Hari', val: countdown.days },
@@ -2383,7 +2556,7 @@ export const CarouselPhotoExperience: React.FC<{
                   <p className="text-[10px] italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{p.role}</p>
                   <h3 className="text-lg leading-snug font-medium" style={{ fontFamily: pack.displayFont }}>{p.full}</h3>
                   {p.bio && <p className="text-[11px] text-[#455046] leading-relaxed">{p.bio}</p>}
-                  <p className="text-[11px] text-[#626C63]">{p.sub}</p>
+                  {hasSection('parents') && <p className="text-[11px] text-[#626C63]">{p.sub}</p>}
                   {p.ig && (
                     <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] text-[#8B7349] hover:underline">
                       <Instagram className="w-3 h-3" /> {p.ig.handle}
@@ -2461,7 +2634,7 @@ export const CarouselPhotoExperience: React.FC<{
             </div>
           </RevealSection>
 
-          {giftList.length > 0 && (
+          {showGift && (
             <section className="space-y-3">
               <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
                 <p className="text-center text-xs italic text-[#8B7349] inline-flex items-center justify-center gap-1.5 w-full">
@@ -2497,6 +2670,12 @@ export const CarouselPhotoExperience: React.FC<{
           <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
             <RsvpAndWishesBlock {...rsvpProps} />
           </RevealSection>
+
+          {showQrShare && (
+            <RevealSection animClass={pack.sectionAnimClass}>
+              <QrSharePassBlock {...qrShareProps} />
+            </RevealSection>
+          )}
 
           <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 pt-2">
             <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>

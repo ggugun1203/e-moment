@@ -11,11 +11,14 @@ import {
   Home,
   Image as ImageIcon,
   Instagram,
+  Link2,
   MapPin,
   MessageCircle,
   Pause,
   Play,
+  QrCode,
   Send,
+  Share2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -24,6 +27,7 @@ import { GENERATED_ASSETS } from '../../lib/assets';
 import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { SafeImage } from './TemplateOrnaments';
 import { ScrollRevealItem } from './ScrollRevealItem';
+import { useInvitationShare } from './useInvitationShare';
 
 interface MidnightCelestialProps {
   invitation: InvitationDoc;
@@ -273,7 +277,7 @@ export const MidnightCelestialSplash: React.FC<
 
         <div className="space-y-1">
           <p className="text-[10px] tracking-[0.32em] uppercase" style={{ color: silver }}>
-            A Celestial Soirée
+            {c.coverTagline || 'A Celestial Soirée'}
           </p>
           <h1
             className="text-5xl sm:text-6xl font-normal leading-[0.88] py-1 open-stagger-1"
@@ -391,6 +395,12 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
     [c.loveStory]
   );
 
+  // QR check-in & share
+  const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
+    invitation.slug,
+    `${c.groomName} & ${c.brideName}`,
+    guestName
+  );
   // Widescreen gallery carousel state
   const [slideIdx, setSlideIdx] = useState(0);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -511,6 +521,11 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
           }}
         />
         <div className="relative z-10 space-y-3">
+          {c.coverTagline && (
+            <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: silver }}>
+              {c.coverTagline}
+            </p>
+          )}
           <p className="text-[10px] tracking-[0.34em] uppercase" style={{ color: silver }}>
             {formatDotDate(weddingDate)}
           </p>
@@ -520,33 +535,47 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
           >
             {c.groomName} &amp; {c.brideName}
           </h1>
-          <div className="max-w-xs mx-auto grid grid-cols-4 gap-2 pt-3 border-t tabular-nums" style={{ borderColor: PALETTE.border }}>
-            {[
-              { v: cd.days, l: 'Hari' },
-              { v: cd.hours, l: 'Jam' },
-              { v: cd.minutes, l: 'Menit' },
-              { v: cd.seconds, l: 'Detik' },
-            ].map((it) => (
-              <div key={it.l}>
-                <p className="text-xl" style={{ fontFamily: displayFont, color: silver }}>
-                  {String(it.v).padStart(2, '0')}
-                </p>
-                <p className="text-[9px] uppercase tracking-widest" style={{ color: PALETTE.muted }}>
-                  {it.l}
-                </p>
-              </div>
-            ))}
-          </div>
+          {(hasSection('countdown') || hasSection('wedding_date')) && (
+            <div className="max-w-xs mx-auto grid grid-cols-4 gap-2 pt-3 border-t tabular-nums" style={{ borderColor: PALETTE.border }}>
+              {[
+                { v: cd.days, l: 'Hari' },
+                { v: cd.hours, l: 'Jam' },
+                { v: cd.minutes, l: 'Menit' },
+                { v: cd.seconds, l: 'Detik' },
+              ].map((it) => (
+                <div key={it.l}>
+                  <p className="text-xl" style={{ fontFamily: displayFont, color: silver }}>
+                    {String(it.v).padStart(2, '0')}
+                  </p>
+                  <p className="text-[9px] uppercase tracking-widest" style={{ color: PALETTE.muted }}>
+                    {it.l}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
       {/* QUOTE */}
-      <section className="px-6 py-10 text-center space-y-4">
-        <MoonPhaseDivider color={silver} />
-        <p className="text-xs italic max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
-          “{c.openingQuote || 'Di bawah langit yang sama, dua jiwa akhirnya menemukan rumahnya.'}”
-        </p>
-      </section>
+      {hasSection('couple_intro') && (
+        <section className="px-6 py-10 text-center space-y-3">
+          <MoonPhaseDivider color={silver} />
+          <p className="text-xs italic max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
+            “{c.openingQuote || 'Di bawah langit yang sama, dua jiwa akhirnya menemukan rumahnya.'}”
+          </p>
+          {c.openingQuoteSource && (
+            <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: silver }}>
+              — {c.openingQuoteSource}
+            </p>
+          )}
+          {c.invitationHeadline && (
+            <p className="text-xs max-w-sm mx-auto leading-relaxed pt-1" style={{ color: PALETTE.moon }}>
+              {c.invitationHeadline}
+            </p>
+          )}
+        </section>
+      )}
 
       {/* 2. CIRCULAR SILVER-RIMMED MEDALLION PROFILES */}
       {hasSection('profiles') && (
@@ -558,7 +587,11 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
                 photo: portraits.groomPhoto,
                 label: 'The Groom',
                 name: c.groomFullName || c.groomName,
-                parents: `Putra dari Bpk. ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`,
+                parents:
+                  hasSection('parents') && (c.groomFather || c.groomMother)
+                    ? `Putra dari Bpk. ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`
+                    : '',
+                bio: c.groomBio,
                 ig: groomIg,
                 reveal: 'reveal-item reveal-child-left',
               },
@@ -567,7 +600,11 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
                 photo: portraits.bridePhoto,
                 label: 'The Bride',
                 name: c.brideFullName || c.brideName,
-                parents: `Putri dari Bpk. ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`,
+                parents:
+                  hasSection('parents') && (c.brideFather || c.brideMother)
+                    ? `Putri dari Bpk. ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`
+                    : '',
+                bio: c.brideBio,
                 ig: brideIg,
                 reveal: 'reveal-item reveal-child-right',
               },
@@ -596,9 +633,16 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
                 <h3 className="text-lg font-normal" style={{ fontFamily: displayFont }}>
                   {p.name}
                 </h3>
-                <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
-                  {p.parents}
-                </p>
+                {p.parents && (
+                  <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
+                    {p.parents}
+                  </p>
+                )}
+                {p.bio && (
+                  <p className="text-xs leading-relaxed" style={{ color: `${PALETTE.moon}BF` }}>
+                    {p.bio}
+                  </p>
+                )}
                 {p.ig && (
                   <a
                     href={p.ig.url}
@@ -671,7 +715,7 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
             {[
               hasSection('ceremony')
                 ? {
-                    tag: 'Akad Nikah',
+                    tag: c.ceremonyTitle || 'Akad Nikah',
                     date: formatLongDateId(c.ceremonyDate),
                     time: c.ceremonyTime || '16.00 – 17.30 WIB',
                     venue: c.ceremonyVenue || 'Sky Terrace Hall',
@@ -681,7 +725,7 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
                 : null,
               hasSection('reception')
                 ? {
-                    tag: 'Soirée Reception',
+                    tag: c.receptionTitle || 'Soirée Reception',
                     date: formatLongDateId(c.receptionDate || c.ceremonyDate),
                     time: c.receptionTime || '19.00 – 22.00 WIB',
                     venue: c.receptionVenue || c.ceremonyVenue || 'Rooftop Ballroom',
@@ -979,14 +1023,19 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
       )}
 
       {/* 7. DIGITAL GIFT */}
-      {hasSection('gift') && c.giftAccounts && c.giftAccounts.length > 0 && (
+      {hasSection('gift') && Boolean(c.giftAccounts?.length || c.giftNote) && (
         <section className="px-6 py-8">
           <div className="max-w-sm mx-auto space-y-3 text-center">
             <Gift className="w-5 h-5 mx-auto" style={{ color: silver }} />
             <h2 className="text-2xl font-normal" style={{ fontFamily: displayFont }}>
               Amplop Digital
             </h2>
-            {c.giftAccounts.map((acc, idx) => {
+            {c.giftNote && (
+              <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
+                {c.giftNote}
+              </p>
+            )}
+            {c.giftAccounts?.map((acc, idx) => {
               const key = acc.id || `mc-g-${idx}`;
               return (
                 <div
@@ -1019,6 +1068,57 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
         </section>
       )}
 
+      {/* 7B. QR CHECK-IN & BAGIKAN */}
+      {(hasSection('qrcode') || hasSection('whatsapp_share')) && (
+        <section className="px-6 py-8">
+          <div
+            className="max-w-sm mx-auto rounded-xl border p-6 text-center space-y-4"
+            style={{ borderColor: PALETTE.border, backgroundColor: slate }}
+          >
+            <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: silver }}>
+              Akses Tamu &amp; Bagikan
+            </p>
+            <h2 className="text-xl font-normal" style={{ fontFamily: displayFont }}>
+              Tiket Check-In Digital
+            </h2>
+            {hasSection('qrcode') && qrDataUrl && (
+              <div className="flex flex-col items-center space-y-2">
+                <div className="p-2 rounded-xl bg-white border" style={{ borderColor: PALETTE.border }}>
+                  <img src={qrDataUrl} alt="QR Check-In Undangan" className="w-32 h-32 object-contain" />
+                </div>
+                <p className="text-xs inline-flex items-center gap-1.5" style={{ color: silver }}>
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>{guestName || 'Tamu Undangan'}</span>
+                </p>
+              </div>
+            )}
+            {hasSection('whatsapp_share') && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <a
+                  href={waShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2"
+                  style={{ backgroundColor: silver, color: navy }}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Bagikan WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={copyInviteLink}
+                  className="min-h-[40px] px-4 py-2 rounded-full border text-xs inline-flex items-center gap-2 cursor-pointer"
+                  style={{ borderColor: PALETTE.border, color: PALETTE.moon }}
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  <span>{copiedLink ? 'Tautan Disalin' : 'Salin Tautan'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* 8. CLOSING */}
       {hasSection('closing') && (
         <section className="px-6 pt-10 pb-8 text-center space-y-3">
@@ -1027,7 +1127,7 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
             {c.closingMessage || 'Terima kasih atas doa restu dan kehadiran Anda malam ini.'}
           </p>
           <p className="text-6xl leading-[0.86] py-1" style={{ fontFamily: scriptFont, color: silver }}>
-            {c.groomName} &amp; {c.brideName}
+            {c.closingSignature || `${c.groomName} & ${c.brideName}`}
           </p>
         </section>
       )}

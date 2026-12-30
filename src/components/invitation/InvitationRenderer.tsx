@@ -1478,6 +1478,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           coverPhoto={c.coverPhoto}
           galleryPhotos={c.galleryPhotos}
           ceremonyDate={c.ceremonyDate}
+          coverTagline={c.coverTagline}
           guestName={guestName}
           accentColor={overrides.primaryColor}
           backgroundColor={overrides.backgroundColor}
@@ -3515,7 +3516,13 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
 
         if (!isFreshAi && !bg && isFreshReferenceVariant(effectiveHeroVariant)) {
           const pal = FRESH_REF_PALETTES[effectiveHeroVariant];
-          const mapsLink = c.mapsUrl;
+          const mapsLink =
+            c.mapsUrl?.trim() ||
+            (hasSection('maps') || hasSection('location')
+              ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                  c.mapsQuery || venue || 'Jakarta'
+                )}`
+              : undefined);
           return (
             <ScrollRevealSection
               key={`${section.id}-${animationPreset}`}
@@ -5388,7 +5395,8 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         <CarouselPhotoExperience
           variant={effectiveHeroVariant}
           invitation={invitation}
-          wishes={wishes}
+          wishes={localWishes}
+          guestName={guestName}
           mode={mode}
           showMusicButton={Boolean(invitation.music?.enabled && hasSection('music'))}
           isPlaying={audio.playing}

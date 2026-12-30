@@ -11,11 +11,14 @@ import {
   Home,
   Image as ImageIcon,
   Instagram,
+  Link2,
   MapPin,
   MessageCircle,
   Pause,
   Play,
+  QrCode,
   Send,
+  Share2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -24,6 +27,7 @@ import { GENERATED_ASSETS } from '../../lib/assets';
 import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { SafeImage } from './TemplateOrnaments';
 import { ScrollRevealItem } from './ScrollRevealItem';
+import { useInvitationShare } from './useInvitationShare';
 
 interface DarkBohoProps {
   invitation: InvitationDoc;
@@ -289,7 +293,7 @@ export const DarkBohoSplash: React.FC<
             className="text-[11px] tracking-[0.26em] uppercase"
             style={{ color: `${sand}D9` }}
           >
-            The Wedding of
+            {c.coverTagline || 'The Wedding of'}
           </p>
           <h1
             className="text-5xl sm:text-6xl font-normal leading-[1.08] tracking-normal text-[#F7F1E6] open-stagger-1"
@@ -463,6 +467,13 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
   const groomInitial = (c.groomName || 'R').trim().charAt(0).toUpperCase();
   const brideInitial = (c.brideName || 'S').trim().charAt(0).toUpperCase();
 
+  // QR check-in & WhatsApp share
+  const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
+    invitation.slug,
+    `${c.groomName} & ${c.brideName}`,
+    guestName
+  );
+
   // Lightbox
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   // Gift accordion + copy
@@ -604,7 +615,7 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
 
         <div className="relative z-10 text-center space-y-2 pt-20">
           <p className="text-[11px] tracking-[0.28em] uppercase" style={{ color: `${sand}D9` }}>
-            The Wedding of
+            {c.coverTagline || 'The Wedding of'}
           </p>
           <h1
             className="text-5xl sm:text-6xl font-normal leading-[1.06] text-[#F7F1E6]"
@@ -659,6 +670,11 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
             <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: sand }}>
               {c.openingQuoteSource || 'QS. Ar-Rum : 21'}
             </p>
+            {c.invitationHeadline && (
+              <p className="text-xs leading-relaxed pt-2 max-w-sm mx-auto" style={{ color: muted }}>
+                {c.invitationHeadline}
+              </p>
+            )}
           </ScrollRevealItem>
         </section>
       )}
@@ -715,9 +731,11 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                   >
                     {c.groomFullName || c.groomName}
                   </h3>
-                  <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                    Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
-                  </p>
+                  {hasSection('parents') && (c.groomFather || c.groomMother) && (
+                    <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                      Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
+                    </p>
+                  )}
                   {c.groomBio && (
                     <p className="text-xs leading-relaxed pt-1" style={{ color: `${ivory}B8` }}>
                       {c.groomBio}
@@ -781,9 +799,11 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                   >
                     {c.brideFullName || c.brideName}
                   </h3>
-                  <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                    Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
-                  </p>
+                  {hasSection('parents') && (c.brideFather || c.brideMother) && (
+                    <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                      Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
+                    </p>
+                  )}
                   {c.brideBio && (
                     <p className="text-xs leading-relaxed pt-1" style={{ color: `${ivory}B8` }}>
                       {c.brideBio}
@@ -946,7 +966,7 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                 style={{ borderColor: border, backgroundColor: surface }}
               >
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: sand }}>
-                  Akad Nikah
+                  {c.ceremonyTitle || 'Akad Nikah'}
                 </p>
                 <h3
                   className="text-xl italic font-normal"
@@ -974,7 +994,7 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                 style={{ borderColor: border, backgroundColor: surface }}
               >
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: sand }}>
-                  Resepsi
+                  {c.receptionTitle || 'Resepsi'}
                 </p>
                 <h3
                   className="text-xl italic font-normal"
@@ -1323,7 +1343,7 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
       )}
 
       {/* 8. DIGITAL GIFT */}
-      {hasSection('gift') && c.giftAccounts && c.giftAccounts.length > 0 && (
+      {hasSection('gift') && Boolean(c.giftAccounts?.length || c.giftNote) && (
         <section data-db-sec="gift" className="px-6 py-10 space-y-5">
           <ScrollRevealItem className="text-center space-y-2">
             <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: sand }}>
@@ -1336,21 +1356,23 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
               Amplop Digital
             </h2>
             <p className="text-xs leading-relaxed max-w-sm mx-auto" style={{ color: muted }}>
-              Doa restu Anda adalah karunia terbesar. Bagi yang ingin mengirimkan tanda kasih,
-              tersedia rekening berikut.
+              {c.giftNote ||
+                'Doa restu Anda adalah karunia terbesar. Bagi yang ingin mengirimkan tanda kasih, tersedia rekening berikut.'}
             </p>
-            <button
-              type="button"
-              onClick={() => setGiftExpanded((v) => !v)}
-              className="mt-2 min-h-[40px] px-5 py-2 rounded-full border text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
-              style={{ borderColor: sand, color: sand }}
-            >
-              <Gift className="w-3.5 h-3.5" />
-              <span>{giftExpanded ? 'Tutup Rekening' : 'Lihat Rekening'}</span>
-            </button>
+            {c.giftAccounts && c.giftAccounts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setGiftExpanded((v) => !v)}
+                className="mt-2 min-h-[40px] px-5 py-2 rounded-full border text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
+                style={{ borderColor: sand, color: sand }}
+              >
+                <Gift className="w-3.5 h-3.5" />
+                <span>{giftExpanded ? 'Tutup Rekening' : 'Lihat Rekening'}</span>
+              </button>
+            )}
           </ScrollRevealItem>
 
-          {giftExpanded && (
+          {giftExpanded && c.giftAccounts && c.giftAccounts.length > 0 && (
             <div className="space-y-3 max-w-sm mx-auto">
               {c.giftAccounts.map((acc, idx) => {
                 const key = acc.id || `gift-${idx}`;
@@ -1398,6 +1420,61 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
         </section>
       )}
 
+      {/* 8B. QR CHECK-IN PASS & SHARE */}
+      {(hasSection('qrcode') || hasSection('whatsapp_share')) && (
+        <section className="px-6 py-10 space-y-5">
+          <ScrollRevealItem
+            className="max-w-md mx-auto border p-5 space-y-5 text-center"
+            style={{ borderColor: border, backgroundColor: surface }}
+          >
+            <div className="space-y-1">
+              <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: sand }}>
+                Akses Tamu &amp; Bagikan
+              </p>
+              <h2 className="text-2xl italic font-normal" style={{ fontFamily: displayFont, color: ivory }}>
+                Tiket Check-In Digital
+              </h2>
+            </div>
+
+            {hasSection('qrcode') && qrDataUrl && (
+              <div className="flex flex-col items-center space-y-2">
+                <div className="p-2.5 bg-white border" style={{ borderColor: sand }}>
+                  <img src={qrDataUrl} alt="QR Check-In Tamu" className="w-32 h-32 object-contain" />
+                </div>
+                <p className="text-[11px] flex items-center gap-1.5" style={{ color: sand }}>
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>{guestName || 'Tamu Undangan'}</span>
+                </p>
+              </div>
+            )}
+
+            {hasSection('whatsapp_share') && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <a
+                  href={waShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-4 py-2 text-xs font-semibold tracking-[0.12em] uppercase inline-flex items-center gap-2"
+                  style={{ backgroundColor: sand, color: obsidian }}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Bagikan WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={copyInviteLink}
+                  className="min-h-[40px] px-4 py-2 border text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
+                  style={{ borderColor: border, color: ivory }}
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  <span>{copiedLink ? 'Tautan Disalin' : 'Salin Tautan'}</span>
+                </button>
+              </div>
+            )}
+          </ScrollRevealItem>
+        </section>
+      )}
+
       {/* 9. CLOSING FAREWELL */}
       {hasSection('closing') && (
         <section className="px-6 pt-12 pb-10 text-center space-y-5">
@@ -1427,7 +1504,7 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
               className="text-4xl font-normal pt-2"
               style={{ fontFamily: scriptFont, color: sand }}
             >
-              {c.groomName} &amp; {c.brideName}
+              {c.closingSignature || `${c.groomName} & ${c.brideName}`}
             </p>
             <p className="text-[10px] tracking-[0.26em] uppercase pt-2" style={{ color: muted }}>
               {formatDotDate(weddingDate)}

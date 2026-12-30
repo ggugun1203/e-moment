@@ -11,12 +11,15 @@ import {
   Home,
   Image as ImageIcon,
   Instagram,
+  Link2,
   MapPin,
   MessageCircle,
   Music,
   Pause,
   Play,
+  QrCode,
   Send,
+  Share2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -25,6 +28,7 @@ import { GENERATED_ASSETS } from '../../lib/assets';
 import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { revealElementWithBatch } from '../../lib/useElementRevealObserver';
 import { SafeImage } from './TemplateOrnaments';
+import { useInvitationShare } from './useInvitationShare';
 
 interface FullBleedModernProps {
   invitation: InvitationDoc;
@@ -659,6 +663,18 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
     c.ceremonyVenue || '',
     `${c.ceremonyTime || ''} - ${c.ceremonyAddress || ''}`
   );
+  const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
+    invitation.slug,
+    `${c.groomName} & ${c.brideName}`,
+    guestName
+  );
+  const mapsLink =
+    c.mapsUrl?.trim() ||
+    (c.mapsQuery || c.ceremonyVenue || c.receptionVenue
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+          c.mapsQuery || c.ceremonyVenue || c.receptionVenue
+        )}`
+      : '');
   const heroViewport = mode === 'public' ? 'min-h-[92dvh]' : 'min-h-[540px]';
 
   return (
@@ -837,9 +853,16 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                   >
                     {c.groomFullName || c.groomName}
                   </h3>
-                  <p className="text-xs text-white/75 leading-relaxed">
-                    Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
-                  </p>
+                  {c.groomBio && (
+                    <p className="text-[11px] italic text-white/85 leading-relaxed">
+                      {c.groomBio}
+                    </p>
+                  )}
+                  {hasSection('parents') && (
+                    <p className="text-xs text-white/75 leading-relaxed">
+                      Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
+                    </p>
+                  )}
                 </div>
                 {groomIg && (
                   <a
@@ -883,9 +906,16 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                   >
                     {c.brideFullName || c.brideName}
                   </h3>
-                  <p className="text-xs text-white/75 leading-relaxed">
-                    Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
-                  </p>
+                  {c.brideBio && (
+                    <p className="text-[11px] italic text-white/85 leading-relaxed">
+                      {c.brideBio}
+                    </p>
+                  )}
+                  {hasSection('parents') && (
+                    <p className="text-xs text-white/75 leading-relaxed">
+                      Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
+                    </p>
+                  )}
                 </div>
                 {brideIg && (
                   <a
@@ -904,7 +934,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         )}
 
         {/* 4. FROSTED SAVE THE DATE & 7-DAY STRIP + LIVE COUNTDOWN */}
-        {hasSection('wedding_date') && (
+        {(hasSection('wedding_date') || hasSection('countdown')) && (
           <section className="relative px-5 py-16 overflow-hidden">
             <div
               aria-hidden="true"
@@ -1072,7 +1102,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                       : { color: '#FFFFFF' }
                   }
                 >
-                  Akad Nikah
+                  {c.ceremonyTitle || 'Akad Nikah'}
                 </button>
                 <button
                   type="button"
@@ -1084,7 +1114,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                       : { color: '#FFFFFF' }
                   }
                 >
-                  Resepsi
+                  {c.receptionTitle || 'Resepsi'}
                 </button>
               </div>
 
@@ -1104,7 +1134,9 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                     className="text-2xl font-medium text-white"
                     style={{ fontFamily: displayFont }}
                   >
-                    {eventTab === 'ceremony' ? 'Akad Nikah' : 'Resepsi Pernikahan'}
+                    {eventTab === 'ceremony'
+                      ? c.ceremonyTitle || 'Akad Nikah'
+                      : c.receptionTitle || 'Resepsi Pernikahan'}
                   </h3>
                   <p className="text-xs text-white/90">
                     {formatLongDateId(
@@ -1125,10 +1157,10 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                       : c.receptionAddress || c.ceremonyAddress}
                   </p>
 
-                  {c.mapsUrl && (
+                  {(hasSection('maps') || hasSection('location')) && mapsLink && (
                     <div className="pt-3">
                       <a
-                        href={c.mapsUrl}
+                        href={mapsLink}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 min-h-[42px] px-6 py-2.5 rounded-full text-xs font-semibold transition-transform hover:scale-[1.03]"
@@ -1570,6 +1602,60 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
           </section>
         )}
 
+        {/* 10B. QR CHECK-IN PASS & SHARE */}
+        {(hasSection('qrcode') || hasSection('whatsapp_share')) && (
+          <section className="px-5 py-10">
+            <div
+              className="p-7 rounded-2xl border border-white/15 space-y-5 text-center lm-reveal lm-reveal-tilt"
+              style={{ backgroundColor: surface }}
+            >
+              <div className="space-y-1">
+                <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
+                  Akses Tamu &amp; Bagikan
+                </p>
+                <h2 className="text-2xl font-medium text-white" style={{ fontFamily: displayFont }}>
+                  Tiket Check-In Digital
+                </h2>
+              </div>
+
+              {hasSection('qrcode') && qrDataUrl && (
+                <div className="flex flex-col items-center space-y-2">
+                  <div className="p-2.5 rounded-xl bg-white">
+                    <img src={qrDataUrl} alt="QR Check-In Tamu" className="w-32 h-32 object-contain" />
+                  </div>
+                  <p className="text-[11px] flex items-center gap-1.5" style={{ color: accent }}>
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>{guestName || 'Tamu Undangan'}</span>
+                  </p>
+                </div>
+              )}
+
+              {hasSection('whatsapp_share') && (
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  <a
+                    href={waShareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[40px] px-5 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2 transition-transform hover:scale-[1.02]"
+                    style={{ backgroundColor: accent, color: '#0F1013' }}
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Bagikan WhatsApp</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={copyInviteLink}
+                    className="min-h-[40px] px-5 py-2 rounded-full border border-white/20 text-xs font-medium text-white inline-flex items-center gap-2 hover:bg-white/10 cursor-pointer"
+                  >
+                    {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                    <span>{copiedLink ? 'Tautan Disalin' : 'Salin Tautan'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
         {/* 11. FULL-BLEED BLUE-HOUR CLOSING SILHOUETTE */}
         {hasSection('closing') && (
           <section className="relative overflow-hidden py-24 px-7 text-center">
@@ -1590,7 +1676,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               <p className="text-xs leading-[1.85] text-white/85 lm-reveal lm-reveal-up">{c.closingMessage}</p>
               <div className="w-10 h-px mx-auto lm-reveal lm-reveal-draw-x lm-delay-1" style={{ backgroundColor: accent }} />
               <p className="text-[11px] tracking-[0.2em] lm-reveal lm-reveal-down lm-delay-2" style={{ color: accent }}>
-                Sampai Jumpa
+                {c.closingSignature || 'Sampai Jumpa'}
               </p>
               <h2
                 className="text-4xl font-medium text-white lm-reveal lm-reveal-scale lm-delay-3"

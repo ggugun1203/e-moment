@@ -11,12 +11,15 @@ import {
   Home,
   Image as ImageIcon,
   Instagram,
+  Link2,
   MapPin,
   MessageCircle,
   Music,
   Pause,
   Play,
+  QrCode,
   Send,
+  Share2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -25,6 +28,7 @@ import { GENERATED_ASSETS } from '../../lib/assets';
 import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { revealElementWithBatch } from '../../lib/useElementRevealObserver';
 import { FallingPetalsOverlay, SafeImage } from './TemplateOrnaments';
+import { useInvitationShare } from './useInvitationShare';
 
 interface KoreanRomanceProps {
   invitation: InvitationDoc;
@@ -117,6 +121,24 @@ function buildMonthCalendar(targetDate: Date): Array<number | null> {
   for (let day = 1; day <= daysInMonth; day += 1) cells.push(day);
   while (cells.length % 7 !== 0) cells.push(null);
   return cells;
+}
+
+function buildGoogleCalendarUrl(title: string, date: Date, venue: string, details: string): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  const next = new Date(date.getTime() + 86400000);
+  const ny = next.getFullYear();
+  const nm = String(next.getMonth() + 1).padStart(2, '0');
+  const nd = String(next.getDate()).padStart(2, '0');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title,
+    dates: `${y}${m}${d}/${ny}${nm}${nd}`,
+    location: venue,
+    details,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
 /** Delicate single-line pressed cosmos botanical stem SVG unique to Korean Romance */
@@ -732,6 +754,24 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
   const venuePhoto = ov.backgroundImage || GENERATED_ASSETS.koreanRomanceVenue;
   const heroBg = ov.backgroundImage || GENERATED_ASSETS.koreanRomanceBg;
   const pad = (n: number) => String(n).padStart(2, '0');
+  const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
+    invitation.slug,
+    `${c.groomName} & ${c.brideName}`,
+    guestName
+  );
+  const mapsLink =
+    c.mapsUrl?.trim() ||
+    (c.mapsQuery || c.ceremonyVenue || c.receptionVenue
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+          c.mapsQuery || c.ceremonyVenue || c.receptionVenue
+        )}`
+      : '');
+  const gcalUrl = buildGoogleCalendarUrl(
+    `Pernikahan ${c.groomName} & ${c.brideName}`,
+    weddingDate,
+    c.receptionVenue || c.ceremonyVenue || '',
+    `Undangan pernikahan ${c.groomFullName || c.groomName} & ${c.brideFullName || c.brideName}`
+  );
 
   return (
     <div
@@ -907,9 +947,16 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                   {c.groomFullName || c.groomName}
                 </h3>
                 <div className="h-px w-10 kr-line-draw origin-left" style={{ backgroundColor: `${primary}66` }} />
-                <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                  Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
-                </p>
+                {c.groomBio && (
+                  <p className="text-xs italic leading-relaxed" style={{ color: text }}>
+                    {c.groomBio}
+                  </p>
+                )}
+                {hasSection('parents') && (
+                  <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                    Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
+                  </p>
+                )}
                 {groomIg && (
                   <a
                     href={groomIg.url}
@@ -948,9 +995,16 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                   {c.brideFullName || c.brideName}
                 </h3>
                 <div className="h-px w-10 ml-auto kr-line-draw origin-right" style={{ backgroundColor: `${primary}66` }} />
-                <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                  Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
-                </p>
+                {c.brideBio && (
+                  <p className="text-xs italic leading-relaxed" style={{ color: text }}>
+                    {c.brideBio}
+                  </p>
+                )}
+                {hasSection('parents') && (
+                  <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                    Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
+                  </p>
+                )}
                 {brideIg && (
                   <a
                     href={brideIg.url}
@@ -988,7 +1042,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         )}
 
         {/* 4. AUTHENTIC KOREAN PAPER WALL CALENDAR + HAIRLINE COUNTDOWN */}
-        {hasSection('wedding_date') && (
+        {(hasSection('wedding_date') || hasSection('countdown')) && (
           <section className="px-6 py-12">
             <div
               className="px-6 py-9 border-y text-center kr-reveal kr-reveal-tilt"
@@ -1067,6 +1121,18 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                   </div>
                 ))}
               </div>
+              <div className="mt-6 kr-reveal kr-reveal-scale kr-delay-3">
+                <a
+                  href={gcalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[40px] px-5 py-2 rounded-full border text-xs font-medium transition-opacity hover:opacity-85"
+                  style={{ borderColor: border, color: primary, backgroundColor: bg }}
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Simpan ke Google Calendar</span>
+                </a>
+              </div>
             </div>
           </section>
         )}
@@ -1115,7 +1181,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                       className="text-2xl font-medium"
                       style={{ fontFamily: displayFont, color: text }}
                     >
-                      Akad Nikah
+                      {c.ceremonyTitle || 'Akad Nikah'}
                     </h3>
                     <p className="text-xs font-medium" style={{ color: text }}>
                       {formatLongDateId(c.ceremonyDate)}
@@ -1148,7 +1214,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                       className="text-2xl font-medium"
                       style={{ fontFamily: displayFont, color: text }}
                     >
-                      Resepsi Pernikahan
+                      {c.receptionTitle || 'Resepsi Pernikahan'}
                     </h3>
                     <p className="text-xs font-medium" style={{ color: text }}>
                       {formatLongDateId(c.receptionDate || c.ceremonyDate)}
@@ -1164,10 +1230,10 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
               )}
             </div>
 
-            {c.mapsUrl && (
+            {(hasSection('maps') || hasSection('location')) && mapsLink && (
               <div className="text-center kr-reveal kr-reveal-scale kr-delay-3">
                 <a
-                  href={c.mapsUrl}
+                  href={mapsLink}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 min-h-[42px] px-7 py-2.5 rounded-full border text-xs font-medium transition-all duration-300 hover:scale-[1.03] hover:opacity-90"
@@ -1629,6 +1695,61 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
           </section>
         )}
 
+        {/* 10B. QR CHECK-IN PASS & SHARE */}
+        {(hasSection('qrcode') || hasSection('whatsapp_share')) && (
+          <section className="px-6 py-10">
+            <div
+              className="px-6 py-8 border text-center space-y-5 kr-reveal kr-reveal-tilt"
+              style={{ backgroundColor: surface, borderColor: border, borderRadius: '4px' }}
+            >
+              <div className="space-y-1">
+                <p className="text-[11px] tracking-[0.22em]" style={{ color: primary }}>
+                  체크인 · 공유하기
+                </p>
+                <h2 className="text-2xl font-medium" style={{ fontFamily: displayFont, color: text }}>
+                  Tiket Check-In Digital
+                </h2>
+              </div>
+
+              {hasSection('qrcode') && qrDataUrl && (
+                <div className="flex flex-col items-center space-y-2">
+                  <div className="p-2.5 bg-white border" style={{ borderColor: border }}>
+                    <img src={qrDataUrl} alt="QR Check-In Tamu" className="w-32 h-32 object-contain" />
+                  </div>
+                  <p className="text-[11px] flex items-center gap-1.5" style={{ color: primary }}>
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>{guestName || 'Tamu Undangan'}</span>
+                  </p>
+                </div>
+              )}
+
+              {hasSection('whatsapp_share') && (
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  <a
+                    href={waShareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[40px] px-5 py-2 rounded-full text-xs font-medium inline-flex items-center gap-2 transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: primary, color: surface }}
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Bagikan WhatsApp</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={copyInviteLink}
+                    className="min-h-[40px] px-5 py-2 rounded-full border text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
+                    style={{ borderColor: border, color: text, backgroundColor: bg }}
+                  >
+                    {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                    <span>{copiedLink ? 'Tautan Disalin' : 'Salin Tautan'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
         {/* 11. POETIC HANJI STILL-LIFE CLOSING */}
         {hasSection('closing') && (
           <section className="relative px-6 pt-12 pb-16 text-center overflow-hidden">
@@ -1652,7 +1773,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
               </p>
               <HanjiHairline borderColor={border} accentColor={primary} />
               <p className="text-[11px] tracking-[0.2em] kr-reveal kr-reveal-down kr-delay-2" style={{ color: primary }}>
-                감사합니다
+                {c.closingSignature || '감사합니다'}
               </p>
               <h2
                 className="text-3xl font-medium kr-reveal kr-reveal-scale kr-delay-3"

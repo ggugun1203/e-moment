@@ -11,11 +11,14 @@ import {
   Home,
   Image as ImageIcon,
   Instagram,
+  Link2,
   MapPin,
   MessageCircle,
   Pause,
   Play,
+  QrCode,
   Send,
+  Share2,
   Volume2,
   X,
 } from 'lucide-react';
@@ -24,6 +27,7 @@ import { GENERATED_ASSETS } from '../../lib/assets';
 import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { SafeImage } from './TemplateOrnaments';
 import { ScrollRevealItem } from './ScrollRevealItem';
+import { useInvitationShare } from './useInvitationShare';
 
 interface CeladonPorcelainProps {
   invitation: InvitationDoc;
@@ -111,6 +115,21 @@ function buildCalendarUrl(title: string, date: Date, venue: string, details: str
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
+function useCountdown(target: Date) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const diff = Math.max(0, target.getTime() - now);
+  return {
+    days: Math.floor(diff / 86400000),
+    hours: Math.floor((diff % 86400000) / 3600000),
+    minutes: Math.floor((diff % 3600000) / 60000),
+    seconds: Math.floor((diff % 60000) / 1000),
+  };
+}
+
 /** Delicate Ming-style square seal chop with couple initials */
 const PorcelainSealStamp: React.FC<{ label: string }> = ({ label }) => (
   <span
@@ -196,7 +215,7 @@ export const CeladonPorcelainSplash: React.FC<
             <PorcelainSealStamp label={`${gInit}${bInit}`} />
             <div className="text-left">
               <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: cobalt }}>
-                Porcelain Edition
+                {c.coverTagline || 'Porcelain Edition'}
               </p>
               <p className="text-[11px] tabular-nums" style={{ color: PALETTE.muted }}>
                 {weddingDate.getFullYear()} · No. 01
@@ -300,6 +319,12 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
   const weddingDate = useMemo(
     () => parseDateSafe(c.weddingDateIso || c.ceremonyDate),
     [c.weddingDateIso, c.ceremonyDate]
+  );
+  const cd = useCountdown(weddingDate);
+  const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
+    invitation.slug,
+    `${c.groomName} & ${c.brideName}`,
+    guestName
   );
   const portraits = useMemo(
     () => resolveCouplePortraits(c, { heroVariant: 'porcelain-celadon', isDark: false }),
@@ -464,7 +489,7 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
           </div>
           <div className="space-y-2 text-left">
             <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: PALETTE.celadon }}>
-              Undangan Resmi · {formatLongDateId(c.ceremonyDate)}
+              {c.coverTagline || 'Undangan Resmi'} · {formatLongDateId(c.ceremonyDate)}
             </p>
             <h1
               className="text-4xl sm:text-5xl font-normal leading-[1.08]"
@@ -485,10 +510,43 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
               className="w-full h-full object-cover object-top"
             />
           </div>
-          <p className="text-xs leading-relaxed text-left max-w-md" style={{ color: PALETTE.muted }}>
-            {c.openingQuote ||
-              'Dengan segala kerendahan hati, kami mengundang Bapak/Ibu/Saudara/i untuk hadir dalam perayaan pernikahan kami.'}
-          </p>
+          {hasSection('couple_intro') && (
+            <div className="space-y-2 text-left max-w-md">
+              <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
+                {c.openingQuote ||
+                  'Dengan segala kerendahan hati, kami mengundang Bapak/Ibu/Saudara/i untuk hadir dalam perayaan pernikahan kami.'}
+              </p>
+              {c.openingQuoteSource && (
+                <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: cobalt }}>
+                  — {c.openingQuoteSource}
+                </p>
+              )}
+              {c.invitationHeadline && (
+                <p className="text-xs leading-relaxed pt-1" style={{ color: PALETTE.ink }}>
+                  {c.invitationHeadline}
+                </p>
+              )}
+            </div>
+          )}
+          {(hasSection('countdown') || hasSection('wedding_date')) && (
+            <div className="grid grid-cols-4 border divide-x text-center py-3 tabular-nums" style={{ borderColor: PALETTE.rule }}>
+              {[
+                { v: cd.days, l: 'Hari' },
+                { v: cd.hours, l: 'Jam' },
+                { v: cd.minutes, l: 'Menit' },
+                { v: cd.seconds, l: 'Detik' },
+              ].map((it) => (
+                <div key={it.l} style={{ borderColor: PALETTE.rule }}>
+                  <p className="text-xl font-normal" style={{ fontFamily: displayFont, color: cobalt }}>
+                    {String(it.v).padStart(2, '0')}
+                  </p>
+                  <p className="text-[9px] tracking-[0.18em] uppercase" style={{ color: PALETTE.muted }}>
+                    {it.l}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -524,9 +582,16 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
                 <h3 className="text-xl leading-snug" style={{ fontFamily: displayFont, color: cobalt }}>
                   {c.groomFullName || c.groomName}
                 </h3>
-                <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
-                  Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
-                </p>
+                {hasSection('parents') && (c.groomFather || c.groomMother) && (
+                  <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
+                    Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
+                  </p>
+                )}
+                {c.groomBio && (
+                  <p className="text-xs leading-relaxed" style={{ color: PALETTE.ink }}>
+                    {c.groomBio}
+                  </p>
+                )}
                 {groomIg && (
                   <a
                     href={groomIg.url}
@@ -551,9 +616,16 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
                 <h3 className="text-xl leading-snug" style={{ fontFamily: displayFont, color: cobalt }}>
                   {c.brideFullName || c.brideName}
                 </h3>
-                <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
-                  Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
-                </p>
+                {hasSection('parents') && (c.brideFather || c.brideMother) && (
+                  <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
+                    Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
+                  </p>
+                )}
+                {c.brideBio && (
+                  <p className="text-xs leading-relaxed" style={{ color: PALETTE.ink }}>
+                    {c.brideBio}
+                  </p>
+                )}
                 {brideIg && (
                   <a
                     href={brideIg.url}
@@ -646,7 +718,7 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
                 >
                   <div className="col-span-4">
                     <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: cobalt }}>
-                      Akad Nikah
+                      {c.ceremonyTitle || 'Akad Nikah'}
                     </p>
                     <p className="text-xs font-semibold tabular-nums mt-1" style={{ color: PALETTE.celadon }}>
                       {c.ceremonyTime || '08.00 – 10.00 WIB'}
@@ -670,7 +742,7 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
                 >
                   <div className="col-span-4">
                     <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: cobalt }}>
-                      Resepsi
+                      {c.receptionTitle || 'Resepsi'}
                     </p>
                     <p className="text-xs font-semibold tabular-nums mt-1" style={{ color: PALETTE.celadon }}>
                       {c.receptionTime || '11.00 – 14.00 WIB'}
@@ -918,7 +990,7 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
       )}
 
       {/* 7. DIGITAL GIFT */}
-      {hasSection('gift') && c.giftAccounts && c.giftAccounts.length > 0 && (
+      {hasSection('gift') && Boolean(c.giftAccounts?.length || c.giftNote) && (
         <section className="px-6 py-10 space-y-4">
           <div className="max-w-lg mx-auto space-y-3">
             <div className="flex items-center gap-2">
@@ -927,7 +999,12 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
                 Hadiah Digital
               </h2>
             </div>
-            {c.giftAccounts.map((acc, idx) => {
+            {c.giftNote && (
+              <p className="text-xs leading-relaxed text-left" style={{ color: PALETTE.muted }}>
+                {c.giftNote}
+              </p>
+            )}
+            {c.giftAccounts?.map((acc, idx) => {
               const key = acc.id || `cp-g-${idx}`;
               return (
                 <div
@@ -960,6 +1037,54 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
         </section>
       )}
 
+      {/* 7B. QR CHECK-IN & BAGIKAN */}
+      {(hasSection('qrcode') || hasSection('whatsapp_share')) && (
+        <section className="px-6 py-8">
+          <div className="max-w-lg mx-auto bg-white border p-6 text-center space-y-4" style={{ borderColor: PALETTE.rule }}>
+            <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: PALETTE.celadon }}>
+              06 · Akses Tamu
+            </p>
+            <h2 className="text-2xl font-normal" style={{ fontFamily: displayFont, color: cobalt }}>
+              Tiket QR &amp; Bagikan Undangan
+            </h2>
+            {hasSection('qrcode') && qrDataUrl && (
+              <div className="flex flex-col items-center space-y-2">
+                <div className="p-2 border bg-white" style={{ borderColor: PALETTE.rule }}>
+                  <img src={qrDataUrl} alt="QR Check-In Undangan" className="w-32 h-32 object-contain" />
+                </div>
+                <p className="text-xs font-medium inline-flex items-center gap-1.5" style={{ color: cobalt }}>
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>{guestName || 'Tamu Undangan'}</span>
+                </p>
+              </div>
+            )}
+            {hasSection('whatsapp_share') && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <a
+                  href={waShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-4 py-2 text-xs font-medium text-white inline-flex items-center gap-2"
+                  style={{ backgroundColor: cobalt }}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Bagikan WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={copyInviteLink}
+                  className="min-h-[40px] px-4 py-2 border text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
+                  style={{ borderColor: cobalt, color: cobalt }}
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  <span>{copiedLink ? 'Tautan Disalin' : 'Salin Tautan'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* 8. CLOSING */}
       {hasSection('closing') && (
         <section className="px-6 pt-10 pb-8 text-center space-y-3">
@@ -967,9 +1092,15 @@ export const CeladonPorcelainExperience: React.FC<CeladonPorcelainProps> = ({
           <p className="text-xs max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
             {c.closingMessage || 'Terima kasih atas doa restu dan kehangatan kehadiran Anda.'}
           </p>
-          <p className="text-2xl font-normal" style={{ fontFamily: displayFont, color: cobalt }}>
-            {c.groomName} <span style={{ fontFamily: scriptFont, color: PALETTE.celadon }}>&amp;</span> {c.brideName}
-          </p>
+          {c.closingSignature ? (
+            <p className="text-2xl font-normal" style={{ fontFamily: displayFont, color: cobalt }}>
+              {c.closingSignature}
+            </p>
+          ) : (
+            <p className="text-2xl font-normal" style={{ fontFamily: displayFont, color: cobalt }}>
+              {c.groomName} <span style={{ fontFamily: scriptFont, color: PALETTE.celadon }}>&amp;</span> {c.brideName}
+            </p>
+          )}
         </section>
       )}
 
