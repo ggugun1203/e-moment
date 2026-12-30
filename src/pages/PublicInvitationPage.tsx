@@ -160,6 +160,11 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
   const isKoreanRomanceSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'korean-romance';
   const isFullBleedModernSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'fullbleed-modern';
   const isRivieraEditorialSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'riviera-editorial';
+  const isDarkBohoSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'dark-boho';
+  const isVelvetBurgundySplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'velvet-burgundy';
+  const isPorcelainCeladonSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'porcelain-celadon';
+  const isTerracottaDesertSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'terracotta-desert';
+  const isMidnightCelestialSplit = !customAiTheme && !hasAiCodeTheme && template.layout.heroVariant === 'midnight-celestial';
   const aiDesktopSlides = customAiTheme
     ? Array.from(
         new Set(
@@ -278,6 +283,206 @@ export const PublicInvitationPage: React.FC<PublicInvitationPageProps> = ({
             </div>
           </aside>
           <main className="w-full lg:w-[44%] xl:w-[42%]">{rendererEl}</main>
+        </div>
+      ) : isVelvetBurgundySplit ? (
+        <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: '#240B10' }}>
+          <aside className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12 border-r border-[#C7A15B]/25">
+            <img
+              src={
+                invitation.content.coverPhoto &&
+                invitation.content.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+                  ? invitation.content.coverPhoto
+                  : GENERATED_ASSETS.velvetChateauCover
+              }
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(36,11,16,0.22) 0%, rgba(36,11,16,0.18) 46%, rgba(36,11,16,0.88) 100%)',
+              }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-[#F2E7DC]">
+              <p className="text-[11px] font-medium tracking-[0.28em] uppercase text-[#C7A15B]">
+                Velvet Château · Burgundy &amp; Brass
+              </p>
+              <h2
+                className="text-5xl font-normal leading-tight"
+                style={{ fontFamily: template.typography.accentFont || template.typography.displayFont }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-[#F2E7DC]/80">
+                {invitation.content.ceremonyVenue || 'Undangan Pernikahan Resmi'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[42%] xl:w-[40%] min-h-screen">{rendererEl}</main>
+        </div>
+      ) : isPorcelainCeladonSplit ? (
+        <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: '#F3F6F5' }}>
+          <aside className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12 border-r border-[#213E68]/20">
+            <img
+              src={
+                invitation.content.coverPhoto &&
+                invitation.content.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+                  ? invitation.content.coverPhoto
+                  : GENERATED_ASSETS.celadonPorcelainCover
+              }
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(27,40,42,0.08) 0%, rgba(27,40,42,0.16) 52%, rgba(33,62,104,0.78) 100%)',
+              }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-white">
+              <p className="text-[11px] font-medium tracking-[0.26em] uppercase text-[#DCE7E5]">
+                Celadon Porcelain · Ivory &amp; Cobalt
+              </p>
+              <h2
+                className="text-5xl font-normal leading-tight"
+                style={{ fontFamily: template.typography.displayFont }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-white/85">
+                {invitation.content.ceremonyVenue || 'Undangan Pernikahan Resmi'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[42%] xl:w-[40%] min-h-screen">{rendererEl}</main>
+        </div>
+      ) : isTerracottaDesertSplit ? (
+        <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: '#F6EFE6' }}>
+          <aside className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12 border-r border-[#B55E3F]/20">
+            <img
+              src={
+                invitation.content.coverPhoto &&
+                invitation.content.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+                  ? invitation.content.coverPhoto
+                  : GENERATED_ASSETS.terracottaVillaCover
+              }
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(46,38,31,0.08) 0%, rgba(46,38,31,0.16) 52%, rgba(46,53,36,0.8) 100%)',
+              }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-[#F6EFE6]">
+              <p className="text-[11px] font-medium tracking-[0.26em] uppercase text-[#E7D7C5]">
+                Sunlit Clay · Terracotta &amp; Olive
+              </p>
+              <h2
+                className="text-5xl font-normal leading-tight"
+                style={{ fontFamily: template.typography.accentFont || template.typography.displayFont }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-[#F6EFE6]/85">
+                {invitation.content.ceremonyVenue || 'Undangan Pernikahan Resmi'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[42%] xl:w-[40%] min-h-screen">{rendererEl}</main>
+        </div>
+      ) : isMidnightCelestialSplit ? (
+        <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: '#0D1526' }}>
+          <aside className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12 border-r border-[#C9D4E3]/20">
+            <img
+              src={
+                invitation.content.coverPhoto &&
+                invitation.content.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+                  ? invitation.content.coverPhoto
+                  : GENERATED_ASSETS.midnightCelestialCover
+              }
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(13,21,38,0.2) 0%, rgba(13,21,38,0.18) 48%, rgba(13,21,38,0.88) 100%)',
+              }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-[#EDF2F8]">
+              <p className="text-[11px] font-medium tracking-[0.28em] uppercase text-[#C9D4E3]">
+                Nocturne Starlight · Navy &amp; Silver
+              </p>
+              <h2
+                className="text-5xl font-normal leading-tight"
+                style={{ fontFamily: template.typography.accentFont || template.typography.displayFont }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-[#EDF2F8]/80">
+                {invitation.content.ceremonyVenue || 'Undangan Pernikahan Resmi'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[42%] xl:w-[40%] min-h-screen">{rendererEl}</main>
+        </div>
+      ) : isDarkBohoSplit ? (
+        <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: '#111210' }}>
+          <aside className="hidden lg:flex lg:w-[58%] xl:w-[60%] lg:sticky lg:top-0 lg:h-screen relative overflow-hidden items-end justify-start p-12 border-r border-[#D8C7B1]/20">
+            <img
+              src={
+                invitation.content.coverPhoto &&
+                invitation.content.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+                  ? invitation.content.coverPhoto
+                  : GENERATED_ASSETS.carouselCinemaNoir
+              }
+              alt={`${invitation.content.groomName} & ${invitation.content.brideName}`}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(17,18,16,0.22) 0%, rgba(17,18,16,0.18) 48%, rgba(17,18,16,0.86) 100%)',
+              }}
+            />
+            <div className="relative z-10 max-w-md space-y-2 text-[#ECE4D6]">
+              <p className="text-[11px] font-medium tracking-[0.26em] uppercase text-[#D8C7B1]">
+                Dark Boho · Obsidian Sand
+              </p>
+              <h2
+                className="text-5xl font-normal leading-tight tracking-tight"
+                style={{
+                  fontFamily:
+                    template.typography.accentFont ||
+                    invitation.styleOverrides?.displayFont ||
+                    template.typography.displayFont,
+                }}
+              >
+                {invitation.content.groomName} &amp; {invitation.content.brideName}
+              </h2>
+              <p className="text-sm text-[#ECE4D6]/80">
+                {invitation.content.ceremonyVenue || 'Undangan Pernikahan Digital'}
+              </p>
+            </div>
+          </aside>
+          <main className="w-full lg:w-[42%] xl:w-[40%] min-h-screen">{rendererEl}</main>
         </div>
       ) : isRivieraEditorialSplit ? (
         <div className="lg:flex lg:min-h-screen" style={{ backgroundColor: '#F5F2EC' }}>

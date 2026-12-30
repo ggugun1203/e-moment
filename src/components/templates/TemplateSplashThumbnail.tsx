@@ -99,6 +99,350 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
       );
     }
 
+    if (variant === 'velvet-burgundy') {
+      const heroSrc =
+        coverPhoto && coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+          ? coverPhoto
+          : GENERATED_ASSETS.velvetChateauCover;
+      const gInit = (groomName || 'R').trim().charAt(0).toUpperCase();
+      const bInit = (brideName || 'S').trim().charAt(0).toUpperCase();
+      const scriptFont = template.typography.accentFont || '"Italianno", "Allura", cursive';
+      return (
+        <div
+          className="relative w-full h-full flex flex-col items-center justify-between px-4 py-5 overflow-hidden text-center select-none"
+          style={{ backgroundColor: '#240B10', color: '#F2E7DC', fontFamily: bodyFont }}
+        >
+          <SafeImage
+            src={heroSrc}
+            alt={template.name}
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-22"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-2 border pointer-events-none"
+            style={{ borderColor: 'rgba(199,161,91,0.38)' }}
+          />
+          <p
+            className="relative z-10 text-[6.5px] tracking-[0.26em] uppercase"
+            style={{ fontFamily: displayFont, color: '#C7A15B' }}
+          >
+            MMXXVI
+          </p>
+          <div className="relative z-10 flex flex-col items-center gap-2.5 my-auto">
+            <div
+              className="relative w-[112px] aspect-[3/4] p-1 border"
+              style={{
+                borderRadius: '999px',
+                borderColor: '#C7A15B',
+                backgroundColor: '#1A080B',
+              }}
+            >
+              <SafeImage
+                src={heroSrc}
+                alt={template.name}
+                className="w-full h-full object-cover object-top"
+                style={{ borderRadius: '999px' }}
+              />
+              <span
+                className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[7px] font-semibold"
+                style={{
+                  background: 'radial-gradient(circle at 32% 30%, #DFBD78, #8E6528)',
+                  color: '#240B10',
+                  fontFamily: displayFont,
+                }}
+              >
+                {gInit}&amp;{bInit}
+              </span>
+            </div>
+            <p
+              className="text-[24px] leading-[0.9] pt-2 whitespace-nowrap"
+              style={{ fontFamily: scriptFont, color: '#F2E7DC' }}
+            >
+              {groomName} <span style={{ color: '#C7A15B' }}>&amp;</span> {brideName}
+            </p>
+            <span
+              className="inline-flex px-3.5 py-1 border text-[6px] tracking-[0.2em] uppercase"
+              style={{ borderColor: '#C7A15B', color: '#C7A15B', fontFamily: displayFont }}
+            >
+              Buka Undangan
+            </span>
+          </div>
+          <p className="relative z-10 text-[6px] tracking-[0.2em] uppercase text-[#C9B3A9]">
+            24 Oktober 2026
+          </p>
+        </div>
+      );
+    }
+
+    if (variant === 'porcelain-celadon') {
+      const heroSrc =
+        coverPhoto && coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+          ? coverPhoto
+          : GENERATED_ASSETS.celadonPorcelainCover;
+      const gInit = (groomName || 'R').trim().charAt(0).toUpperCase();
+      const bInit = (brideName || 'S').trim().charAt(0).toUpperCase();
+      const scriptFont = template.typography.accentFont || '"Pinyon Script", cursive';
+      const clip = 'polygon(14% 0%, 86% 0%, 100% 10%, 100% 90%, 86% 100%, 14% 100%, 0% 90%, 0% 10%)';
+      return (
+        <div
+          className="relative w-full h-full p-2.5 overflow-hidden select-none"
+          style={{ backgroundColor: '#F3F6F5', color: '#1B282A', fontFamily: bodyFont }}
+        >
+          <div
+            className="w-full h-full border bg-white p-3 flex flex-col justify-between"
+            style={{ borderColor: '#213E68' }}
+          >
+            <div className="flex items-center justify-between pb-1.5 border-b" style={{ borderColor: 'rgba(33,62,104,0.2)' }}>
+              <span
+                className="w-5 h-5 border text-[6.5px] font-semibold flex items-center justify-center"
+                style={{ borderColor: '#213E68', color: '#213E68' }}
+              >
+                {gInit}{bInit}
+              </span>
+              <span className="text-[6px] tracking-[0.2em] uppercase" style={{ color: '#213E68' }}>
+                Porcelain · 2026
+              </span>
+            </div>
+            <div className="flex flex-col items-center gap-2 my-auto">
+              <div className="w-[116px] aspect-[3/4] p-[2px]" style={{ backgroundColor: '#213E68', clipPath: clip }}>
+                <div className="w-full h-full overflow-hidden" style={{ clipPath: clip }}>
+                  <SafeImage src={heroSrc} alt={template.name} className="w-full h-full object-cover object-top" />
+                </div>
+              </div>
+              <p className="text-[17px] leading-tight whitespace-nowrap" style={{ fontFamily: displayFont, color: '#213E68' }}>
+                {groomName} <span style={{ fontFamily: scriptFont, color: '#3F635B' }}>&amp;</span> {brideName}
+              </p>
+            </div>
+            <div className="pt-1.5 border-t flex items-center justify-between" style={{ borderColor: 'rgba(33,62,104,0.2)' }}>
+              <span className="text-[6px] text-[#586B6B]">08 Nov 2026</span>
+              <span className="px-2.5 py-0.5 text-[6px] text-white uppercase tracking-[0.14em]" style={{ backgroundColor: '#213E68' }}>
+                Buka
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (variant === 'terracotta-desert') {
+      const heroSrc =
+        coverPhoto && coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+          ? coverPhoto
+          : GENERATED_ASSETS.terracottaVillaCover;
+      const scriptFont = template.typography.accentFont || '"Beau Rivage", cursive';
+      return (
+        <div
+          className="relative w-full h-full flex flex-col justify-between overflow-hidden text-center select-none"
+          style={{ backgroundColor: '#B55E3F', color: '#F6EFE6', fontFamily: bodyFont }}
+        >
+          <p className="text-[6px] tracking-[0.22em] uppercase pt-3.5 text-[#F6EFE6]/85">
+            Sunlit Villa Edition
+          </p>
+          <div className="flex flex-col items-center gap-2 px-4 my-auto">
+            <div
+              className="w-[118px] aspect-[3/4] p-1 bg-[#F6EFE6] shadow-md"
+              style={{ borderRadius: '999px 999px 14px 14px' }}
+            >
+              <SafeImage
+                src={heroSrc}
+                alt={template.name}
+                className="w-full h-full object-cover object-top"
+                style={{ borderRadius: '999px 999px 10px 10px' }}
+              />
+            </div>
+            <p className="text-[22px] leading-[0.95] whitespace-nowrap" style={{ fontFamily: scriptFont }}>
+              {groomName} &amp; {brideName}
+            </p>
+            <span
+              className="px-3.5 py-1 rounded-full text-[6px] font-semibold tracking-[0.14em] uppercase"
+              style={{ backgroundColor: '#F6EFE6', color: '#2E3524' }}
+            >
+              Buka Undangan
+            </span>
+          </div>
+          <div
+            className="px-3.5 py-2 flex items-center justify-between text-[6px]"
+            style={{ backgroundColor: '#2E3524', color: '#F6EFE6' }}
+          >
+            <span className="truncate">Terracotta Villa</span>
+            <span className="tabular-nums">14 / 11 / 2026</span>
+          </div>
+        </div>
+      );
+    }
+
+    if (variant === 'midnight-celestial') {
+      const heroSrc =
+        coverPhoto && coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+          ? coverPhoto
+          : GENERATED_ASSETS.midnightCelestialCover;
+      const scriptFont = template.typography.accentFont || '"Herr Von Muellerhoff", cursive';
+      return (
+        <div
+          className="relative w-full h-full flex flex-col items-center justify-between px-4 py-5 overflow-hidden text-center select-none"
+          style={{
+            background: 'radial-gradient(ellipse at 50% 24%, #1A2B4D 0%, #0D1526 68%, #070C17 100%)',
+            color: '#EDF2F8',
+            fontFamily: bodyFont,
+          }}
+        >
+          <p className="text-[6.5px] tracking-[0.24em] text-[#C9D4E3] tabular-nums">
+            21 · 11 · 2026
+          </p>
+          <div className="flex flex-col items-center gap-2 my-auto">
+            <div
+              className="w-[110px] aspect-[3/4.1] p-1 border"
+              style={{ borderRadius: '999px', borderColor: 'rgba(201,212,227,0.5)' }}
+            >
+              <SafeImage
+                src={heroSrc}
+                alt={template.name}
+                className="w-full h-full object-cover object-top"
+                style={{ borderRadius: '999px' }}
+              />
+            </div>
+            <p className="text-[6px] tracking-[0.28em] uppercase text-[#C9D4E3]">
+              Celestial Soirée
+            </p>
+            <p className="text-[28px] leading-[0.8] whitespace-nowrap" style={{ fontFamily: scriptFont }}>
+              {groomName} &amp; {brideName}
+            </p>
+            <span
+              className="px-3.5 py-1 rounded-full border text-[6px] tracking-[0.18em] uppercase"
+              style={{ borderColor: '#C9D4E3', color: '#EDF2F8' }}
+            >
+              Buka Undangan
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span className="w-1.5 h-1.5 rounded-full border border-[#C9D4E3]/60" />
+            <span className="w-2 h-2 rounded-full bg-[#C9D4E3]" />
+            <span className="w-1.5 h-1.5 rounded-full border border-[#C9D4E3]/60" />
+          </div>
+        </div>
+      );
+    }
+
+    if (variant === 'dark-boho') {
+      const heroSrc =
+        coverPhoto && coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+          ? coverPhoto
+          : GENERATED_ASSETS.carouselCinemaNoir;
+      const gInit = (groomName || 'R').trim().charAt(0).toUpperCase();
+      const bInit = (brideName || 'S').trim().charAt(0).toUpperCase();
+      const scriptFont =
+        template.typography.accentFont || '"Mrs Saint Delafield", "Allura", cursive';
+      return (
+        <div
+          className="relative w-full h-full flex flex-col justify-between px-4 py-5 overflow-hidden select-none"
+          style={{ backgroundColor: '#111210', color: '#ECE4D6', fontFamily: bodyFont }}
+        >
+          <SafeImage
+            src={heroSrc}
+            alt={template.name}
+            className="absolute inset-0 w-full h-full object-cover object-top"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(13,14,12,0.58) 0%, rgba(13,14,12,0.16) 40%, rgba(13,14,12,0.72) 72%, rgba(13,14,12,0.96) 100%)',
+            }}
+          />
+
+          {/* Top-left signature diagonal split monogram */}
+          <div
+            className="relative z-10 w-8 h-8"
+            style={{ fontFamily: displayFont, color: '#D8C7B1' }}
+          >
+            <span className="absolute top-0 left-0 text-[13px] leading-none font-medium">
+              {gInit}
+            </span>
+            <span
+              aria-hidden="true"
+              className="absolute left-1/2 top-1/2 w-5 h-px -translate-x-1/2 -translate-y-1/2 -rotate-45 opacity-75"
+              style={{ backgroundColor: '#D8C7B1' }}
+            />
+            <span className="absolute bottom-0 right-0 text-[13px] leading-none font-medium">
+              {bInit}
+            </span>
+          </div>
+
+          {/* Bottom script title, button & minimal countdown strip */}
+          <div className="relative z-10 space-y-2.5 text-center">
+            <div className="space-y-0.5">
+              <p
+                className="text-[7px] tracking-[0.26em] uppercase"
+                style={{ color: 'rgba(216,199,177,0.85)' }}
+              >
+                The Wedding of
+              </p>
+              <p
+                className="text-[28px] leading-[1.02] text-[#F7F1E6] whitespace-nowrap"
+                style={{ fontFamily: scriptFont }}
+              >
+                {groomName} <span style={{ color: '#D8C7B1' }}>&amp;</span> {brideName}
+              </p>
+              <p className="text-[7px] text-[#ECE4D6]/80 pt-0.5 truncate">
+                Yth. <span className="font-semibold text-white">{guestName}</span>
+              </p>
+            </div>
+
+            <div className="flex justify-center">
+              <span
+                className="inline-flex items-center px-3.5 py-1 rounded-full border text-[7px] tracking-[0.14em] uppercase"
+                style={{
+                  borderColor: '#D8C7B1',
+                  color: '#F5EFE5',
+                  backgroundColor: 'rgba(17,18,16,0.5)',
+                }}
+              >
+                Buka Undangan
+              </span>
+            </div>
+
+            <div
+              className="flex items-center justify-between gap-2 pt-2 border-t tabular-nums text-left"
+              style={{ borderColor: 'rgba(216,199,177,0.3)' }}
+            >
+              <div className="flex items-center gap-2">
+                {[
+                  { v: '32', l: 'hr' },
+                  { v: '14', l: 'jm' },
+                  { v: '28', l: 'mn' },
+                  { v: '09', l: 'dt' },
+                ].map((item) => (
+                  <div key={item.l} className="leading-none">
+                    <p
+                      className="text-[9px] font-medium text-[#F5EFE5]"
+                      style={{ fontFamily: displayFont }}
+                    >
+                      {item.v}
+                    </p>
+                    <p className="text-[5.5px]" style={{ color: 'rgba(216,199,177,0.75)' }}>
+                      {item.l}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <span
+                aria-hidden="true"
+                className="h-4 w-px shrink-0"
+                style={{ backgroundColor: 'rgba(216,199,177,0.35)' }}
+              />
+              <p
+                className="text-[7.5px] tracking-[0.08em] whitespace-nowrap"
+                style={{ fontFamily: displayFont, color: '#D8C7B1' }}
+              >
+                18 . 10 . 2026
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     if (isFreshReferenceVariant(variant)) {
       return (
         <FreshReferenceThumbnail

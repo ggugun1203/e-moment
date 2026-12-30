@@ -105,9 +105,17 @@ export const GENERATED_ASSETS = {
   koreanRomanceBride: '/src/assets/images/korean_romance_bride.jpg',
   editorialGroomPortrait: '/src/assets/images/editorial_groom_portrait.jpg',
   editorialBridePortrait: '/src/assets/images/editorial_bride_portrait.jpg',
+  velvetChateauCover: '/src/assets/images/velvet_chateau_cover.jpg',
+  celadonPorcelainCover: '/src/assets/images/celadon_porcelain_cover.jpg',
+  terracottaVillaCover: '/src/assets/images/terracotta_villa_cover.jpg',
+  midnightCelestialCover: '/src/assets/images/midnight_celestial_cover.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [
+  { label: 'Velvet Château Burgundy', url: GENERATED_ASSETS.velvetChateauCover },
+  { label: 'Celadon Porcelain Courtyard', url: GENERATED_ASSETS.celadonPorcelainCover },
+  { label: 'Sunlit Clay Terracotta Villa', url: GENERATED_ASSETS.terracottaVillaCover },
+  { label: 'Nocturne Starlight Rooftop', url: GENERATED_ASSETS.midnightCelestialCover },
   { label: 'Maison Riviera Courtyard', url: GENERATED_ASSETS.rivieraEditorialCover },
   { label: 'Maison Riviera Terrace', url: GENERATED_ASSETS.rivieraVenueSpread },
   { label: 'Lumina Full-Bleed Sunset', url: GENERATED_ASSETS.luminaCoverFullbleed },

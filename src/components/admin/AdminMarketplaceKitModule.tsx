@@ -196,6 +196,11 @@ function extractVideoRevealBands(
   return picked.sort((a, b) => a.y - b.y);
 }
 const SIGNATURE_COVER_VARIANTS = new Set([
+  'dark-boho',
+  'velvet-burgundy',
+  'porcelain-celadon',
+  'terracotta-desert',
+  'midnight-celestial',
   'riviera-editorial',
   'fullbleed-modern',
   'korean-romance',

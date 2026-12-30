@@ -14,6 +14,10 @@ const COUPLED_OR_SCENE_PLACEHOLDERS = new Set<string>([
   GENERATED_ASSETS.carouselEditorialVogue,
   GENERATED_ASSETS.carousel3dCoverflow,
   GENERATED_ASSETS.carouselAtelierArch,
+  GENERATED_ASSETS.velvetChateauCover,
+  GENERATED_ASSETS.celadonPorcelainCover,
+  GENERATED_ASSETS.terracottaVillaCover,
+  GENERATED_ASSETS.midnightCelestialCover,
 ]);
 
 const EDITORIAL_PORTRAIT_VARIANTS = new Set<string>([
@@ -30,6 +34,11 @@ const EDITORIAL_PORTRAIT_VARIANTS = new Set<string>([
   'carousel-atelier-arch',
   'noir-aysha-spotlight',
   'batak-ulos-ribbon',
+  'dark-boho',
+  'velvet-burgundy',
+  'porcelain-celadon',
+  'terracotta-desert',
+  'midnight-celestial',
 ]);
 
 const EDITORIAL_PROFILE_STYLES = new Set<string>([

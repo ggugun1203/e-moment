@@ -86,6 +86,11 @@ import {
   RivieraEditorialExperience,
   RivieraEditorialSplash,
 } from './RivieraEditorialTemplate';
+import { DarkBohoExperience, DarkBohoSplash } from './DarkBohoTemplate';
+import { VelvetChateauExperience, VelvetChateauSplash } from './VelvetChateauTemplate';
+import { CeladonPorcelainExperience, CeladonPorcelainSplash } from './CeladonPorcelainTemplate';
+import { TerracottaVillaExperience, TerracottaVillaSplash } from './TerracottaVillaTemplate';
+import { MidnightCelestialExperience, MidnightCelestialSplash } from './MidnightCelestialTemplate';
 import { WeddingAudioController } from '../../lib/musicLibrary';
 import { resolveCouplePortraits } from '../../lib/couplePortraits';
 import { ScrollRevealItem } from './ScrollRevealItem';
@@ -333,6 +338,11 @@ function findScrollParent(el: HTMLElement | null): HTMLElement | null {
 }
 
 const SEAMLESS_EXCLUDED_VARIANTS = new Set<string>([
+  'dark-boho',
+  'velvet-burgundy',
+  'porcelain-celadon',
+  'terracotta-desert',
+  'midnight-celestial',
   'riviera-editorial',
   'fullbleed-modern',
   'korean-romance',
@@ -651,6 +661,11 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const isKoreanRomanceTemplate = template.layout.heroVariant === 'korean-romance';
   const isFullBleedModernTemplate = template.layout.heroVariant === 'fullbleed-modern';
   const isRivieraEditorialTemplate = template.layout.heroVariant === 'riviera-editorial';
+  const isDarkBohoTemplate = template.layout.heroVariant === 'dark-boho';
+  const isVelvetBurgundyTemplate = template.layout.heroVariant === 'velvet-burgundy';
+  const isPorcelainCeladonTemplate = template.layout.heroVariant === 'porcelain-celadon';
+  const isTerracottaDesertTemplate = template.layout.heroVariant === 'terracotta-desert';
+  const isMidnightCelestialTemplate = template.layout.heroVariant === 'midnight-celestial';
   const isSunflowerMeadow = template.id === 'tpl-garden-sunflower-meadow';
   const isSeamlessTheme =
     !isFreshAi && !SEAMLESS_EXCLUDED_VARIANTS.has(template.layout.heroVariant);
@@ -670,7 +685,12 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     !isCarouselTemplate &&
     !isKoreanRomanceTemplate &&
     !isFullBleedModernTemplate &&
-    !isRivieraEditorialTemplate
+    !isRivieraEditorialTemplate &&
+    !isDarkBohoTemplate &&
+    !isVelvetBurgundyTemplate &&
+    !isPorcelainCeladonTemplate &&
+    !isTerracottaDesertTemplate &&
+    !isMidnightCelestialTemplate
       ? overrides.ornamentMotif === 'minimal-line' || overrides.ornamentMotif === 'editorial-rule'
         ? 'minimal-monogram'
         : 'framed-arch'
@@ -1325,9 +1345,84 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const isKoreanRomanceTheme = effectiveHeroVariant === 'korean-romance';
   const isFullBleedModernTheme = effectiveHeroVariant === 'fullbleed-modern';
   const isRivieraEditorialTheme = effectiveHeroVariant === 'riviera-editorial';
+  const isDarkBohoTheme = effectiveHeroVariant === 'dark-boho';
+  const isVelvetBurgundyTheme = effectiveHeroVariant === 'velvet-burgundy';
+  const isPorcelainCeladonTheme = effectiveHeroVariant === 'porcelain-celadon';
+  const isTerracottaDesertTheme = effectiveHeroVariant === 'terracotta-desert';
+  const isMidnightCelestialTheme = effectiveHeroVariant === 'midnight-celestial';
 
   // ==================== OPENING SPLASH SCREEN ====================
   if (!isOpened && splashEnabled) {
+    if (isVelvetBurgundyTheme) {
+      return (
+        <VelvetChateauSplash
+          key={`splash-velvet-${template.id}`}
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
+    if (isPorcelainCeladonTheme) {
+      return (
+        <CeladonPorcelainSplash
+          key={`splash-celadon-${template.id}`}
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
+    if (isTerracottaDesertTheme) {
+      return (
+        <TerracottaVillaSplash
+          key={`splash-terracotta-${template.id}`}
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
+    if (isMidnightCelestialTheme) {
+      return (
+        <MidnightCelestialSplash
+          key={`splash-midnight-${template.id}`}
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
+    if (isDarkBohoTheme) {
+      return (
+        <DarkBohoSplash
+          key={`splash-darkboho-${template.id}`}
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onOpenInvitation={handleOpenInvitation}
+        />
+      );
+    }
     if (isRivieraEditorialTheme) {
       return (
         <RivieraEditorialSplash
@@ -5118,6 +5213,111 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
   const dockAccent = isMistyTheme ? mistyPack.dockAccent : mergedTheme.primary;
 
   const hasNavControls = navTargets.length > 1 || (invitation.music?.enabled && hasSection('music'));
+
+  if (isVelvetBurgundyTheme) {
+    return (
+      <>
+        <VelvetChateauExperience
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
+    );
+  }
+
+  if (isPorcelainCeladonTheme) {
+    return (
+      <>
+        <CeladonPorcelainExperience
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
+    );
+  }
+
+  if (isTerracottaDesertTheme) {
+    return (
+      <>
+        <TerracottaVillaExperience
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
+    );
+  }
+
+  if (isMidnightCelestialTheme) {
+    return (
+      <>
+        <MidnightCelestialExperience
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
+    );
+  }
+
+  if (isDarkBohoTheme) {
+    return (
+      <>
+        <DarkBohoExperience
+          invitation={invitation}
+          template={template}
+          guestName={guestName}
+          mode={mode}
+          wishes={localWishes}
+          isOpened={isOpened}
+          onOpenInvitation={handleOpenInvitation}
+          audioPlaying={audio.playing}
+          onToggleAudio={audio.toggle}
+          onSubmitRsvp={onSubmitRsvp}
+          onSubmitWish={onSubmitWish}
+        />
+        {autoScrollNode}
+      </>
+    );
+  }
 
   if (isRivieraEditorialTheme) {
     return (

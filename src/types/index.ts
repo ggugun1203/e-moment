@@ -47,7 +47,12 @@ export type HeroLayoutVariant =
   | 'carousel-atelier-arch'
   | 'korean-romance'
   | 'fullbleed-modern'
-  | 'riviera-editorial';
+  | 'riviera-editorial'
+  | 'dark-boho'
+  | 'velvet-burgundy'
+  | 'porcelain-celadon'
+  | 'terracotta-desert'
+  | 'midnight-celestial';
 
 export type OrnamentMotif =
   | 'white-roses'
