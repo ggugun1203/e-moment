@@ -12,7 +12,14 @@ import {
   updateProfile,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore';
 import defaultFirebaseConfig from '../../firebase-applet-config.json';
 
 const env = import.meta.env;
@@ -33,13 +40,67 @@ const firebaseConfig = hasCustomFirebaseEnv
   : defaultFirebaseConfig;
 
 const app = initializeApp(firebaseConfig);
-export const db =
+const firestoreDatabaseId =
   firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
-    ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
-    : getFirestore(app);
+    ? firebaseConfig.firestoreDatabaseId
+    : undefined;
+
+function createFirestoreInstance() {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firestoreDatabaseId
+    );
+  } catch {
+    try {
+      return initializeFirestore(
+        app,
+        { experimentalAutoDetectLongPolling: true },
+        firestoreDatabaseId
+      );
+    } catch {
+      return firestoreDatabaseId ? getFirestore(app, firestoreDatabaseId) : getFirestore(app);
+    }
+  }
+}
+
+export const db = createFirestoreInstance();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function isTransientOfflineOrNetworkError(error: unknown): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '').toLowerCase()
+      : '';
+  if (
+    code === 'unavailable' ||
+    code === 'network-request-failed' ||
+    code === 'auth/network-request-failed'
+  ) {
+    return true;
+  }
+
+  const message =
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : String(error || '').toLowerCase();
+
+  return (
+    message.includes('the client is offline') ||
+    message.includes('client-offline') ||
+    message.includes('network-request-failed') ||
+    message.includes('could not reach cloud firestore backend') ||
+    message.includes('failed to fetch')
+  );
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -94,13 +155,32 @@ export function handleFirestoreError(
 }
 
 export async function testFirestoreConnection(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
+
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-      return false;
+    if (isTransientOfflineOrNetworkError(error)) {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return false;
+      }
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+        return true;
+      } catch (retryError) {
+        if (
+          retryError instanceof Error &&
+          retryError.message.toLowerCase().includes('the client is offline')
+        ) {
+          console.error('Please check your Firebase configuration.');
+          return false;
+        }
+        return !isTransientOfflineOrNetworkError(retryError);
+      }
     }
     return true;
   }

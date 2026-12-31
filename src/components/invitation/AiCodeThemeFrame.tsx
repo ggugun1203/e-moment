@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { InvitationDoc, WishDoc } from '../../types';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 
 interface AiCodeThemeFrameProps {
   invitation: InvitationDoc;
@@ -308,6 +308,11 @@ export const AiCodeThemeFrame: React.FC<AiCodeThemeFrameProps> = ({
       b: c.brideName,
       gf: c.groomFullName,
       bf: c.brideFullName,
+      gfa: c.groomFather,
+      gmo: c.groomMother,
+      bfa: c.brideFather,
+      bmo: c.brideMother,
+      hp: Boolean(c.hidePhotos),
       gp: c.groomPhoto,
       bp: c.bridePhoto,
       cp: c.coverPhoto,
@@ -335,30 +340,14 @@ export const AiCodeThemeFrame: React.FC<AiCodeThemeFrameProps> = ({
   }, [c, ov.backgroundImage, guestName, wishes]);
 
   const hydratedHtml = useMemo(() => {
-    const primaryBg = safeUrl(ov.backgroundImage) || safeUrl(c.coverPhoto);
-    const coverPhoto = safeUrl(c.coverPhoto) || safeUrl(ov.backgroundImage);
+    const hidePhotos = Boolean(c.hidePhotos);
+    const primaryBg = hidePhotos ? '' : safeUrl(ov.backgroundImage) || safeUrl(c.coverPhoto);
+    const coverPhoto = hidePhotos ? '' : safeUrl(c.coverPhoto) || safeUrl(ov.backgroundImage);
     const resolvedPortraits = resolveCouplePortraits(c, { isDark: Boolean(ov.backgroundColor && /^#0|^#1|^#2/.test(ov.backgroundColor)) });
-    const groomPhoto = safeUrl(resolvedPortraits.groomPhoto) || safeUrl(c.groomPhoto) || coverPhoto;
-    const bridePhoto = safeUrl(resolvedPortraits.bridePhoto) || safeUrl(c.bridePhoto) || coverPhoto;
+    const groomPhoto = hidePhotos ? '' : safeUrl(resolvedPortraits.groomPhoto) || safeUrl(c.groomPhoto);
+    const bridePhoto = hidePhotos ? '' : safeUrl(resolvedPortraits.bridePhoto) || safeUrl(c.bridePhoto);
 
-    const storyHtml = (
-      c.loveStory && c.loveStory.length > 0
-        ? c.loveStory
-        : [
-            {
-              id: '1',
-              year: '2021',
-              title: 'Awal Pertemuan',
-              description: 'Pertemuan hangat yang menumbuhkan cerita indah di antara kami.',
-            },
-            {
-              id: '2',
-              year: '2023',
-              title: 'Komitmen Bersama',
-              description: 'Saling melangkah beriringan menuju masa depan penuh harapan.',
-            },
-          ]
-    )
+    const storyHtml = (c.loveStory || [])
       .map(
         (s) =>
           `<div style="padding:14px 16px;border-radius:14px;border:1px solid rgba(140,120,100,0.22);background:rgba(255,255,255,0.62);margin-bottom:8px;">
@@ -369,8 +358,8 @@ export const AiCodeThemeFrame: React.FC<AiCodeThemeFrameProps> = ({
       )
       .join('');
 
-    const galleryList = (c.galleryPhotos || []).map(safeUrl).filter(Boolean);
-    const galleryHtml = (galleryList.length > 0 ? galleryList : [coverPhoto].filter(Boolean))
+    const galleryList = hidePhotos ? [] : (c.galleryPhotos || []).map(safeUrl).filter(Boolean);
+    const galleryHtml = galleryList
       .slice(0, 8)
       .map((u, idx) => `<img src="${escapeHtml(u)}" alt="Galeri ${idx + 1}" loading="lazy" />`)
       .join('');
@@ -407,20 +396,20 @@ export const AiCodeThemeFrame: React.FC<AiCodeThemeFrameProps> = ({
       '{{BRIDE_NAME}}': escapeHtml(c.brideName),
       '{{GROOM_FULL_NAME}}': escapeHtml(c.groomFullName || c.groomName),
       '{{BRIDE_FULL_NAME}}': escapeHtml(c.brideFullName || c.brideName),
-      '{{GROOM_PARENTS}}': escapeHtml(`Putra dari Bpk. ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`),
-      '{{BRIDE_PARENTS}}': escapeHtml(`Putri dari Bpk. ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`),
+      '{{GROOM_PARENTS}}': escapeHtml(formatParentLine('Putra', c.groomFather, c.groomMother)),
+      '{{BRIDE_PARENTS}}': escapeHtml(formatParentLine('Putri', c.brideFather, c.brideMother)),
       '{{GROOM_PHOTO}}': escapeHtml(groomPhoto),
       '{{BRIDE_PHOTO}}': escapeHtml(bridePhoto),
       '{{COVER_PHOTO}}': escapeHtml(coverPhoto),
       '{{AI_BG_IMAGE}}': escapeHtml(primaryBg),
       '{{CEREMONY_DATE}}': escapeHtml(formatDateId(c.ceremonyDate)),
-      '{{CEREMONY_TIME}}': escapeHtml(c.ceremonyTime || '08.00 - 10.00 WIB'),
+      '{{CEREMONY_TIME}}': escapeHtml(c.ceremonyTime || ''),
       '{{CEREMONY_VENUE}}': escapeHtml(c.ceremonyVenue || ''),
       '{{CEREMONY_ADDRESS}}': escapeHtml(c.ceremonyAddress || ''),
-      '{{RECEPTION_DATE}}': escapeHtml(formatDateId(c.receptionDate || c.ceremonyDate)),
-      '{{RECEPTION_TIME}}': escapeHtml(c.receptionTime || '11.00 - 14.00 WIB'),
-      '{{RECEPTION_VENUE}}': escapeHtml(c.receptionVenue || c.ceremonyVenue || ''),
-      '{{RECEPTION_ADDRESS}}': escapeHtml(c.receptionAddress || c.ceremonyAddress || ''),
+      '{{RECEPTION_DATE}}': escapeHtml(c.receptionDate ? formatDateId(c.receptionDate) : c.receptionVenue || c.receptionTime ? formatDateId(c.ceremonyDate) : ''),
+      '{{RECEPTION_TIME}}': escapeHtml(c.receptionTime || ''),
+      '{{RECEPTION_VENUE}}': escapeHtml(c.receptionVenue || ''),
+      '{{RECEPTION_ADDRESS}}': escapeHtml(c.receptionAddress || ''),
       '{{OPENING_QUOTE}}': escapeHtml(c.openingQuote || ''),
       '{{OPENING_QUOTE_SOURCE}}': escapeHtml(c.openingQuoteSource || ''),
       '{{HEADLINE}}': escapeHtml(c.invitationHeadline || ''),

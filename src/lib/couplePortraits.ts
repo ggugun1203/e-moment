@@ -65,6 +65,10 @@ export function resolveCouplePortraits(
   content: Partial<InvitationContent> | undefined,
   options: ResolveCouplePortraitsOptions = {}
 ): { groomPhoto: string; bridePhoto: string } {
+  if (content?.hidePhotos) {
+    return { groomPhoto: '', bridePhoto: '' };
+  }
+
   const { heroVariant, isDark, profileStyle } = options;
   const rawGroom = content?.groomPhoto?.trim() || '';
   const rawBride = content?.bridePhoto?.trim() || '';
@@ -116,3 +120,25 @@ export function resolveCouplePortraits(
     bridePhoto: isLegacyBrideDefault ? fallbackPair.bride : rawBride,
   };
 }
+
+export function formatParentLine(
+  prefix: 'Putra' | 'Putri',
+  father?: string,
+  mother?: string
+): string {
+  const f = (father || '').trim();
+  const m = (mother || '').trim();
+  if (!f && !m) return '';
+  const fText = f
+    ? /^(bpk\.?|bapak|dr\.?|ir\.?|prof\.?|kh\.?|h\.?|alm)/i.test(f)
+      ? f
+      : `Bpk. ${f}`
+    : '';
+  const mText = m
+    ? /^(ibu|ny\.?|dra\.?|hj\.?|alm)/i.test(m)
+      ? m
+      : `Ibu ${m}`
+    : '';
+  return `${prefix} dari ${[fText, mText].filter(Boolean).join(' & ')}`;
+}
+

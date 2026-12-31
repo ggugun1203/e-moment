@@ -138,6 +138,7 @@ interface FreshReferenceSplashProps {
   brideName: string;
   coverPhoto?: string;
   coverTagline?: string;
+  hidePhotos?: boolean;
   ceremonyDate?: string;
   ceremonyVenue?: string;
   guestName?: string;
@@ -160,6 +161,7 @@ export const FreshReferenceSplash: React.FC<FreshReferenceSplashProps> = ({
   brideName,
   coverPhoto,
   coverTagline,
+  hidePhotos = false,
   ceremonyDate,
   ceremonyVenue,
   guestName,
@@ -168,7 +170,7 @@ export const FreshReferenceSplash: React.FC<FreshReferenceSplashProps> = ({
   onToggleMusic,
   onOpenInvitation,
 }) => {
-  const safeCouplePhoto = coverPhoto || GENERATED_ASSETS.weddingCoupleHero;
+  const safeCouplePhoto = hidePhotos ? '' : coverPhoto || GENERATED_ASSETS.weddingCoupleHero;
   const monogram = `${(groomName[0] || 'R').toUpperCase()} & ${(brideName[0] || 'S').toUpperCase()}`;
 
   // 1. BATAK MERAH ULOS
@@ -206,14 +208,25 @@ export const FreshReferenceSplash: React.FC<FreshReferenceSplashProps> = ({
             <span className="absolute -top-1.5 -right-1.5 w-3 h-3 border-t-2 border-r-2 border-[#F5DB9A]" />
             <span className="absolute -bottom-1.5 -left-1.5 w-3 h-3 border-b-2 border-l-2 border-[#F5DB9A]" />
             <span className="absolute -bottom-1.5 -right-1.5 w-3 h-3 border-b-2 border-r-2 border-[#F5DB9A]" />
-            <div className="w-40 sm:w-44 aspect-[4/5] overflow-hidden rounded-[14px] border border-[#E4BA62]/45">
-              <SafeImage
-                src={safeCouplePhoto}
-                alt={`${groomName} & ${brideName}`}
-                eager
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
+            {safeCouplePhoto ? (
+              <div className="w-40 sm:w-44 aspect-[4/5] overflow-hidden rounded-[14px] border border-[#E4BA62]/45">
+                <SafeImage
+                  src={safeCouplePhoto}
+                  alt={`${groomName} & ${brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            ) : (
+              <div className="w-36 h-36 rounded-[14px] border border-[#E4BA62]/45 bg-[#2B0407]/70 flex flex-col items-center justify-center px-3">
+                <span className="text-3xl font-semibold tracking-[0.12em] text-[#F5DB9A]" style={{ fontFamily: displayFont }}>
+                  {monogram}
+                </span>
+                <span className="text-[9px] tracking-[0.26em] uppercase text-[#E4BA62]/80 mt-2">
+                  The Wedding
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="w-full py-2.5 px-4 border-y border-[#E4BA62]/75 bg-[#3B0609]/80 mb-3 open-stagger-2">
@@ -310,14 +323,26 @@ export const FreshReferenceSplash: React.FC<FreshReferenceSplashProps> = ({
               className="absolute inset-0 bg-[#DDE8DD]/90 border border-white rounded-t-[130px] rounded-b-2xl -rotate-6 scale-[1.03] shadow-sm"
               aria-hidden="true"
             />
-            <div className="relative w-48 sm:w-52 aspect-[4/5] rounded-t-[130px] rounded-b-2xl overflow-hidden border-[5px] border-white shadow-lg bg-white">
-              <SafeImage
-                src={safeCouplePhoto}
-                alt={`${groomName} & ${brideName}`}
-                eager
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
+            {safeCouplePhoto ? (
+              <div className="relative w-48 sm:w-52 aspect-[4/5] rounded-t-[130px] rounded-b-2xl overflow-hidden border-[5px] border-white shadow-lg bg-white">
+                <SafeImage
+                  src={safeCouplePhoto}
+                  alt={`${groomName} & ${brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            ) : (
+              <div className="relative w-40 h-44 rounded-t-[130px] rounded-b-2xl border-[5px] border-white shadow-lg bg-[#F6FAF6] flex flex-col items-center justify-center px-4">
+                <span className="text-3xl font-semibold tracking-[0.1em] text-[#253B2C]" style={{ fontFamily: displayFont }}>
+                  {monogram}
+                </span>
+                <span className="h-px w-10 bg-[#4E7358]/40 my-2" />
+                <span className="text-[9px] tracking-[0.24em] uppercase text-[#526E59]">
+                  Wedding Crest
+                </span>
+              </div>
+            )}
           </div>
 
           <h1
@@ -407,14 +432,25 @@ export const FreshReferenceSplash: React.FC<FreshReferenceSplashProps> = ({
           <span className="h-6 w-px bg-gradient-to-b from-transparent via-[#DFC285]/80 to-[#DFC285] mb-3 open-stagger-1" />
 
           <div className="relative p-1.5 rounded-t-[160px] rounded-b-lg border border-[#DFC285]/55 bg-white/[0.05] shadow-2xl mb-4 open-stagger-photo">
-            <div className="w-44 sm:w-48 aspect-[3/4] rounded-t-[150px] rounded-b-md overflow-hidden">
-              <SafeImage
-                src={safeCouplePhoto}
-                alt={`${groomName} & ${brideName}`}
-                eager
-                className="w-full h-full object-cover object-top grayscale-[28%] contrast-[1.06]"
-              />
-            </div>
+            {safeCouplePhoto ? (
+              <div className="w-44 sm:w-48 aspect-[3/4] rounded-t-[150px] rounded-b-md overflow-hidden">
+                <SafeImage
+                  src={safeCouplePhoto}
+                  alt={`${groomName} & ${brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top grayscale-[28%] contrast-[1.06]"
+                />
+              </div>
+            ) : (
+              <div className="w-36 h-44 rounded-t-[150px] rounded-b-md bg-[#16161A]/90 flex flex-col items-center justify-center px-3">
+                <span className="text-3xl font-medium tracking-[0.12em] text-[#DFC285]" style={{ fontFamily: displayFont }}>
+                  {monogram}
+                </span>
+                <span className="text-[9px] tracking-[0.26em] uppercase text-[#C9BDA6] mt-2">
+                  The Wedding
+                </span>
+              </div>
+            )}
           </div>
 
           <p className="text-[10px] tracking-[0.28em] uppercase text-[#C9BDA6] mb-1 open-stagger-2">
@@ -494,14 +530,25 @@ export const FreshReferenceSplash: React.FC<FreshReferenceSplashProps> = ({
           </p>
 
           <div className="p-2 rounded-t-[999px] rounded-b-xl border border-[#C9A24A]/70 bg-white/90 shadow-md mb-4 open-stagger-photo">
-            <div className="w-44 sm:w-48 aspect-[4/5] rounded-t-[999px] rounded-b-lg overflow-hidden border border-[#E5D2A3]">
-              <SafeImage
-                src={safeCouplePhoto}
-                alt={`${groomName} & ${brideName}`}
-                eager
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
+            {safeCouplePhoto ? (
+              <div className="w-44 sm:w-48 aspect-[4/5] rounded-t-[999px] rounded-b-lg overflow-hidden border border-[#E5D2A3]">
+                <SafeImage
+                  src={safeCouplePhoto}
+                  alt={`${groomName} & ${brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            ) : (
+              <div className="w-36 h-44 rounded-t-[999px] rounded-b-lg border border-[#E5D2A3] bg-[#FAF6ED]/80 flex flex-col items-center justify-center px-3">
+                <span className="text-3xl font-semibold tracking-[0.12em] text-[#B58B34]" style={{ fontFamily: displayFont }}>
+                  {monogram}
+                </span>
+                <span className="text-[9px] tracking-[0.22em] uppercase text-[#8E7034] mt-2">
+                  Walimatul Urs
+                </span>
+              </div>
+            )}
           </div>
 
           <h1
@@ -587,14 +634,26 @@ export const FreshReferenceSplash: React.FC<FreshReferenceSplashProps> = ({
             className="absolute inset-0 translate-x-2.5 translate-y-2.5 rounded-[28px] border border-[#C87E90]/60 bg-[#FBE2E8]/80"
             aria-hidden="true"
           />
-          <div className="relative w-48 sm:w-52 aspect-[4/5] rounded-[28px] overflow-hidden border-[4px] border-white shadow-md bg-white">
-            <SafeImage
-              src={safeCouplePhoto}
-              alt={`${groomName} & ${brideName}`}
-              eager
-              className="w-full h-full object-cover object-top"
-            />
-          </div>
+          {safeCouplePhoto ? (
+            <div className="relative w-48 sm:w-52 aspect-[4/5] rounded-[28px] overflow-hidden border-[4px] border-white shadow-md bg-white">
+              <SafeImage
+                src={safeCouplePhoto}
+                alt={`${groomName} & ${brideName}`}
+                eager
+                className="w-full h-full object-cover object-top"
+              />
+            </div>
+          ) : (
+            <div className="relative w-40 h-44 rounded-[28px] border-[4px] border-white shadow-md bg-[#FFF8FA] flex flex-col items-center justify-center px-4">
+              <span className="text-3xl font-semibold tracking-[0.12em] text-[#C26F84]" style={{ fontFamily: displayFont }}>
+                {monogram}
+              </span>
+              <span className="h-px w-10 bg-[#D8A1B0]/70 my-2" />
+              <span className="text-[9px] tracking-[0.22em] uppercase text-[#A95F73]">
+                The Wedding
+              </span>
+            </div>
+          )}
         </div>
 
         <h1
@@ -673,6 +732,9 @@ export const FreshReferenceQuote: React.FC<{
   brideName,
 }) => {
   const pal = FRESH_REF_PALETTES[variant];
+  const hasQuote = Boolean(openingQuote && openingQuote.trim());
+  const hasHeadline = Boolean(invitationHeadline && invitationHeadline.trim());
+  if (!hasQuote && !hasHeadline) return null;
   const initials = `${(groomName[0] || 'R').toUpperCase()} · ${(brideName[0] || 'S').toUpperCase()}`;
 
   if (variant === 'noir-aysha-spotlight') {
@@ -681,16 +743,18 @@ export const FreshReferenceQuote: React.FC<{
         <p className="text-[10px] tracking-[0.28em] uppercase mb-2 reveal-child reveal-child-down reveal-delay-1" style={{ color: pal.accent }}>
           {initials} — Prelude
         </p>
-        <p className="text-[15px] italic leading-relaxed reveal-child reveal-child-right reveal-delay-2" style={{ fontFamily: accentFont, color: pal.text }}>
-          {openingQuote}
-        </p>
-        {openingQuoteSource && (
+        {hasQuote && (
+          <p className="text-[15px] italic leading-relaxed reveal-child reveal-child-right reveal-delay-2" style={{ fontFamily: accentFont, color: pal.text }}>
+            {openingQuote}
+          </p>
+        )}
+        {hasQuote && openingQuoteSource && (
           <p className="text-xs mt-2.5 font-medium reveal-child reveal-child-up reveal-delay-3" style={{ color: pal.accent }}>
             — {openingQuoteSource}
           </p>
         )}
-        {invitationHeadline && (
-          <p className="text-xs leading-relaxed mt-3 pt-3 border-t border-white/10 reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.muted }}>
+        {hasHeadline && (
+          <p className={`text-xs leading-relaxed ${hasQuote ? 'mt-3 pt-3 border-t border-white/10' : ''} reveal-child reveal-child-up reveal-delay-4`} style={{ color: pal.muted }}>
             {invitationHeadline}
           </p>
         )}
@@ -711,16 +775,18 @@ export const FreshReferenceQuote: React.FC<{
           </span>
           <span className="h-px w-8 bg-[#E4BA62]/60" />
         </div>
-        <p className="text-sm italic leading-relaxed reveal-child reveal-child-zoom reveal-delay-2" style={{ fontFamily: accentFont, color: pal.text }}>
-          {openingQuote}
-        </p>
-        {openingQuoteSource && (
+        {hasQuote && (
+          <p className="text-sm italic leading-relaxed reveal-child reveal-child-zoom reveal-delay-2" style={{ fontFamily: accentFont, color: pal.text }}>
+            {openingQuote}
+          </p>
+        )}
+        {hasQuote && openingQuoteSource && (
           <p className="text-xs mt-2 font-medium reveal-child reveal-child-up reveal-delay-3" style={{ color: pal.accent }}>
             — {openingQuoteSource}
           </p>
         )}
-        {invitationHeadline && (
-          <p className="text-xs leading-relaxed mt-3 reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.muted }}>
+        {hasHeadline && (
+          <p className={`text-xs leading-relaxed ${hasQuote ? 'mt-3' : ''} reveal-child reveal-child-up reveal-delay-4`} style={{ color: pal.muted }}>
             {invitationHeadline}
           </p>
         )}
@@ -737,16 +803,18 @@ export const FreshReferenceQuote: React.FC<{
         <p className="text-[10px] tracking-[0.24em] uppercase mb-2 reveal-child reveal-child-down reveal-delay-2" style={{ color: pal.accent }}>
           Assalamu&apos;alaikum
         </p>
-        <p className="text-sm italic leading-relaxed reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: accentFont, color: pal.text }}>
-          {openingQuote}
-        </p>
-        {openingQuoteSource && (
+        {hasQuote && (
+          <p className="text-sm italic leading-relaxed reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: accentFont, color: pal.text }}>
+            {openingQuote}
+          </p>
+        )}
+        {hasQuote && openingQuoteSource && (
           <p className="text-xs mt-2 font-semibold reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.accent }}>
             — {openingQuoteSource}
           </p>
         )}
-        {invitationHeadline && (
-          <p className="text-xs leading-relaxed mt-3 pt-3 border-t reveal-child reveal-child-up reveal-delay-5" style={{ borderColor: pal.border, color: pal.muted }}>
+        {hasHeadline && (
+          <p className={`text-xs leading-relaxed ${hasQuote ? 'mt-3 pt-3 border-t' : ''} reveal-child reveal-child-up reveal-delay-5`} style={{ borderColor: pal.border, color: pal.muted }}>
             {invitationHeadline}
           </p>
         )}
@@ -769,16 +837,18 @@ export const FreshReferenceQuote: React.FC<{
           <p className="text-xs tracking-[0.24em] uppercase mb-2 font-medium reveal-child reveal-child-down reveal-delay-2" style={{ color: pal.accent, fontFamily: displayFont }}>
             {initials}
           </p>
-          <p className="text-sm italic leading-relaxed reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: accentFont, color: pal.text }}>
-            {openingQuote}
-          </p>
-          {openingQuoteSource && (
+          {hasQuote && (
+            <p className="text-sm italic leading-relaxed reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: accentFont, color: pal.text }}>
+              {openingQuote}
+            </p>
+          )}
+          {hasQuote && openingQuoteSource && (
             <p className="text-xs mt-2 font-medium reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.accent }}>
               — {openingQuoteSource}
             </p>
           )}
-          {invitationHeadline && (
-            <p className="text-xs leading-relaxed mt-3 reveal-child reveal-child-up reveal-delay-5" style={{ color: pal.muted }}>
+          {hasHeadline && (
+            <p className={`text-xs leading-relaxed ${hasQuote ? 'mt-3' : ''} reveal-child reveal-child-up reveal-delay-5`} style={{ color: pal.muted }}>
               {invitationHeadline}
             </p>
           )}
@@ -796,16 +866,18 @@ export const FreshReferenceQuote: React.FC<{
       <p className="text-[10px] tracking-[0.26em] uppercase mb-2 reveal-child reveal-child-down reveal-delay-2" style={{ color: pal.accent }}>
         {initials}
       </p>
-      <p className="text-sm italic leading-relaxed reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: accentFont, color: pal.text }}>
-        {openingQuote}
-      </p>
-      {openingQuoteSource && (
+      {hasQuote && (
+        <p className="text-sm italic leading-relaxed reveal-child reveal-child-up reveal-delay-3" style={{ fontFamily: accentFont, color: pal.text }}>
+          {openingQuote}
+        </p>
+      )}
+      {hasQuote && openingQuoteSource && (
         <p className="text-xs mt-2 font-semibold reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.accent }}>
           — {openingQuoteSource}
         </p>
       )}
-      {invitationHeadline && (
-        <p className="text-xs leading-relaxed mt-3 pt-3 border-t reveal-child reveal-child-up reveal-delay-5" style={{ borderColor: pal.border, color: pal.muted }}>
+      {hasHeadline && (
+        <p className={`text-xs leading-relaxed ${hasQuote ? 'mt-3 pt-3 border-t' : ''} reveal-child reveal-child-up reveal-delay-5`} style={{ borderColor: pal.border, color: pal.muted }}>
           {invitationHeadline}
         </p>
       )}
@@ -856,18 +928,29 @@ export const FreshReferenceProfiles: React.FC<{
                 }`}
                 style={{ borderColor: pal.border }}
               >
-                <div className="aspect-[4/5] w-full overflow-hidden rounded-t-full rounded-b-lg mb-3 reveal-child reveal-child-clip reveal-delay-1">
-                  <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-                </div>
+                {person.photo?.trim() ? (
+                  <div className="aspect-[4/5] w-full overflow-hidden rounded-t-full rounded-b-lg mb-3 reveal-child reveal-child-clip reveal-delay-1">
+                    <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                  </div>
+                ) : (
+                  <div
+                    className="w-16 h-16 mx-auto rounded-full border flex items-center justify-center mb-3 text-2xl font-semibold"
+                    style={{ borderColor: pal.border, backgroundColor: pal.surface, color: pal.accent, fontFamily: displayFont }}
+                  >
+                    {(person.short || person.full || 'M')[0]}
+                  </div>
+                )}
                 <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
                   {person.label}
                 </p>
                 <h3 className="text-xl font-semibold mt-0.5" style={{ fontFamily: displayFont, color: pal.text }}>
                   {person.full}
                 </h3>
-                <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
-                  {person.bio}
-                </p>
+                {person.bio?.trim() && (
+                  <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
+                    {person.bio}
+                  </p>
+                )}
                 {person.ig && (
                   <p className="inline-flex items-center gap-1 text-[11px] mt-2 font-medium" style={{ color: pal.accent }}>
                     <Instagram className="w-3 h-3" />
@@ -893,13 +976,22 @@ export const FreshReferenceProfiles: React.FC<{
                 }`}
                 style={{ backgroundColor: pal.cardBg, borderColor: pal.border }}
               >
-                <div className="w-24 sm:w-28 shrink-0 aspect-[3/4] rounded-t-full rounded-b overflow-hidden border border-[#DFC285]/45 reveal-child reveal-child-zoom reveal-delay-1">
-                  <SafeImage
-                    src={person.photo}
-                    alt={person.full}
-                    className="w-full h-full object-cover object-top grayscale-[25%]"
-                  />
-                </div>
+                {person.photo?.trim() ? (
+                  <div className="w-24 sm:w-28 shrink-0 aspect-[3/4] rounded-t-full rounded-b overflow-hidden border border-[#DFC285]/45 reveal-child reveal-child-zoom reveal-delay-1">
+                    <SafeImage
+                      src={person.photo}
+                      alt={person.full}
+                      className="w-full h-full object-cover object-top grayscale-[25%]"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="w-16 h-20 shrink-0 rounded-t-full rounded-b border border-[#DFC285]/45 bg-white/[0.04] flex items-center justify-center text-2xl font-medium"
+                    style={{ color: pal.accent, fontFamily: displayFont }}
+                  >
+                    {(person.short || person.full || 'M')[0]}
+                  </div>
+                )}
                 <div className="flex-1 min-w-0">
                   <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: pal.accent }}>
                     0{idx + 1} · {person.label}
@@ -907,9 +999,11 @@ export const FreshReferenceProfiles: React.FC<{
                   <h3 className="text-2xl font-medium mt-0.5 leading-snug" style={{ fontFamily: displayFont, color: pal.text }}>
                     {person.full}
                   </h3>
-                  <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
-                    {person.bio}
-                  </p>
+                  {person.bio?.trim() && (
+                    <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
+                      {person.bio}
+                    </p>
+                  )}
                   {person.ig && (
                     <p className="inline-flex items-center gap-1 text-[11px] mt-2" style={{ color: pal.accent }}>
                       <Instagram className="w-3 h-3" />
@@ -934,11 +1028,20 @@ export const FreshReferenceProfiles: React.FC<{
                 className="relative p-5 rounded-xl border-2 text-center"
                 style={{ backgroundColor: pal.cardBg, borderColor: pal.accent }}
               >
-                <div className="w-28 h-28 mx-auto rounded-full p-1 border border-[#E4BA62] mb-3 reveal-child reveal-child-zoom reveal-delay-1">
-                  <div className="w-full h-full rounded-full overflow-hidden">
-                    <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                {person.photo?.trim() ? (
+                  <div className="w-28 h-28 mx-auto rounded-full p-1 border border-[#E4BA62] mb-3 reveal-child reveal-child-zoom reveal-delay-1">
+                    <div className="w-full h-full rounded-full overflow-hidden">
+                      <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div
+                    className="w-16 h-16 mx-auto rounded-full border border-[#E4BA62] bg-[#3B0609]/80 flex items-center justify-center mb-3 text-2xl font-semibold"
+                    style={{ color: '#E4BA62', fontFamily: displayFont }}
+                  >
+                    {(person.short || person.full || 'M')[0]}
+                  </div>
+                )}
                 <div className="inline-block px-4 py-1 border-y border-[#E4BA62]/70 mb-2">
                   <h3 className="text-xl font-semibold" style={{ fontFamily: displayFont, color: pal.text }}>
                     {person.full}
@@ -947,9 +1050,11 @@ export const FreshReferenceProfiles: React.FC<{
                 <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
                   {person.label}
                 </p>
-                <p className="text-[11px] leading-relaxed mt-1.5 max-w-xs mx-auto" style={{ color: pal.muted }}>
-                  {person.bio}
-                </p>
+                {person.bio?.trim() && (
+                  <p className="text-[11px] leading-relaxed mt-1.5 max-w-xs mx-auto" style={{ color: pal.muted }}>
+                    {person.bio}
+                  </p>
+                )}
                 {person.ig && (
                   <p className="inline-flex items-center gap-1 text-[11px] mt-2" style={{ color: pal.accent }}>
                     <Instagram className="w-3 h-3" />
@@ -973,18 +1078,29 @@ export const FreshReferenceProfiles: React.FC<{
                 className="p-4 pt-5 rounded-t-[999px] rounded-b-xl border bg-white text-center shadow-xs h-full"
                 style={{ borderColor: pal.border }}
               >
-                <div className="w-28 aspect-[4/5] mx-auto rounded-t-[999px] rounded-b-lg overflow-hidden border mb-3 reveal-child reveal-child-zoom reveal-delay-1" style={{ borderColor: pal.accent }}>
-                  <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-                </div>
+                {person.photo?.trim() ? (
+                  <div className="w-28 aspect-[4/5] mx-auto rounded-t-[999px] rounded-b-lg overflow-hidden border mb-3 reveal-child reveal-child-zoom reveal-delay-1" style={{ borderColor: pal.accent }}>
+                    <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                  </div>
+                ) : (
+                  <div
+                    className="w-16 h-16 mx-auto rounded-full border mb-3 flex items-center justify-center text-2xl font-semibold"
+                    style={{ borderColor: pal.accent, backgroundColor: '#FAF6ED', color: pal.accent, fontFamily: displayFont }}
+                  >
+                    {(person.short || person.full || 'M')[0]}
+                  </div>
+                )}
                 <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
                   {person.label}
                 </p>
                 <h3 className="text-lg font-semibold mt-0.5 leading-snug" style={{ fontFamily: displayFont, color: pal.text }}>
                   {person.full}
                 </h3>
-                <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
-                  {person.bio}
-                </p>
+                {person.bio?.trim() && (
+                  <p className="text-[11px] leading-relaxed mt-1.5" style={{ color: pal.muted }}>
+                    {person.bio}
+                  </p>
+                )}
                 {person.ig && (
                   <p className="inline-flex items-center gap-1 text-[11px] mt-2" style={{ color: pal.accent }}>
                     <Instagram className="w-3 h-3" />
@@ -1012,9 +1128,18 @@ export const FreshReferenceProfiles: React.FC<{
                 aria-hidden="true"
               />
               <div className="relative flex items-center gap-4 p-4 rounded-3xl bg-white border border-white shadow-xs">
-                <div className="w-20 h-24 shrink-0 rounded-2xl overflow-hidden border-2 border-[#F5D6DF] reveal-child reveal-child-zoom reveal-delay-1">
-                  <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-                </div>
+                {person.photo?.trim() ? (
+                  <div className="w-20 h-24 shrink-0 rounded-2xl overflow-hidden border-2 border-[#F5D6DF] reveal-child reveal-child-zoom reveal-delay-1">
+                    <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                  </div>
+                ) : (
+                  <div
+                    className="w-16 h-16 shrink-0 rounded-2xl border-2 border-[#F5D6DF] bg-[#FFF8FA] flex items-center justify-center text-2xl font-semibold"
+                    style={{ color: pal.accent, fontFamily: displayFont }}
+                  >
+                    {(person.short || person.full || 'M')[0]}
+                  </div>
+                )}
                 <div className="text-left min-w-0">
                   <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: pal.accent }}>
                     {person.label}
@@ -1022,9 +1147,11 @@ export const FreshReferenceProfiles: React.FC<{
                   <h3 className="text-xl font-semibold mt-0.5 leading-snug" style={{ fontFamily: displayFont, color: pal.text }}>
                     {person.full}
                   </h3>
-                  <p className="text-[11px] leading-relaxed mt-1" style={{ color: pal.muted }}>
-                    {person.bio}
-                  </p>
+                  {person.bio?.trim() && (
+                    <p className="text-[11px] leading-relaxed mt-1" style={{ color: pal.muted }}>
+                      {person.bio}
+                    </p>
+                  )}
                   {person.ig && (
                     <p className="inline-flex items-center gap-1 text-[11px] mt-1.5" style={{ color: pal.accent }}>
                       <Instagram className="w-3 h-3" />
@@ -1151,22 +1278,32 @@ export const FreshReferenceEventCard: React.FC<{
           </h3>
         </div>
         <div className="p-5 space-y-2">
-          <p className="inline-flex items-center gap-1.5 text-sm font-semibold reveal-child reveal-child-left reveal-delay-3" style={{ color: pal.text }}>
-            <Calendar className="w-3.5 h-3.5" style={{ color: pal.accent }} />
-            <span>{date}</span>
-          </p>
-          <p className="flex items-center justify-center gap-1.5 text-xs reveal-child reveal-child-right reveal-delay-3" style={{ color: pal.muted }}>
-            <Clock className="w-3.5 h-3.5" style={{ color: pal.accent }} />
-            <span>{time}</span>
-          </p>
-          <div className="pt-2 reveal-child reveal-child-up reveal-delay-4">
-            <p className="text-sm font-semibold" style={{ color: pal.text }}>
-              {venue}
+          {date?.trim() && (
+            <p className="inline-flex items-center gap-1.5 text-sm font-semibold reveal-child reveal-child-left reveal-delay-3" style={{ color: pal.text }}>
+              <Calendar className="w-3.5 h-3.5" style={{ color: pal.accent }} />
+              <span>{date}</span>
             </p>
-            <p className="text-xs leading-relaxed mt-1" style={{ color: pal.muted }}>
-              {address}
+          )}
+          {time?.trim() && (
+            <p className="flex items-center justify-center gap-1.5 text-xs reveal-child reveal-child-right reveal-delay-3" style={{ color: pal.muted }}>
+              <Clock className="w-3.5 h-3.5" style={{ color: pal.accent }} />
+              <span>{time}</span>
             </p>
-          </div>
+          )}
+          {(venue?.trim() || address?.trim()) && (
+            <div className="pt-2 reveal-child reveal-child-up reveal-delay-4">
+              {venue?.trim() && (
+                <p className="text-sm font-semibold" style={{ color: pal.text }}>
+                  {venue}
+                </p>
+              )}
+              {address?.trim() && (
+                <p className="text-xs leading-relaxed mt-1" style={{ color: pal.muted }}>
+                  {address}
+                </p>
+              )}
+            </div>
+          )}
           {safeMaps && (
             <div className="pt-3 reveal-child reveal-child-zoom reveal-delay-5">
               <a
@@ -1194,6 +1331,7 @@ export const FreshReferenceStory: React.FC<{
   displayFont: string;
   stories: LoveStoryItem[];
 }> = ({ variant, displayFont, stories }) => {
+  if (!stories || stories.length === 0) return null;
   const pal = FRESH_REF_PALETTES[variant];
 
   return (
@@ -1327,9 +1465,11 @@ export const FreshReferenceClosing: React.FC<{
           <p className="text-[10px] font-semibold tracking-[0.26em] uppercase mb-3 reveal-child reveal-child-down reveal-delay-2" style={{ color: pal.accent }}>
             Terima Kasih
           </p>
-          <p className="text-xs leading-relaxed mb-5 reveal-child reveal-child-up reveal-delay-3" style={{ color: pal.muted }}>
-            {closingMessage}
-          </p>
+          {closingMessage?.trim() && (
+            <p className="text-xs leading-relaxed mb-5 reveal-child reveal-child-up reveal-delay-3" style={{ color: pal.muted }}>
+              {closingMessage}
+            </p>
+          )}
           <p className="text-[10px] tracking-[0.22em] uppercase mb-1 reveal-child reveal-child-up reveal-delay-4" style={{ color: pal.muted }}>
             Dengan Segenap Cinta
           </p>

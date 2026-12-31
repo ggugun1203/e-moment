@@ -172,6 +172,7 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
   const [ceremonyVenue, setCeremonyVenue] = useState('');
   const [ceremonyAddress, setCeremonyAddress] = useState('');
   const [sameVenue, setSameVenue] = useState(true);
+  const [noReception, setNoReception] = useState(false);
   const [receptionDate, setReceptionDate] = useState('');
   const [receptionTime, setReceptionTime] = useState('11.00 WIB - Selesai');
   const [receptionVenue, setReceptionVenue] = useState('');
@@ -179,6 +180,7 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
   const [mapsUrl, setMapsUrl] = useState('');
 
   // Photos
+  const [hidePhotos, setHidePhotos] = useState(false);
   const [coverPhoto, setCoverPhoto] = useState('');
   const [groomPhoto, setGroomPhoto] = useState('');
   const [bridePhoto, setBridePhoto] = useState('');
@@ -360,22 +362,33 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
         ceremonyTime: ceremonyTime.trim() || '08.00 WIB - Selesai',
         ceremonyVenue: ceremonyVenue.trim(),
         ceremonyAddress: ceremonyAddress.trim(),
-        receptionDate: sameVenue ? ceremonyDate.trim() : receptionDate.trim() || ceremonyDate.trim(),
-        receptionTime: receptionTime.trim() || ceremonyTime.trim(),
-        receptionVenue: sameVenue ? ceremonyVenue.trim() : receptionVenue.trim() || ceremonyVenue.trim(),
-        receptionAddress: sameVenue
-          ? ceremonyAddress.trim()
-          : receptionAddress.trim() || ceremonyAddress.trim(),
+        receptionDate: noReception
+          ? ''
+          : sameVenue
+            ? ceremonyDate.trim()
+            : receptionDate.trim() || ceremonyDate.trim(),
+        receptionTime: noReception ? '' : receptionTime.trim() || ceremonyTime.trim(),
+        receptionVenue: noReception
+          ? ''
+          : sameVenue
+            ? ceremonyVenue.trim()
+            : receptionVenue.trim() || ceremonyVenue.trim(),
+        receptionAddress: noReception
+          ? ''
+          : sameVenue
+            ? ceremonyAddress.trim()
+            : receptionAddress.trim() || ceremonyAddress.trim(),
         mapsUrl: mapsUrl.trim(),
         openingQuote: openingQuote.trim(),
         musicRequest: musicRequest.trim(),
         giftAccounts: giftAccounts.filter((g) => g.bankName.trim() && g.accountNumber.trim()),
         loveStory: loveStory.filter((s) => s.title.trim() || s.description.trim()),
-        coverPhoto,
-        groomPhoto,
-        bridePhoto,
-        galleryPhotos,
-        photoDriveLink: photoDriveLink.trim(),
+        hidePhotos,
+        coverPhoto: hidePhotos ? '' : coverPhoto,
+        groomPhoto: hidePhotos ? '' : groomPhoto,
+        bridePhoto: hidePhotos ? '' : bridePhoto,
+        galleryPhotos: hidePhotos ? [] : galleryPhotos,
+        photoDriveLink: hidePhotos ? '' : photoDriveLink.trim(),
         notes: notes.trim(),
       });
       setSubmittedOrder(saved);
@@ -390,6 +403,19 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
   if (submittedOrder) {
     const channelText =
       CHANNEL_OPTIONS.find((c) => c.id === submittedOrder.channel)?.label || submittedOrder.channel;
+    const uploadedCount =
+      (submittedOrder.coverPhoto ? 1 : 0) +
+      (submittedOrder.groomPhoto ? 1 : 0) +
+      (submittedOrder.bridePhoto ? 1 : 0) +
+      (submittedOrder.galleryPhotos?.length || 0);
+    const photoStatusLabel = submittedOrder.hidePhotos
+      ? 'Tanpa Foto (Desain Tipografi & Monogram)'
+      : uploadedCount > 0
+        ? `${uploadedCount} foto terunggah`
+        : submittedOrder.photoDriveLink
+          ? 'Via Link Google Drive'
+          : 'Belum dilampirkan (menyusul / mode tipografi)';
+
     const summaryText = [
       `Halo Kak, saya sudah mengisi Form Data Undangan e-Moment ✅`,
       `• Kode Form: ${submittedOrder.id}`,
@@ -398,6 +424,7 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
       `• Tema: ${submittedOrder.templateName}`,
       `• Mempelai: ${submittedOrder.groomName} & ${submittedOrder.brideName}`,
       `• Tanggal: ${submittedOrder.ceremonyDate}`,
+      `• Media Foto: ${photoStatusLabel}`,
       `Mohon diproses ya Kak, terima kasih!`,
     ].join('\n');
 
@@ -662,7 +689,7 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
                 <h2 className="font-serif text-lg font-semibold text-[#1E1B18]">
                   2. Data Mempelai &amp; Orang Tua
                 </h2>
-                <p className="text-xs text-[#756B61]">Tulis nama lengkap beserta gelar jika ingin dicantumkan.</p>
+                <p className="text-xs text-[#756B61]">Tulis nama lengkap beserta gelar jika ingin dicantumkan. Kolom Nama Ayah &amp; Ibu bersifat opsional dan otomatis disembunyikan bila dikosongkan.</p>
               </div>
             </div>
 
@@ -864,30 +891,45 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
               </label>
             </div>
 
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-[#4A4138] cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={sameVenue}
-                onChange={(e) => setSameVenue(e.target.checked)}
-                className="rounded border-[#C8B9A3]"
-              />
-              <span>Lokasi &amp; tanggal Resepsi sama dengan Akad</span>
-            </label>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#4A4138] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={noReception}
+                  onChange={(e) => setNoReception(e.target.checked)}
+                  className="rounded border-[#C8B9A3]"
+                />
+                <span>Hanya 1 acara (tanpa sesi Resepsi terpisah)</span>
+              </label>
+              {!noReception && (
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#4A4138] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={sameVenue}
+                    onChange={(e) => setSameVenue(e.target.checked)}
+                    className="rounded border-[#C8B9A3]"
+                  />
+                  <span>Lokasi &amp; tanggal Resepsi sama dengan Akad</span>
+                </label>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-              <label className="space-y-1.5">
-                <span className="font-semibold text-[#4A4138]">Jam Resepsi</span>
-                <input
-                  type="text"
-                  value={receptionTime}
-                  onChange={(e) => setReceptionTime(e.target.value)}
-                  placeholder="11.00 WIB - Selesai"
-                  className="w-full px-3 py-2.5 rounded-xl border border-[#DFD3C1] bg-white"
-                />
-              </label>
-              <label className="space-y-1.5">
+              {!noReception && (
+                <label className="space-y-1.5">
+                  <span className="font-semibold text-[#4A4138]">Jam Resepsi</span>
+                  <input
+                    type="text"
+                    value={receptionTime}
+                    onChange={(e) => setReceptionTime(e.target.value)}
+                    placeholder="11.00 WIB - Selesai"
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DFD3C1] bg-white"
+                  />
+                </label>
+              )}
+              <label className={`space-y-1.5 ${noReception ? 'sm:col-span-2' : ''}`}>
                 <span className="font-semibold text-[#4A4138] inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#9E7339]" /> Link Google Maps
+                  <MapPin className="w-3.5 h-3.5 text-[#9E7339]" /> Link Google Maps (Opsional)
                 </span>
                 <input
                   type="url"
@@ -898,7 +940,7 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
                 />
               </label>
 
-              {!sameVenue && (
+              {!noReception && !sameVenue && (
                 <>
                   <label className="space-y-1.5">
                     <span className="font-semibold text-[#4A4138]">Tanggal Resepsi</span>
@@ -943,144 +985,192 @@ export const OrderFormPage: React.FC<OrderFormPageProps> = ({ templates, onBackH
               </div>
               <div>
                 <h2 className="font-serif text-lg font-semibold text-[#1E1B18]">
-                  4. Unggah Foto Undangan (Opsional)
+                  4. Foto Undangan (Opsional)
                 </h2>
                 <p className="text-xs text-[#756B61]">
-                  Foto otomatis dikompres rapi agar cepat dibuka tamu. Foto sampul juga menjadi thumbnail link share WhatsApp.
+                  Pilih apakah ingin menyertakan foto atau membuat undangan tampil elegan tanpa foto.
                 </p>
               </div>
             </div>
 
-            {uploadError && (
-              <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
-                {uploadError}
-              </div>
-            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <button
+                type="button"
+                onClick={() => setHidePhotos(false)}
+                className={`p-3.5 rounded-xl border text-left transition-colors ${
+                  !hidePhotos
+                    ? 'bg-[#1E1B18] border-[#1E1B18] text-[#FFFDF9]'
+                    : 'bg-[#FAF7F2] border-[#DFD3C1] text-[#3B332C] hover:border-[#B8894A]'
+                }`}
+              >
+                <p className={`font-semibold ${!hidePhotos ? 'text-[#DFBA74]' : 'text-[#1E1B18]'}`}>
+                  Sertakan Foto Mempelai &amp; Galeri
+                </p>
+                <p className={`text-[11px] mt-1 ${!hidePhotos ? 'text-white/80' : 'text-[#756B61]'}`}>
+                  Unggah langsung, tempel link Google Drive, atau kosongkan dulu jika foto dikirim menyusul via WhatsApp.
+                </p>
+              </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
-              {(
-                [
-                  { slot: 'cover' as const, label: 'Foto Sampul Utama', value: coverPhoto, clear: () => setCoverPhoto('') },
-                  { slot: 'groom' as const, label: 'Foto Mempelai Pria', value: groomPhoto, clear: () => setGroomPhoto('') },
-                  { slot: 'bride' as const, label: 'Foto Mempelai Wanita', value: bridePhoto, clear: () => setBridePhoto('') },
-                ]
-              ).map((item) => (
-                <div
-                  key={item.slot}
-                  className="rounded-xl border border-dashed border-[#D6C8B3] bg-[#FAF7F2] p-3.5 flex flex-col items-center justify-center gap-2.5 text-center"
-                >
-                  <p className="font-semibold text-[#4A4138]">{item.label}</p>
-                  {item.value ? (
-                    <div className="relative">
-                      <img
-                        src={item.value}
-                        alt={item.label}
-                        className="w-24 h-28 object-cover rounded-lg border border-[#DFD3C1]"
-                      />
-                      <button
-                        type="button"
-                        onClick={item.clear}
-                        className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center"
-                        title="Hapus foto"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ) : (
-                    <label className="cursor-pointer px-3.5 py-2 rounded-xl bg-white border border-[#DFD3C1] hover:bg-[#F3ECE1] font-semibold text-[#1E1B18] inline-flex items-center gap-1.5">
-                      {uploadingSlot === item.slot ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Mengunggah...
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="w-3.5 h-3.5 text-[#9E7339]" /> Pilih Foto
-                        </>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingSlot !== null}
-                        onChange={(e) => {
-                          handleUploadSinglePhoto(item.slot, e.target.files?.[0]);
-                          e.target.value = '';
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-                  )}
-                </div>
-              ))}
+              <button
+                type="button"
+                onClick={() => setHidePhotos(true)}
+                className={`p-3.5 rounded-xl border text-left transition-colors ${
+                  hidePhotos
+                    ? 'bg-[#1E1B18] border-[#1E1B18] text-[#FFFDF9]'
+                    : 'bg-[#FAF7F2] border-[#DFD3C1] text-[#3B332C] hover:border-[#B8894A]'
+                }`}
+              >
+                <p className={`font-semibold ${hidePhotos ? 'text-[#DFBA74]' : 'text-[#1E1B18]'}`}>
+                  Undangan Tanpa Foto (Mode Tipografi &amp; Monogram)
+                </p>
+                <p className={`text-[11px] mt-1 ${hidePhotos ? 'text-white/80' : 'text-[#756B61]'}`}>
+                  Semua foto wajah &amp; galeri disembunyikan. Tampilan diganti inisial monogram &amp; tipografi elegan.
+                </p>
+              </button>
             </div>
 
-            {/* Gallery Photos */}
-            <div className="space-y-2.5 text-xs pt-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-[#4A4138]">
-                  Foto Galeri Prewedding ({galleryPhotos.length}/8)
-                </span>
-                {galleryPhotos.length < 8 && (
-                  <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-[#FAF3E6] border border-[#E6D6BC] text-[#8E652B] font-semibold inline-flex items-center gap-1.5">
-                    {uploadingSlot === 'gallery' ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Mengunggah...
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-3.5 h-3.5" /> Tambah Foto Galeri
-                      </>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      disabled={uploadingSlot !== null}
-                      onChange={(e) => {
-                        handleUploadGalleryPhotos(e.target.files);
-                        e.target.value = '';
-                      }}
-                      className="hidden"
-                    />
-                  </label>
-                )}
+            {hidePhotos ? (
+              <div className="rounded-xl bg-[#FAF4E8] border border-[#E6D6BC] p-4 text-xs text-[#4A4138] leading-relaxed">
+                <strong>Mode Tanpa Foto aktif:</strong> Anda tidak perlu mengunggah foto apa pun. Template pilihan Anda akan otomatis memakai desain tipografi &amp; monogram inisial mempelai tanpa menampilkan foto wajah maupun bagian galeri.
               </div>
+            ) : (
+              <>
+                {uploadError && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                    {uploadError}
+                  </div>
+                )}
 
-              {galleryPhotos.length > 0 && (
-                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-                  {galleryPhotos.map((url, idx) => (
-                    <div key={`${url}-${idx}`} className="relative aspect-square">
-                      <img
-                        src={url}
-                        alt={`Galeri ${idx + 1}`}
-                        className="w-full h-full object-cover rounded-lg border border-[#DFD3C1]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setGalleryPhotos((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center"
-                      >
-                        <Trash2 className="w-2.5 h-2.5" />
-                      </button>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
+                  {(
+                    [
+                      { slot: 'cover' as const, label: 'Foto Sampul Utama', value: coverPhoto, clear: () => setCoverPhoto('') },
+                      { slot: 'groom' as const, label: 'Foto Mempelai Pria', value: groomPhoto, clear: () => setGroomPhoto('') },
+                      { slot: 'bride' as const, label: 'Foto Mempelai Wanita', value: bridePhoto, clear: () => setBridePhoto('') },
+                    ]
+                  ).map((item) => (
+                    <div
+                      key={item.slot}
+                      className="rounded-xl border border-dashed border-[#D6C8B3] bg-[#FAF7F2] p-3.5 flex flex-col items-center justify-center gap-2.5 text-center"
+                    >
+                      <p className="font-semibold text-[#4A4138]">{item.label}</p>
+                      {item.value ? (
+                        <div className="relative">
+                          <img
+                            src={item.value}
+                            alt={item.label}
+                            className="w-24 h-28 object-cover rounded-lg border border-[#DFD3C1]"
+                          />
+                          <button
+                            type="button"
+                            onClick={item.clear}
+                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center"
+                            title="Hapus foto"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="cursor-pointer px-3.5 py-2 rounded-xl bg-white border border-[#DFD3C1] hover:bg-[#F3ECE1] font-semibold text-[#1E1B18] inline-flex items-center gap-1.5">
+                          {uploadingSlot === item.slot ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Mengunggah...
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-3.5 h-3.5 text-[#9E7339]" /> Pilih Foto
+                            </>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingSlot !== null}
+                            onChange={(e) => {
+                              handleUploadSinglePhoto(item.slot, e.target.files?.[0]);
+                              e.target.value = '';
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
 
-            <label className="block space-y-1.5 text-xs pt-1">
-              <span className="font-semibold text-[#4A4138]">
-                Atau Tempel Link Google Drive Foto (Jika Foto Banyak / Resolusi Tinggi)
-              </span>
-              <input
-                type="url"
-                value={photoDriveLink}
-                onChange={(e) => setPhotoDriveLink(e.target.value)}
-                placeholder="https://drive.google.com/drive/folders/..."
-                className="w-full px-3 py-2.5 rounded-xl border border-[#DFD3C1] bg-white"
-              />
-            </label>
+                {/* Gallery Photos */}
+                <div className="space-y-2.5 text-xs pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#4A4138]">
+                      Foto Galeri Prewedding ({galleryPhotos.length}/8)
+                    </span>
+                    {galleryPhotos.length < 8 && (
+                      <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-[#FAF3E6] border border-[#E6D6BC] text-[#8E652B] font-semibold inline-flex items-center gap-1.5">
+                        {uploadingSlot === 'gallery' ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Mengunggah...
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5" /> Tambah Foto Galeri
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          disabled={uploadingSlot !== null}
+                          onChange={(e) => {
+                            handleUploadGalleryPhotos(e.target.files);
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  {galleryPhotos.length > 0 && (
+                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                      {galleryPhotos.map((url, idx) => (
+                        <div key={`${url}-${idx}`} className="relative aspect-square">
+                          <img
+                            src={url}
+                            alt={`Galeri ${idx + 1}`}
+                            className="w-full h-full object-cover rounded-lg border border-[#DFD3C1]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setGalleryPhotos((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center"
+                          >
+                            <Trash2 className="w-2.5 h-2.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <label className="block space-y-1.5 text-xs pt-1">
+                  <span className="font-semibold text-[#4A4138]">
+                    Atau Tempel Link Google Drive Foto (Jika Foto Banyak / Resolusi Tinggi)
+                  </span>
+                  <input
+                    type="url"
+                    value={photoDriveLink}
+                    onChange={(e) => setPhotoDriveLink(e.target.value)}
+                    placeholder="https://drive.google.com/drive/folders/..."
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DFD3C1] bg-white"
+                  />
+                </label>
+
+                <p className="text-[11px] text-[#756B61] bg-[#FAF7F2] border border-[#EAE1D3] rounded-xl px-3.5 py-2.5">
+                  Jika belum memiliki foto atau dikosongkan tanpa link Drive, undangan akan otomatis tampil rapi tanpa foto terlebih dahulu (tidak memunculkan foto orang lain) dan dapat ditambahkan kapan saja.
+                </p>
+              </>
+            )}
           </section>
 
           {/* SECTION 5: Fitur Tambahan Opsional */}

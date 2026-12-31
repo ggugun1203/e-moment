@@ -465,7 +465,7 @@ service cloud.firestore {
 
     function isValidOrderCore(data) {
       return data.keys().hasAll(['id', 'orderNumber', 'channel', 'packageName', 'buyerWhatsapp', 'templateId', 'templateName', 'groomName', 'groomFullName', 'brideName', 'brideFullName', 'weddingDateIso', 'ceremonyDate', 'ceremonyTime', 'ceremonyVenue', 'ceremonyAddress', 'giftAccounts', 'loveStory', 'galleryPhotos', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'orderNumber', 'channel', 'packageName', 'buyerWhatsapp', 'buyerEmail', 'templateId', 'templateName', 'desiredSlug', 'groomName', 'groomFullName', 'groomFather', 'groomMother', 'groomInstagram', 'brideName', 'brideFullName', 'brideFather', 'brideMother', 'brideInstagram', 'weddingDateIso', 'ceremonyDate', 'ceremonyTime', 'ceremonyVenue', 'ceremonyAddress', 'receptionDate', 'receptionTime', 'receptionVenue', 'receptionAddress', 'mapsUrl', 'openingQuote', 'musicRequest', 'giftAccounts', 'loveStory', 'coverPhoto', 'groomPhoto', 'bridePhoto', 'galleryPhotos', 'photoDriveLink', 'notes', 'status', 'adminNote', 'linkedInvitationId', 'linkedSlug', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'orderNumber', 'channel', 'packageName', 'buyerWhatsapp', 'buyerEmail', 'templateId', 'templateName', 'desiredSlug', 'groomName', 'groomFullName', 'groomFather', 'groomMother', 'groomInstagram', 'brideName', 'brideFullName', 'brideFather', 'brideMother', 'brideInstagram', 'weddingDateIso', 'ceremonyDate', 'ceremonyTime', 'ceremonyVenue', 'ceremonyAddress', 'receptionDate', 'receptionTime', 'receptionVenue', 'receptionAddress', 'mapsUrl', 'openingQuote', 'musicRequest', 'giftAccounts', 'loveStory', 'hidePhotos', 'coverPhoto', 'groomPhoto', 'bridePhoto', 'galleryPhotos', 'photoDriveLink', 'notes', 'status', 'adminNote', 'linkedInvitationId', 'linkedSlug', 'createdAt', 'updatedAt'])
         && isValidId(data.id)
         && data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 80
         && data.channel in ['shopee', 'tokopedia', 'whatsapp', 'other']
@@ -493,6 +493,7 @@ service cloud.firestore {
         && (!('desiredSlug' in data) || (data.desiredSlug is string && data.desiredSlug.size() <= 80))
         && (!('mapsUrl' in data) || (data.mapsUrl is string && data.mapsUrl.size() <= 600))
         && (!('openingQuote' in data) || (data.openingQuote is string && data.openingQuote.size() <= 800))
+        && (!('hidePhotos' in data) || data.hidePhotos is bool)
         && (!('coverPhoto' in data) || (data.coverPhoto is string && data.coverPhoto.size() <= 600))
         && (!('groomPhoto' in data) || (data.groomPhoto is string && data.groomPhoto.size() <= 600))
         && (!('bridePhoto' in data) || (data.bridePhoto is string && data.bridePhoto.size() <= 600))

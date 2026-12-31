@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { InvitationDoc, SectionType, TemplateConfig, WishDoc } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import { revealElementWithBatch } from '../../lib/useElementRevealObserver';
 import { SafeImage } from './TemplateOrnaments';
 import { useInvitationShare } from './useInvitationShare';
@@ -336,11 +336,13 @@ export const FullBleedModernSplash: React.FC<
   const displayFont =
     ov.displayFont || template.typography.displayFont || '"Cormorant Garamond", Georgia, serif';
   const bodyFont = ov.bodyFont || template.typography.bodyFont || '"Plus Jakarta Sans", sans-serif';
-  const coverPhoto =
-    c.coverPhoto ||
-    ov.backgroundImage ||
-    template.background.imageUrl ||
-    GENERATED_ASSETS.luminaCoverFullbleed;
+  const hidePhotos = Boolean(c.hidePhotos);
+  const coverPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto ||
+      ov.backgroundImage ||
+      template.background.imageUrl ||
+      GENERATED_ASSETS.luminaCoverFullbleed;
   const weddingDate = useMemo(
     () => parseDateSafe(c.weddingDateIso || c.ceremonyDate),
     [c.weddingDateIso, c.ceremonyDate]
@@ -353,20 +355,44 @@ export const FullBleedModernSplash: React.FC<
       className={`relative w-full ${viewportClass} overflow-hidden flex flex-col justify-between text-[#F7F5F0]`}
       style={{ backgroundColor: bg, fontFamily: bodyFont }}
     >
-      {/* Full-bleed edge-to-edge editorial photograph */}
-      <SafeImage
-        src={coverPhoto}
-        alt={`${c.groomName} & ${c.brideName}`}
-        eager
-        className="absolute inset-0 w-full h-full object-cover object-center lm-ken-burns-in"
-      />
+      {/* Full-bleed edge-to-edge editorial photograph or architectural dark monogram */}
+      {coverPhoto ? (
+        <SafeImage
+          src={coverPhoto}
+          alt={`${c.groomName} & ${c.brideName}`}
+          eager
+          className="absolute inset-0 w-full h-full object-cover object-center lm-ken-burns-in"
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none flex items-center justify-center"
+          style={{
+            background: `radial-gradient(circle at 50% 40%, ${accent}22 0%, rgba(15,16,19,0.98) 65%)`,
+          }}
+        >
+          <div
+            className="w-40 h-40 rounded-full border flex flex-col items-center justify-center backdrop-blur-md"
+            style={{ borderColor: `${accent}55`, backgroundColor: 'rgba(255,255,255,0.03)' }}
+          >
+            <span className="text-[9px] tracking-[0.26em] uppercase" style={{ color: `${accent}BB` }}>
+              Wedding
+            </span>
+            <p className="text-4xl font-medium tracking-wider mt-1 text-white" style={{ fontFamily: displayFont }}>
+              {(c.groomName || 'R').charAt(0)} <span className="italic" style={{ color: accent }}>&amp;</span>{' '}
+              {(c.brideName || 'S').charAt(0)}
+            </p>
+          </div>
+        </div>
+      )}
       {/* Layered cinematic gradients keeping photo radiant while ensuring crisp text contrast */}
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
         style={{
-          background:
-            'linear-gradient(180deg, rgba(12,13,16,0.48) 0%, rgba(12,13,16,0.08) 38%, rgba(12,13,16,0.62) 72%, rgba(12,13,16,0.92) 100%)',
+          background: coverPhoto
+            ? 'linear-gradient(180deg, rgba(12,13,16,0.48) 0%, rgba(12,13,16,0.08) 38%, rgba(12,13,16,0.62) 72%, rgba(12,13,16,0.92) 100%)'
+            : 'linear-gradient(180deg, rgba(12,13,16,0.22) 0%, rgba(12,13,16,0.08) 45%, rgba(12,13,16,0.75) 100%)',
         }}
       />
 
@@ -494,21 +520,13 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
 
   // Interactive event tab switcher
   const [eventTab, setEventTab] = useState<'ceremony' | 'reception'>('ceremony');
+  const hidePhotos = Boolean(c.hidePhotos);
 
   // Gallery horizontal snap carousel & lightbox
   const galleryItems = useMemo(() => {
-    const userPhotos = (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
-    if (userPhotos.length >= 4) return userPhotos.slice(0, 8);
-    return Array.from(
-      new Set([
-        ...userPhotos,
-        c.coverPhoto || GENERATED_ASSETS.luminaCoverFullbleed,
-        GENERATED_ASSETS.luminaVenueFullbleed,
-        GENERATED_ASSETS.luminaQuoteBackdrop,
-        GENERATED_ASSETS.luminaClosingFullbleed,
-      ])
-    ).filter(Boolean);
-  }, [c.galleryPhotos, c.coverPhoto]);
+    if (hidePhotos) return [];
+    return (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim())).slice(0, 8);
+  }, [hidePhotos, c.galleryPhotos]);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const [stripIdx, setStripIdx] = useState(0);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -623,38 +641,29 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const heroPhoto =
-    c.coverPhoto || ov.backgroundImage || GENERATED_ASSETS.luminaCoverFullbleed;
-  const quotePhoto = GENERATED_ASSETS.luminaQuoteBackdrop;
-  const venuePhoto = ov.backgroundImage || GENERATED_ASSETS.luminaVenueFullbleed;
-  const closingPhoto = GENERATED_ASSETS.luminaClosingFullbleed;
+  const heroPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto || ov.backgroundImage || GENERATED_ASSETS.luminaCoverFullbleed;
+  const quotePhoto = hidePhotos ? '' : GENERATED_ASSETS.luminaQuoteBackdrop;
+  const venuePhoto = hidePhotos ? '' : ov.backgroundImage || GENERATED_ASSETS.luminaVenueFullbleed;
+  const closingPhoto = hidePhotos ? '' : GENERATED_ASSETS.luminaClosingFullbleed;
+
+  const portraits = resolveCouplePortraits(c, {
+    heroVariant: 'fullbleed-modern',
+    isDark: template.theme.isDark,
+  });
+  const groomParentText = formatParentLine('Putra', c.groomFather, c.groomMother);
+  const brideParentText = formatParentLine('Putri', c.brideFather, c.brideMother);
+  const hasReception =
+    hasSection('reception') &&
+    Boolean(c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim());
+  const activeEventTab: 'ceremony' | 'reception' =
+    hasReception && (!hasSection('ceremony') || eventTab === 'reception') ? 'reception' : 'ceremony';
 
   const groomIg = parseInstagram(c.groomInstagram);
   const brideIg = parseInstagram(c.brideInstagram);
 
-  const storyItems =
-    c.loveStory && c.loveStory.length > 0
-      ? c.loveStory
-      : [
-          {
-            id: 'ls1',
-            year: '2021',
-            title: 'Satu Ruangan, Satu Senyuman',
-            description: 'Berawal dari sapaan singkat di sore yang tenang, kami mulai berbagi banyak cerita.',
-          },
-          {
-            id: 'ls2',
-            year: '2023',
-            title: 'Bertumbuh dalam Ritme yang Sama',
-            description: 'Melewati perjalanan jauh dan hari-hari sederhana yang mengajarkan arti saling menjaga.',
-          },
-          {
-            id: 'ls3',
-            year: '2026',
-            title: 'Langkah Baru Bersama',
-            description: 'Kini kami siap merangkai masa depan dengan doa restu keluarga dan sahabat terkasih.',
-          },
-        ];
+  const storyItems = c.loveStory || [];
 
   const pad = (n: number) => String(n).padStart(2, '0');
   const gcalUrl = buildGoogleCalendarUrl(
@@ -701,18 +710,39 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
           data-lm-sec="home"
           className={`relative w-full ${heroViewport} overflow-hidden flex flex-col justify-between`}
         >
-          <SafeImage
-            src={heroPhoto}
-            alt={`${c.groomName} & ${c.brideName}`}
-            eager
-            className="absolute inset-0 w-full h-full object-cover object-center lm-ken-burns-in"
-          />
+          {heroPhoto ? (
+            <SafeImage
+              src={heroPhoto}
+              alt={`${c.groomName} & ${c.brideName}`}
+              eager
+              className="absolute inset-0 w-full h-full object-cover object-center lm-ken-burns-in"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none flex items-center justify-center"
+              style={{
+                background: `radial-gradient(circle at 50% 42%, ${accent}24 0%, ${bg} 68%)`,
+              }}
+            >
+              <div
+                className="w-44 h-44 rounded-full border flex flex-col items-center justify-center"
+                style={{ borderColor: `${accent}55`, backgroundColor: 'rgba(255,255,255,0.03)' }}
+              >
+                <p className="text-4xl font-medium tracking-wider text-white" style={{ fontFamily: displayFont }}>
+                  {(c.groomName || 'R').charAt(0)} <span className="italic" style={{ color: accent }}>&amp;</span>{' '}
+                  {(c.brideName || 'S').charAt(0)}
+                </p>
+              </div>
+            </div>
+          )}
           <div
             aria-hidden="true"
             className="absolute inset-0 pointer-events-none"
             style={{
-              background:
-                'linear-gradient(180deg, rgba(12,13,16,0.45) 0%, rgba(12,13,16,0.06) 40%, rgba(12,13,16,0.55) 74%, rgba(15,16,19,0.96) 100%)',
+              background: heroPhoto
+                ? 'linear-gradient(180deg, rgba(12,13,16,0.45) 0%, rgba(12,13,16,0.06) 40%, rgba(12,13,16,0.55) 74%, rgba(15,16,19,0.96) 100%)'
+                : 'linear-gradient(180deg, rgba(12,13,16,0.16) 0%, rgba(15,16,19,0.72) 100%)',
             }}
           />
 
@@ -777,35 +807,42 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         </div>
 
         {/* 2. FULL-BLEED ATMOSPHERIC QUOTE VEIL */}
-        {hasSection('couple_intro') && (
+        {hasSection('couple_intro') && Boolean(c.openingQuote?.trim() || c.invitationHeadline?.trim()) && (
           <section className="relative overflow-hidden py-24 px-7 text-center">
-            <SafeImage
-              src={quotePhoto}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover object-center opacity-55 lm-ken-burns-out"
-            />
+            {quotePhoto && (
+              <SafeImage
+                src={quotePhoto}
+                alt=""
+                className="absolute inset-0 w-full h-full object-cover object-center opacity-55 lm-ken-burns-out"
+              />
+            )}
             <div
               aria-hidden="true"
               className="absolute inset-0 pointer-events-none"
               style={{
-                background:
-                  'linear-gradient(180deg, rgba(15,16,19,0.92) 0%, rgba(15,16,19,0.52) 50%, rgba(15,16,19,0.94) 100%)',
+                background: quotePhoto
+                  ? 'linear-gradient(180deg, rgba(15,16,19,0.92) 0%, rgba(15,16,19,0.52) 50%, rgba(15,16,19,0.94) 100%)'
+                  : `radial-gradient(circle at 50% 50%, ${accent}14 0%, ${bg} 72%)`,
               }}
             />
             <div className="relative z-10 max-w-sm mx-auto space-y-5">
               <div className="w-10 h-px mx-auto lm-reveal lm-reveal-draw-x" style={{ backgroundColor: accent }} />
-              <blockquote
-                className="text-2xl sm:text-[26px] italic leading-[1.45] text-white lm-reveal lm-reveal-scale lm-delay-1"
-                style={{ fontFamily: displayFont }}
-              >
-                “{c.openingQuote}”
-              </blockquote>
-              {c.openingQuoteSource && (
+              {c.openingQuote?.trim() && (
+                <blockquote
+                  className="text-2xl sm:text-[26px] italic leading-[1.45] text-white lm-reveal lm-reveal-scale lm-delay-1"
+                  style={{ fontFamily: displayFont }}
+                >
+                  “{c.openingQuote}”
+                </blockquote>
+              )}
+              {c.openingQuote?.trim() && c.openingQuoteSource && (
                 <p className="text-xs tracking-[0.1em] lm-reveal lm-reveal-down lm-delay-2" style={{ color: accent }}>
                   {c.openingQuoteSource}
                 </p>
               )}
-              <p className="text-xs leading-[1.85] text-white/75 pt-2 lm-reveal lm-reveal-up lm-delay-3">{c.invitationHeadline}</p>
+              {c.invitationHeadline?.trim() && (
+                <p className="text-xs leading-[1.85] text-white/75 pt-2 lm-reveal lm-reveal-up lm-delay-3">{c.invitationHeadline}</p>
+              )}
             </div>
           </section>
         )}
@@ -825,44 +862,86 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
               </h2>
             </div>
 
-            {/* Groom Full-Bleed Portrait Poster */}
-            <article className="relative aspect-[4/5] w-full overflow-hidden rounded-[14px] lm-reveal lm-reveal-clip group">
-              <SafeImage
-                src={
-                  resolveCouplePortraits(c, { heroVariant: 'fullbleed-modern', isDark: template.theme.isDark }).groomPhoto
-                }
-                alt={c.groomFullName || c.groomName}
-                className="w-full h-full object-cover object-top transition-transform duration-1000 ease-out group-hover:scale-105"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(12,13,16,0.06) 35%, rgba(12,13,16,0.88) 100%)',
-                }}
-              />
-              <div className="absolute inset-x-0 bottom-0 p-6 flex items-end justify-between gap-4">
-                <div className="space-y-1 text-left">
-                  <p className="text-[11px] tracking-[0.16em]" style={{ color: accent }}>
-                    Mempelai Pria
-                  </p>
-                  <h3
-                    className="text-3xl font-medium text-white leading-tight"
-                    style={{ fontFamily: displayFont }}
+            {/* Groom Poster or Sleek Typographic Card */}
+            {portraits.groomPhoto?.trim() ? (
+              <article className="relative aspect-[4/5] w-full overflow-hidden rounded-[14px] lm-reveal lm-reveal-clip group">
+                <SafeImage
+                  src={portraits.groomPhoto}
+                  alt={c.groomFullName || c.groomName}
+                  className="w-full h-full object-cover object-top transition-transform duration-1000 ease-out group-hover:scale-105"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(12,13,16,0.06) 35%, rgba(12,13,16,0.88) 100%)',
+                  }}
+                />
+                <div className="absolute inset-x-0 bottom-0 p-6 flex items-end justify-between gap-4">
+                  <div className="space-y-1 text-left">
+                    <p className="text-[11px] tracking-[0.16em]" style={{ color: accent }}>
+                      Mempelai Pria
+                    </p>
+                    <h3
+                      className="text-3xl font-medium text-white leading-tight"
+                      style={{ fontFamily: displayFont }}
+                    >
+                      {c.groomFullName || c.groomName}
+                    </h3>
+                    {c.groomBio && (
+                      <p className="text-[11px] italic text-white/85 leading-relaxed">
+                        {c.groomBio}
+                      </p>
+                    )}
+                    {hasSection('parents') && groomParentText && (
+                      <p className="text-xs text-white/75 leading-relaxed">
+                        {groomParentText}
+                      </p>
+                    )}
+                  </div>
+                  {groomIg && (
+                    <a
+                      href={groomIg.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Instagram ${groomIg.handle}`}
+                      className="shrink-0 w-10 h-10 rounded-full backdrop-blur-md border border-white/25 bg-white/10 text-white flex items-center justify-center transition-transform hover:scale-105"
+                    >
+                      <Instagram className="w-4 h-4" />
+                    </a>
+                  )}
+                </div>
+              </article>
+            ) : (
+              <article
+                className="relative w-full rounded-[14px] border border-white/15 p-6 flex items-center justify-between gap-4 lm-reveal lm-reveal-left"
+                style={{ backgroundColor: surface }}
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <div
+                    className="w-16 h-16 rounded-full border shrink-0 flex items-center justify-center text-2xl font-medium"
+                    style={{ borderColor: `${accent}88`, color: accent, fontFamily: displayFont }}
                   >
-                    {c.groomFullName || c.groomName}
-                  </h3>
-                  {c.groomBio && (
-                    <p className="text-[11px] italic text-white/85 leading-relaxed">
-                      {c.groomBio}
+                    {(c.groomName || 'P').charAt(0).toUpperCase()}
+                  </div>
+                  <div className="space-y-1 text-left min-w-0">
+                    <p className="text-[11px] tracking-[0.16em]" style={{ color: accent }}>
+                      Mempelai Pria
                     </p>
-                  )}
-                  {hasSection('parents') && (
-                    <p className="text-xs text-white/75 leading-relaxed">
-                      Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
-                    </p>
-                  )}
+                    <h3
+                      className="text-2xl sm:text-3xl font-medium text-white leading-tight"
+                      style={{ fontFamily: displayFont }}
+                    >
+                      {c.groomFullName || c.groomName}
+                    </h3>
+                    {c.groomBio && (
+                      <p className="text-[11px] italic text-white/85 leading-relaxed">{c.groomBio}</p>
+                    )}
+                    {hasSection('parents') && groomParentText && (
+                      <p className="text-xs text-white/75 leading-relaxed">{groomParentText}</p>
+                    )}
+                  </div>
                 </div>
                 {groomIg && (
                   <a
@@ -870,52 +949,94 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Instagram ${groomIg.handle}`}
-                    className="shrink-0 w-10 h-10 rounded-full backdrop-blur-md border border-white/25 bg-white/10 text-white flex items-center justify-center transition-transform hover:scale-105"
+                    className="shrink-0 w-10 h-10 rounded-full border border-white/25 bg-white/10 text-white flex items-center justify-center transition-transform hover:scale-105"
                   >
                     <Instagram className="w-4 h-4" />
                   </a>
                 )}
-              </div>
-            </article>
+              </article>
+            )}
 
-            {/* Bride Full-Bleed Portrait Poster */}
-            <article className="relative aspect-[4/5] w-full overflow-hidden rounded-[14px] lm-reveal lm-reveal-clip group">
-              <SafeImage
-                src={
-                  resolveCouplePortraits(c, { heroVariant: 'fullbleed-modern', isDark: template.theme.isDark }).bridePhoto
-                }
-                alt={c.brideFullName || c.brideName}
-                className="w-full h-full object-cover object-top transition-transform duration-1000 ease-out group-hover:scale-105"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(12,13,16,0.06) 35%, rgba(12,13,16,0.88) 100%)',
-                }}
-              />
-              <div className="absolute inset-x-0 bottom-0 p-6 flex items-end justify-between gap-4">
-                <div className="space-y-1 text-left">
-                  <p className="text-[11px] tracking-[0.16em]" style={{ color: accent }}>
-                    Mempelai Wanita
-                  </p>
-                  <h3
-                    className="text-3xl font-medium text-white leading-tight"
-                    style={{ fontFamily: displayFont }}
+            {/* Bride Poster or Sleek Typographic Card */}
+            {portraits.bridePhoto?.trim() ? (
+              <article className="relative aspect-[4/5] w-full overflow-hidden rounded-[14px] lm-reveal lm-reveal-clip group">
+                <SafeImage
+                  src={portraits.bridePhoto}
+                  alt={c.brideFullName || c.brideName}
+                  className="w-full h-full object-cover object-top transition-transform duration-1000 ease-out group-hover:scale-105"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(12,13,16,0.06) 35%, rgba(12,13,16,0.88) 100%)',
+                  }}
+                />
+                <div className="absolute inset-x-0 bottom-0 p-6 flex items-end justify-between gap-4">
+                  <div className="space-y-1 text-left">
+                    <p className="text-[11px] tracking-[0.16em]" style={{ color: accent }}>
+                      Mempelai Wanita
+                    </p>
+                    <h3
+                      className="text-3xl font-medium text-white leading-tight"
+                      style={{ fontFamily: displayFont }}
+                    >
+                      {c.brideFullName || c.brideName}
+                    </h3>
+                    {c.brideBio && (
+                      <p className="text-[11px] italic text-white/85 leading-relaxed">
+                        {c.brideBio}
+                      </p>
+                    )}
+                    {hasSection('parents') && brideParentText && (
+                      <p className="text-xs text-white/75 leading-relaxed">
+                        {brideParentText}
+                      </p>
+                    )}
+                  </div>
+                  {brideIg && (
+                    <a
+                      href={brideIg.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Instagram ${brideIg.handle}`}
+                      className="shrink-0 w-10 h-10 rounded-full backdrop-blur-md border border-white/25 bg-white/10 text-white flex items-center justify-center transition-transform hover:scale-105"
+                    >
+                      <Instagram className="w-4 h-4" />
+                    </a>
+                  )}
+                </div>
+              </article>
+            ) : (
+              <article
+                className="relative w-full rounded-[14px] border border-white/15 p-6 flex items-center justify-between gap-4 lm-reveal lm-reveal-right"
+                style={{ backgroundColor: surface }}
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <div
+                    className="w-16 h-16 rounded-full border shrink-0 flex items-center justify-center text-2xl font-medium"
+                    style={{ borderColor: `${accent}88`, color: accent, fontFamily: displayFont }}
                   >
-                    {c.brideFullName || c.brideName}
-                  </h3>
-                  {c.brideBio && (
-                    <p className="text-[11px] italic text-white/85 leading-relaxed">
-                      {c.brideBio}
+                    {(c.brideName || 'W').charAt(0).toUpperCase()}
+                  </div>
+                  <div className="space-y-1 text-left min-w-0">
+                    <p className="text-[11px] tracking-[0.16em]" style={{ color: accent }}>
+                      Mempelai Wanita
                     </p>
-                  )}
-                  {hasSection('parents') && (
-                    <p className="text-xs text-white/75 leading-relaxed">
-                      Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
-                    </p>
-                  )}
+                    <h3
+                      className="text-2xl sm:text-3xl font-medium text-white leading-tight"
+                      style={{ fontFamily: displayFont }}
+                    >
+                      {c.brideFullName || c.brideName}
+                    </h3>
+                    {c.brideBio && (
+                      <p className="text-[11px] italic text-white/85 leading-relaxed">{c.brideBio}</p>
+                    )}
+                    {hasSection('parents') && brideParentText && (
+                      <p className="text-xs text-white/75 leading-relaxed">{brideParentText}</p>
+                    )}
+                  </div>
                 </div>
                 {brideIg && (
                   <a
@@ -923,13 +1044,13 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Instagram ${brideIg.handle}`}
-                    className="shrink-0 w-10 h-10 rounded-full backdrop-blur-md border border-white/25 bg-white/10 text-white flex items-center justify-center transition-transform hover:scale-105"
+                    className="shrink-0 w-10 h-10 rounded-full border border-white/25 bg-white/10 text-white flex items-center justify-center transition-transform hover:scale-105"
                   >
                     <Instagram className="w-4 h-4" />
                   </a>
                 )}
-              </div>
-            </article>
+              </article>
+            )}
           </section>
         )}
 
@@ -1061,19 +1182,22 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         )}
 
         {/* 5. FULL-BLEED GLASS VENUE & INTERACTIVE SCHEDULE SWITCHER */}
-        {(hasSection('ceremony') || hasSection('reception')) && (
+        {(hasSection('ceremony') || hasReception) && (
           <section data-lm-sec="events" className="relative overflow-hidden py-16 px-5">
-            <SafeImage
-              src={venuePhoto}
-              alt={c.ceremonyVenue || 'Lokasi Pernikahan'}
-              className="absolute inset-0 w-full h-full object-cover object-center lm-ken-burns-in"
-            />
+            {venuePhoto && (
+              <SafeImage
+                src={venuePhoto}
+                alt={c.ceremonyVenue || 'Lokasi Pernikahan'}
+                className="absolute inset-0 w-full h-full object-cover object-center lm-ken-burns-in"
+              />
+            )}
             <div
               aria-hidden="true"
               className="absolute inset-0 pointer-events-none"
               style={{
-                background:
-                  'linear-gradient(180deg, rgba(15,16,19,0.88) 0%, rgba(15,16,19,0.56) 45%, rgba(15,16,19,0.92) 100%)',
+                background: venuePhoto
+                  ? 'linear-gradient(180deg, rgba(15,16,19,0.88) 0%, rgba(15,16,19,0.56) 45%, rgba(15,16,19,0.92) 100%)'
+                  : `linear-gradient(180deg, ${bg} 0%, ${surface} 50%, ${bg} 100%)`,
               }}
             />
 
@@ -1090,72 +1214,82 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
                 </h2>
               </div>
 
-              {/* Clean segmented tab control */}
-              <div className="flex items-center p-1 rounded-full backdrop-blur-md bg-white/10 border border-white/15 max-w-[280px] mx-auto lm-reveal lm-reveal-scale lm-delay-1">
-                <button
-                  type="button"
-                  onClick={() => setEventTab('ceremony')}
-                  className="flex-1 min-h-[38px] rounded-full text-xs font-medium transition-all duration-300 cursor-pointer"
-                  style={
-                    eventTab === 'ceremony'
-                      ? { backgroundColor: accent, color: '#0F1013' }
-                      : { color: '#FFFFFF' }
-                  }
-                >
-                  {c.ceremonyTitle || 'Akad Nikah'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEventTab('reception')}
-                  className="flex-1 min-h-[38px] rounded-full text-xs font-medium transition-all duration-300 cursor-pointer"
-                  style={
-                    eventTab === 'reception'
-                      ? { backgroundColor: accent, color: '#0F1013' }
-                      : { color: '#FFFFFF' }
-                  }
-                >
-                  {c.receptionTitle || 'Resepsi'}
-                </button>
-              </div>
+              {/* Clean segmented tab control (only if both ceremony and reception are active) */}
+              {hasSection('ceremony') && hasReception && (
+                <div className="flex items-center p-1 rounded-full backdrop-blur-md bg-white/10 border border-white/15 max-w-[280px] mx-auto lm-reveal lm-reveal-scale lm-delay-1">
+                  <button
+                    type="button"
+                    onClick={() => setEventTab('ceremony')}
+                    className="flex-1 min-h-[38px] rounded-full text-xs font-medium transition-all duration-300 cursor-pointer"
+                    style={
+                      activeEventTab === 'ceremony'
+                        ? { backgroundColor: accent, color: '#0F1013' }
+                        : { color: '#FFFFFF' }
+                    }
+                  >
+                    {c.ceremonyTitle || 'Akad Nikah'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEventTab('reception')}
+                    className="flex-1 min-h-[38px] rounded-full text-xs font-medium transition-all duration-300 cursor-pointer"
+                    style={
+                      activeEventTab === 'reception'
+                        ? { backgroundColor: accent, color: '#0F1013' }
+                        : { color: '#FFFFFF' }
+                    }
+                  >
+                    {c.receptionTitle || 'Resepsi'}
+                  </button>
+                </div>
+              )}
 
               {/* Frosted glass venue detail panel */}
               <div className="lm-reveal lm-reveal-tilt lm-delay-2">
                 <div
-                  key={eventTab}
+                  key={activeEventTab}
                   className="p-7 rounded-2xl backdrop-blur-lg border border-white/18 text-center space-y-3 lm-fade-panel"
                   style={{ backgroundColor: 'rgba(15,16,19,0.58)' }}
                 >
-                  <p className="text-xs tracking-[0.14em] tabular-nums" style={{ color: accent }}>
-                    {eventTab === 'ceremony'
-                      ? c.ceremonyTime || '08.00 WIB'
-                      : c.receptionTime || '11.00 WIB'}
-                  </p>
+                  {(activeEventTab === 'ceremony' ? c.ceremonyTime : c.receptionTime)?.trim() && (
+                    <p className="text-xs tracking-[0.14em] tabular-nums" style={{ color: accent }}>
+                      {activeEventTab === 'ceremony' ? c.ceremonyTime : c.receptionTime}
+                    </p>
+                  )}
                   <h3
                     className="text-2xl font-medium text-white"
                     style={{ fontFamily: displayFont }}
                   >
-                    {eventTab === 'ceremony'
+                    {activeEventTab === 'ceremony'
                       ? c.ceremonyTitle || 'Akad Nikah'
                       : c.receptionTitle || 'Resepsi Pernikahan'}
                   </h3>
                   <p className="text-xs text-white/90">
                     {formatLongDateId(
-                      eventTab === 'ceremony'
+                      activeEventTab === 'ceremony'
                         ? c.ceremonyDate
                         : c.receptionDate || c.ceremonyDate
                     )}
                   </p>
                   <div className="w-10 h-px mx-auto bg-white/20" />
-                  <p className="text-sm font-medium text-white">
-                    {eventTab === 'ceremony'
-                      ? c.ceremonyVenue
-                      : c.receptionVenue || c.ceremonyVenue}
-                  </p>
-                  <p className="text-xs leading-relaxed text-white/75 max-w-xs mx-auto">
-                    {eventTab === 'ceremony'
-                      ? c.ceremonyAddress
-                      : c.receptionAddress || c.ceremonyAddress}
-                  </p>
+                  {(activeEventTab === 'ceremony'
+                    ? c.ceremonyVenue
+                    : c.receptionVenue || c.ceremonyVenue) && (
+                    <p className="text-sm font-medium text-white">
+                      {activeEventTab === 'ceremony'
+                        ? c.ceremonyVenue
+                        : c.receptionVenue || c.ceremonyVenue}
+                    </p>
+                  )}
+                  {(activeEventTab === 'ceremony'
+                    ? c.ceremonyAddress
+                    : c.receptionAddress || c.ceremonyAddress) && (
+                    <p className="text-xs leading-relaxed text-white/75 max-w-xs mx-auto">
+                      {activeEventTab === 'ceremony'
+                        ? c.ceremonyAddress
+                        : c.receptionAddress || c.ceremonyAddress}
+                    </p>
+                  )}
 
                   {(hasSection('maps') || hasSection('location')) && mapsLink && (
                     <div className="pt-3">
@@ -1179,7 +1313,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         )}
 
         {/* 6. EDITORIAL CHAPTER LOVE STORY */}
-        {hasSection('love_story') && (
+        {hasSection('love_story') && storyItems.length > 0 && (
           <section className="px-6 py-16 space-y-10">
             <div className="text-left space-y-1 lm-reveal lm-reveal-left">
               <p className="text-[11px] tracking-[0.2em]" style={{ color: accent }}>
@@ -1226,7 +1360,7 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         )}
 
         {/* 7. MODERN HORIZONTAL SNAP LOOKBOOK GALLERY */}
-        {hasSection('gallery') && (
+        {hasSection('gallery') && galleryItems.length > 0 && (
           <section data-lm-sec="gallery" className="py-14 space-y-5">
             <div className="px-6 flex items-end justify-between gap-3 lm-reveal lm-reveal-down">
               <div>
@@ -1659,21 +1793,26 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
         {/* 11. FULL-BLEED BLUE-HOUR CLOSING SILHOUETTE */}
         {hasSection('closing') && (
           <section className="relative overflow-hidden py-24 px-7 text-center">
-            <SafeImage
-              src={closingPhoto}
-              alt={`${c.groomName} & ${c.brideName}`}
-              className="absolute inset-0 w-full h-full object-cover object-center lm-ken-burns-out"
-            />
+            {closingPhoto && (
+              <SafeImage
+                src={closingPhoto}
+                alt={`${c.groomName} & ${c.brideName}`}
+                className="absolute inset-0 w-full h-full object-cover object-center lm-ken-burns-out"
+              />
+            )}
             <div
               aria-hidden="true"
               className="absolute inset-0 pointer-events-none"
               style={{
-                background:
-                  'linear-gradient(180deg, rgba(15,16,19,0.92) 0%, rgba(15,16,19,0.45) 45%, rgba(15,16,19,0.92) 100%)',
+                background: closingPhoto
+                  ? 'linear-gradient(180deg, rgba(15,16,19,0.92) 0%, rgba(15,16,19,0.45) 45%, rgba(15,16,19,0.92) 100%)'
+                  : `radial-gradient(circle at 50% 45%, ${accent}16 0%, ${bg} 72%)`,
               }}
             />
             <div className="relative z-10 max-w-xs mx-auto space-y-4">
-              <p className="text-xs leading-[1.85] text-white/85 lm-reveal lm-reveal-up">{c.closingMessage}</p>
+              {c.closingMessage?.trim() && (
+                <p className="text-xs leading-[1.85] text-white/85 lm-reveal lm-reveal-up">{c.closingMessage}</p>
+              )}
               <div className="w-10 h-px mx-auto lm-reveal lm-reveal-draw-x lm-delay-1" style={{ backgroundColor: accent }} />
               <p className="text-[11px] tracking-[0.2em] lm-reveal lm-reveal-down lm-delay-2" style={{ color: accent }}>
                 {c.closingSignature || 'Sampai Jumpa'}
@@ -1701,12 +1840,14 @@ export const FullBleedModernExperience: React.FC<FullBleedModernProps> = ({
           style={{ backgroundColor: 'rgba(18,20,24,0.82)' }}
         >
           {[
-            { id: 'home', icon: Home, label: 'Beranda' },
-            { id: 'couple', icon: Heart, label: 'Mempelai' },
-            { id: 'events', icon: Calendar, label: 'Acara' },
-            { id: 'gallery', icon: ImageIcon, label: 'Galeri' },
-            { id: 'wishes', icon: MessageCircle, label: 'Ucapan' },
-          ].map(({ id, icon: Icon, label }) => {
+            { id: 'home', icon: Home, label: 'Beranda', show: true },
+            { id: 'couple', icon: Heart, label: 'Mempelai', show: hasSection('profiles') },
+            { id: 'events', icon: Calendar, label: 'Acara', show: hasSection('ceremony') || hasReception },
+            { id: 'gallery', icon: ImageIcon, label: 'Galeri', show: hasSection('gallery') && galleryItems.length > 0 },
+            { id: 'wishes', icon: MessageCircle, label: 'Ucapan', show: hasSection('guestbook') || hasSection('rsvp') },
+          ]
+            .filter((item) => item.show)
+            .map(({ id, icon: Icon, label }) => {
             const isActive = activeSec === id;
             return (
               <button

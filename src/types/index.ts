@@ -211,6 +211,7 @@ export interface InvitationContent {
   mapsQuery: string;
   mapsUrl: string;
   coverPhoto: string;
+  hidePhotos?: boolean;
   galleryPhotos: string[];
   loveStory: LoveStoryItem[];
   storyPhotoMode?: StoryPhotoMode;
@@ -950,6 +951,7 @@ export interface OrderSubmissionDoc {
   musicRequest?: string;
   giftAccounts: OrderSubmissionGiftAccount[];
   loveStory: OrderSubmissionStoryItem[];
+  hidePhotos?: boolean;
   coverPhoto?: string;
   groomPhoto?: string;
   bridePhoto?: string;

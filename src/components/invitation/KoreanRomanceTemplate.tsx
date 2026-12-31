@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { InvitationDoc, SectionType, TemplateConfig, WishDoc } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import { revealElementWithBatch } from '../../lib/useElementRevealObserver';
 import { FallingPetalsOverlay, SafeImage } from './TemplateOrnaments';
 import { useInvitationShare } from './useInvitationShare';
@@ -400,12 +400,15 @@ export const KoreanRomanceSplash: React.FC<
     ov.displayFont || template.typography.displayFont || '"Cormorant Garamond", Georgia, serif';
   const bodyFont = ov.bodyFont || template.typography.bodyFont || '"Plus Jakarta Sans", sans-serif';
 
+  const hidePhotos = Boolean(c.hidePhotos);
   const weddingDate = useMemo(
     () => parseDateSafe(c.weddingDateIso || c.ceremonyDate),
     [c.weddingDateIso, c.ceremonyDate]
   );
-  const coverBackdrop = ov.backgroundImage || template.background.imageUrl || GENERATED_ASSETS.koreanRomanceBg;
-  const coverPortrait = c.coverPhoto || GENERATED_ASSETS.koreanRomanceCover;
+  const coverBackdrop = hidePhotos
+    ? ''
+    : ov.backgroundImage || template.background.imageUrl || GENERATED_ASSETS.koreanRomanceBg;
+  const coverPortrait = hidePhotos ? '' : c.coverPhoto || GENERATED_ASSETS.koreanRomanceCover;
   const showMusic = Boolean(invitation.music?.enabled);
   const viewportClass = mode === 'public' ? 'min-h-[100dvh]' : 'min-h-full';
 
@@ -415,12 +418,14 @@ export const KoreanRomanceSplash: React.FC<
       style={{ backgroundColor: bg, color: text, fontFamily: bodyFont }}
     >
       {/* Hanji sunlit paper & sweet-pea backdrop with soft drift */}
-      <SafeImage
-        src={coverBackdrop}
-        alt=""
-        eager
-        className="absolute inset-0 w-full h-full object-cover object-center opacity-90 pointer-events-none select-none kr-ken-burns"
-      />
+      {coverBackdrop && (
+        <SafeImage
+          src={coverBackdrop}
+          alt=""
+          eager
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-90 pointer-events-none select-none kr-ken-burns"
+        />
+      )}
       {/* Drifting afternoon window-curtain sunlight veil */}
       <div
         aria-hidden="true"
@@ -500,15 +505,37 @@ export const KoreanRomanceSplash: React.FC<
             }}
           >
             <div
-              className="w-48 sm:w-56 aspect-[3/4] overflow-hidden"
-              style={{ borderRadius: '172px 172px 4px 4px' }}
+              className="w-48 sm:w-56 aspect-[3/4] overflow-hidden flex flex-col items-center justify-center"
+              style={{
+                borderRadius: '172px 172px 4px 4px',
+                backgroundColor: coverPortrait ? undefined : surface,
+              }}
             >
-              <SafeImage
-                src={coverPortrait}
-                alt={`${c.groomName} & ${c.brideName}`}
-                eager
-                className="w-full h-full object-cover object-top kr-ken-burns"
-              />
+              {coverPortrait ? (
+                <SafeImage
+                  src={coverPortrait}
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top kr-ken-burns"
+                />
+              ) : (
+                <div className="px-4 text-center space-y-2.5">
+                  <CosmosStemAccent color={primary} leafColor={secondary} className="w-11 h-12 mx-auto" />
+                  <p
+                    className="text-4xl font-medium tracking-wider"
+                    style={{ fontFamily: displayFont, color: text }}
+                  >
+                    {(c.groomName || 'R').charAt(0)}
+                    <span className="italic font-normal mx-1.5 text-2xl" style={{ color: primary }}>
+                      &amp;
+                    </span>
+                    {(c.brideName || 'S').charAt(0)}
+                  </p>
+                  <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: muted }}>
+                    {formatDotDate(weddingDate)}
+                  </p>
+                </div>
+              )}
             </div>
             {/* Delicate bottom-right cosmos accent */}
             <div className="absolute -bottom-5 -right-5 pointer-events-none kr-cosmos-sway">
@@ -618,18 +645,11 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
   };
 
   // Gallery & Lightbox
+  const hidePhotos = Boolean(c.hidePhotos);
   const galleryItems = useMemo(() => {
-    const userPhotos = (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
-    if (userPhotos.length >= 3) return userPhotos.slice(0, 8);
-    return Array.from(
-      new Set([
-        ...userPhotos,
-        c.coverPhoto || GENERATED_ASSETS.koreanRomanceCover,
-        GENERATED_ASSETS.koreanRomanceVenue,
-        GENERATED_ASSETS.koreanRomanceStillLife,
-      ])
-    ).filter(Boolean);
-  }, [c.galleryPhotos, c.coverPhoto]);
+    if (hidePhotos) return [];
+    return (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim())).slice(0, 8);
+  }, [hidePhotos, c.galleryPhotos]);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   // Copy feedback
@@ -725,34 +745,23 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const portraits = resolveCouplePortraits(c, {
+    heroVariant: 'korean-romance',
+    isDark: template.theme.isDark,
+  });
+  const groomParentText = formatParentLine('Putra', c.groomFather, c.groomMother);
+  const brideParentText = formatParentLine('Putri', c.brideFather, c.brideMother);
+  const hasReception =
+    hasSection('reception') &&
+    Boolean(c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim());
   const groomIg = parseInstagram(c.groomInstagram);
   const brideIg = parseInstagram(c.brideInstagram);
-  const storyItems =
-    c.loveStory && c.loveStory.length > 0
-      ? c.loveStory
-      : [
-          {
-            id: 's1',
-            year: '2021',
-            title: 'Pertemuan Pertama',
-            description: 'Sebuah percakapan sederhana yang perlahan menjadi tempat pulang terbaik.',
-          },
-          {
-            id: 's2',
-            year: '2023',
-            title: 'Tumbuh Bersama',
-            description: 'Belajar saling memahami di antara musim yang berganti dan tawa yang hangat.',
-          },
-          {
-            id: 's3',
-            year: '2025',
-            title: 'Janji Selamanya',
-            description: 'Memulai babak baru bersama dengan penuh syukur dan doa dari orang terkasih.',
-          },
-        ];
+  const storyItems = c.loveStory || [];
 
-  const venuePhoto = ov.backgroundImage || GENERATED_ASSETS.koreanRomanceVenue;
-  const heroBg = ov.backgroundImage || GENERATED_ASSETS.koreanRomanceBg;
+  const heroCoverPhoto = hidePhotos ? '' : c.coverPhoto || ov.backgroundImage || '';
+  const venuePhoto = hidePhotos ? '' : ov.backgroundImage || GENERATED_ASSETS.koreanRomanceVenue;
+  const heroBg = hidePhotos ? '' : ov.backgroundImage || GENERATED_ASSETS.koreanRomanceBg;
+  const stillLifePhoto = hidePhotos ? '' : GENERATED_ASSETS.koreanRomanceStillLife;
   const pad = (n: number) => String(n).padStart(2, '0');
   const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
     invitation.slug,
@@ -822,17 +831,32 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
           </p>
 
           <div className="mt-7 relative kr-reveal kr-reveal-scale kr-delay-2">
-            <div
-              className="aspect-[4/3] w-full overflow-hidden shadow-sm"
-              style={{ borderRadius: '6px' }}
-            >
-              <SafeImage
-                src={c.coverPhoto || GENERATED_ASSETS.koreanRomanceCover}
-                alt={`${c.groomName} & ${c.brideName}`}
-                eager
-                className="w-full h-full object-cover object-top kr-ken-burns"
-              />
-            </div>
+            {heroCoverPhoto ? (
+              <div
+                className="aspect-[4/3] w-full overflow-hidden shadow-sm"
+                style={{ borderRadius: '6px' }}
+              >
+                <SafeImage
+                  src={heroCoverPhoto}
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top kr-ken-burns"
+                />
+              </div>
+            ) : (
+              <div
+                className="py-10 px-6 w-full border flex flex-col items-center justify-center gap-2 shadow-sm"
+                style={{ borderRadius: '6px', borderColor: border, backgroundColor: surface }}
+              >
+                <CosmosStemAccent color={primary} leafColor={secondary} className="w-11 h-12" />
+                <p
+                  className="text-4xl font-medium tracking-widest"
+                  style={{ fontFamily: displayFont, color: primary }}
+                >
+                  {(c.groomName || 'R').charAt(0)} &amp; {(c.brideName || 'S').charAt(0)}
+                </p>
+              </div>
+            )}
             {/* Overlapped bottom-right Korean date stamp */}
             <div
               className="absolute -bottom-3 right-3 px-4 py-1.5 border text-[11px] tracking-[0.18em] tabular-nums shadow-sm kr-reveal kr-reveal-right kr-delay-3"
@@ -863,7 +887,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         </section>
 
         {/* 2. FOLDED HANJI LETTER QUOTE */}
-        {hasSection('couple_intro') && (
+        {hasSection('couple_intro') && Boolean(c.openingQuote?.trim() || c.invitationHeadline?.trim()) && (
           <section className="px-6 py-10">
             <div
               className="relative px-7 py-10 border text-center kr-reveal kr-reveal-tilt shadow-[0_12px_36px_rgba(46,40,38,0.04)]"
@@ -875,21 +899,27 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
               <p className="text-[11px] tracking-[0.2em] kr-reveal kr-reveal-down kr-delay-1" style={{ color: primary }}>
                 초대의 글
               </p>
-              <blockquote
-                className="mt-5 text-[19px] italic leading-[1.7] kr-reveal kr-reveal-scale kr-delay-1"
-                style={{ fontFamily: displayFont, color: text }}
-              >
-                “{c.openingQuote}”
-              </blockquote>
-              {c.openingQuoteSource && (
+              {c.openingQuote?.trim() && (
+                <blockquote
+                  className="mt-5 text-[19px] italic leading-[1.7] kr-reveal kr-reveal-scale kr-delay-1"
+                  style={{ fontFamily: displayFont, color: text }}
+                >
+                  “{c.openingQuote}”
+                </blockquote>
+              )}
+              {c.openingQuote?.trim() && c.openingQuoteSource && (
                 <p className="mt-3 text-xs kr-reveal kr-reveal-up kr-delay-2" style={{ color: primary }}>
                   {c.openingQuoteSource}
                 </p>
               )}
-              <HanjiHairline borderColor={border} accentColor={primary} />
-              <p className="text-xs leading-[1.85] kr-reveal kr-reveal-up kr-delay-3" style={{ color: muted }}>
-                {c.invitationHeadline}
-              </p>
+              {c.openingQuote?.trim() && c.invitationHeadline?.trim() && (
+                <HanjiHairline borderColor={border} accentColor={primary} />
+              )}
+              {c.invitationHeadline?.trim() && (
+                <p className="text-xs leading-[1.85] kr-reveal kr-reveal-up kr-delay-3" style={{ color: muted }}>
+                  {c.invitationHeadline}
+                </p>
+              )}
               <p
                 className="mt-5 text-sm tracking-[0.3em] kr-reveal kr-reveal-down kr-delay-4"
                 style={{ fontFamily: displayFont, color: primary }}
@@ -919,21 +949,30 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
             <div className="grid grid-cols-12 gap-5 items-center">
               <div className="col-span-5 kr-reveal kr-reveal-left">
                 <div
-                  className="aspect-[3/4] overflow-hidden border p-1 group"
+                  className="aspect-[3/4] overflow-hidden border p-1 group flex items-center justify-center"
                   style={{
                     borderColor: `${primary}55`,
                     borderRadius: '999px 999px 4px 4px',
                     backgroundColor: surface,
                   }}
                 >
-                  <SafeImage
-                    src={
-                      resolveCouplePortraits(c, { heroVariant: 'korean-romance', isDark: template.theme.isDark }).groomPhoto
-                    }
-                    alt={c.groomFullName || c.groomName}
-                    className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
-                    style={{ borderRadius: '999px 999px 2px 2px' }}
-                  />
+                  {portraits.groomPhoto?.trim() ? (
+                    <SafeImage
+                      src={portraits.groomPhoto}
+                      alt={c.groomFullName || c.groomName}
+                      className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
+                      style={{ borderRadius: '999px 999px 2px 2px' }}
+                    />
+                  ) : (
+                    <div className="text-center">
+                      <span
+                        className="text-4xl font-medium"
+                        style={{ fontFamily: displayFont, color: primary }}
+                      >
+                        {(c.groomName || 'P').charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="col-span-7 text-left space-y-2 kr-reveal kr-reveal-right kr-delay-1">
@@ -952,9 +991,9 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                     {c.groomBio}
                   </p>
                 )}
-                {hasSection('parents') && (
+                {hasSection('parents') && groomParentText && (
                   <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                    Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
+                    {groomParentText}
                   </p>
                 )}
                 {groomIg && (
@@ -1000,9 +1039,9 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                     {c.brideBio}
                   </p>
                 )}
-                {hasSection('parents') && (
+                {hasSection('parents') && brideParentText && (
                   <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                    Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
+                    {brideParentText}
                   </p>
                 )}
                 {brideIg && (
@@ -1020,21 +1059,30 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
               </div>
               <div className="col-span-5 kr-reveal kr-reveal-right">
                 <div
-                  className="aspect-[3/4] overflow-hidden border p-1 group"
+                  className="aspect-[3/4] overflow-hidden border p-1 group flex items-center justify-center"
                   style={{
                     borderColor: `${primary}55`,
                     borderRadius: '4px 4px 999px 999px',
                     backgroundColor: surface,
                   }}
                 >
-                  <SafeImage
-                    src={
-                      resolveCouplePortraits(c, { heroVariant: 'korean-romance', isDark: template.theme.isDark }).bridePhoto
-                    }
-                    alt={c.brideFullName || c.brideName}
-                    className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
-                    style={{ borderRadius: '2px 2px 999px 999px' }}
-                  />
+                  {portraits.bridePhoto?.trim() ? (
+                    <SafeImage
+                      src={portraits.bridePhoto}
+                      alt={c.brideFullName || c.brideName}
+                      className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
+                      style={{ borderRadius: '2px 2px 999px 999px' }}
+                    />
+                  ) : (
+                    <div className="text-center">
+                      <span
+                        className="text-4xl font-medium"
+                        style={{ fontFamily: displayFont, color: primary }}
+                      >
+                        {(c.brideName || 'W').charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1153,13 +1201,15 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
             </div>
 
             {/* Venue glasshouse photo banner */}
-            <div className="aspect-[4/3] overflow-hidden kr-reveal kr-reveal-scale kr-delay-1" style={{ borderRadius: '6px' }}>
-              <SafeImage
-                src={venuePhoto}
-                alt={c.ceremonyVenue || 'Lokasi Acara'}
-                className="w-full h-full object-cover object-center kr-ken-burns"
-              />
-            </div>
+            {venuePhoto && (
+              <div className="aspect-[4/3] overflow-hidden kr-reveal kr-reveal-scale kr-delay-1" style={{ borderRadius: '6px' }}>
+                <SafeImage
+                  src={venuePhoto}
+                  alt={c.ceremonyVenue || 'Lokasi Acara'}
+                  className="w-full h-full object-cover object-center kr-ken-burns"
+                />
+              </div>
+            )}
 
             {/* Two-step editorial timeline directly on hanji paper */}
             <div className="space-y-8 pt-2">
@@ -1172,9 +1222,11 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                     >
                       01.
                     </span>
-                    <p className="text-xs mt-1 tabular-nums" style={{ color: muted }}>
-                      {c.ceremonyTime || '08.00 WIB'}
-                    </p>
+                    {c.ceremonyTime?.trim() && (
+                      <p className="text-xs mt-1 tabular-nums" style={{ color: muted }}>
+                        {c.ceremonyTime}
+                      </p>
+                    )}
                   </div>
                   <div className="col-span-9 text-left space-y-1.5">
                     <h3
@@ -1186,17 +1238,21 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                     <p className="text-xs font-medium" style={{ color: text }}>
                       {formatLongDateId(c.ceremonyDate)}
                     </p>
-                    <p className="text-xs font-medium" style={{ color: primary }}>
-                      {c.ceremonyVenue}
-                    </p>
-                    <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                      {c.ceremonyAddress}
-                    </p>
+                    {c.ceremonyVenue?.trim() && (
+                      <p className="text-xs font-medium" style={{ color: primary }}>
+                        {c.ceremonyVenue}
+                      </p>
+                    )}
+                    {c.ceremonyAddress?.trim() && (
+                      <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                        {c.ceremonyAddress}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
 
-              {hasSection('reception') && (
+              {hasReception && (
                 <div className="grid grid-cols-12 gap-4 items-start pb-6 border-b kr-reveal kr-reveal-right kr-delay-2" style={{ borderColor: border }}>
                   <div className="col-span-3 text-left">
                     <span
@@ -1205,9 +1261,11 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                     >
                       02.
                     </span>
-                    <p className="text-xs mt-1 tabular-nums" style={{ color: muted }}>
-                      {c.receptionTime || '11.00 WIB'}
-                    </p>
+                    {c.receptionTime?.trim() && (
+                      <p className="text-xs mt-1 tabular-nums" style={{ color: muted }}>
+                        {c.receptionTime}
+                      </p>
+                    )}
                   </div>
                   <div className="col-span-9 text-left space-y-1.5">
                     <h3
@@ -1219,12 +1277,16 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
                     <p className="text-xs font-medium" style={{ color: text }}>
                       {formatLongDateId(c.receptionDate || c.ceremonyDate)}
                     </p>
-                    <p className="text-xs font-medium" style={{ color: primary }}>
-                      {c.receptionVenue || c.ceremonyVenue}
-                    </p>
-                    <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                      {c.receptionAddress || c.ceremonyAddress}
-                    </p>
+                    {(c.receptionVenue || c.ceremonyVenue) && (
+                      <p className="text-xs font-medium" style={{ color: primary }}>
+                        {c.receptionVenue || c.ceremonyVenue}
+                      </p>
+                    )}
+                    {(c.receptionAddress || c.ceremonyAddress) && (
+                      <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                        {c.receptionAddress || c.ceremonyAddress}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
@@ -1249,7 +1311,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         )}
 
         {/* 6. ALTERNATING SILK-THREAD LOVE STORY CHAPTERS */}
-        {hasSection('love_story') && (
+        {hasSection('love_story') && storyItems.length > 0 && (
           <section className="px-6 py-12">
             <div className="text-center space-y-1 mb-10 kr-reveal kr-reveal-up">
               <p className="text-[11px] tracking-[0.24em]" style={{ color: primary }}>
@@ -1311,7 +1373,7 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         )}
 
         {/* 7. ASYMMETRIC SEOUL LOOKBOOK MOSAIC GALLERY */}
-        {hasSection('gallery') && (
+        {hasSection('gallery') && galleryItems.length > 0 && (
           <section data-kr-sec="gallery" className="px-6 py-12 space-y-6">
             <div className="text-center space-y-1 kr-reveal kr-reveal-up">
               <p className="text-[11px] tracking-[0.24em]" style={{ color: primary }}>
@@ -1753,24 +1815,34 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
         {/* 11. POETIC HANJI STILL-LIFE CLOSING */}
         {hasSection('closing') && (
           <section className="relative px-6 pt-12 pb-16 text-center overflow-hidden">
-            <SafeImage
-              src={heroBg}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover object-bottom opacity-35 pointer-events-none select-none kr-ken-burns"
-            />
+            {heroBg && (
+              <SafeImage
+                src={heroBg}
+                alt=""
+                className="absolute inset-0 w-full h-full object-cover object-bottom opacity-35 pointer-events-none select-none kr-ken-burns"
+              />
+            )}
             <div className="relative z-10 max-w-xs mx-auto space-y-4">
               <div className="kr-reveal kr-reveal-scale">
-                <div className="w-28 aspect-[3/4] mx-auto overflow-hidden border p-1 kr-letter-float" style={{ borderColor: border, backgroundColor: surface }}>
-                  <SafeImage
-                    src={GENERATED_ASSETS.koreanRomanceStillLife}
-                    alt="Cincin Pernikahan"
-                    className="w-full h-full object-cover kr-ken-burns"
-                  />
-                </div>
+                {stillLifePhoto ? (
+                  <div className="w-28 aspect-[3/4] mx-auto overflow-hidden border p-1 kr-letter-float" style={{ borderColor: border, backgroundColor: surface }}>
+                    <SafeImage
+                      src={stillLifePhoto}
+                      alt="Cincin Pernikahan"
+                      className="w-full h-full object-cover kr-ken-burns"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-20 h-20 mx-auto rounded-full border flex items-center justify-center" style={{ borderColor: `${primary}66`, backgroundColor: surface }}>
+                    <CosmosStemAccent color={primary} leafColor={secondary} className="w-10 h-11" />
+                  </div>
+                )}
               </div>
-              <p className="text-xs leading-[1.85] kr-reveal kr-reveal-up kr-delay-1" style={{ color: muted }}>
-                {c.closingMessage}
-              </p>
+              {c.closingMessage?.trim() && (
+                <p className="text-xs leading-[1.85] kr-reveal kr-reveal-up kr-delay-1" style={{ color: muted }}>
+                  {c.closingMessage}
+                </p>
+              )}
               <HanjiHairline borderColor={border} accentColor={primary} />
               <p className="text-[11px] tracking-[0.2em] kr-reveal kr-reveal-down kr-delay-2" style={{ color: primary }}>
                 {c.closingSignature || '감사합니다'}
@@ -1801,12 +1873,14 @@ export const KoreanRomanceExperience: React.FC<KoreanRomanceProps> = ({
           }}
         >
           {[
-            { id: 'home', icon: Home, label: 'Beranda' },
-            { id: 'couple', icon: Heart, label: 'Mempelai' },
-            { id: 'events', icon: Calendar, label: 'Acara' },
-            { id: 'gallery', icon: ImageIcon, label: 'Galeri' },
-            { id: 'wishes', icon: MessageCircle, label: 'Ucapan' },
-          ].map(({ id, icon: Icon, label }) => {
+            { id: 'home', icon: Home, label: 'Beranda', show: true },
+            { id: 'couple', icon: Heart, label: 'Mempelai', show: hasSection('profiles') },
+            { id: 'events', icon: Calendar, label: 'Acara', show: hasSection('ceremony') || hasReception },
+            { id: 'gallery', icon: ImageIcon, label: 'Galeri', show: hasSection('gallery') && galleryItems.length > 0 },
+            { id: 'wishes', icon: MessageCircle, label: 'Ucapan', show: hasSection('guestbook') || hasSection('rsvp') },
+          ]
+            .filter((item) => item.show)
+            .map(({ id, icon: Icon, label }) => {
             const isActive = activeSec === id;
             return (
               <button

@@ -92,7 +92,7 @@ import { CeladonPorcelainExperience, CeladonPorcelainSplash } from './CeladonPor
 import { TerracottaVillaExperience, TerracottaVillaSplash } from './TerracottaVillaTemplate';
 import { MidnightCelestialExperience, MidnightCelestialSplash } from './MidnightCelestialTemplate';
 import { WeddingAudioController } from '../../lib/musicLibrary';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import { ScrollRevealItem } from './ScrollRevealItem';
 
 interface InvitationRendererProps {
@@ -985,10 +985,77 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     };
   };
 
+  const c = invitation.content;
+  const hidePhotos = Boolean(c.hidePhotos);
+  const galleryItems = useMemo(
+    () => (hidePhotos ? [] : (c.galleryPhotos || []).filter((u): u is string => Boolean(u && u.trim()))),
+    [hidePhotos, c.galleryPhotos]
+  );
+  const isSectionRenderable = useMemo(() => {
+    const hasParents = Boolean(
+      c.groomFather?.trim() || c.groomMother?.trim() || c.brideFather?.trim() || c.brideMother?.trim()
+    );
+    const hasReception = Boolean(
+      c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim()
+    );
+    const hasStory = (c.loveStory || []).length > 0;
+    const hasGift = Boolean((c.giftAccounts || []).length > 0 || c.giftNote?.trim());
+    const hasCoupleIntro = Boolean(c.openingQuote?.trim() || c.invitationHeadline?.trim());
+    const hasMaps = Boolean(
+      c.mapsUrl?.trim() ||
+        c.mapsQuery?.trim() ||
+        c.ceremonyAddress?.trim() ||
+        c.ceremonyVenue?.trim() ||
+        c.receptionVenue?.trim()
+    );
+    const hasLocation = Boolean(c.ceremonyVenue?.trim() || c.ceremonyAddress?.trim());
+
+    return (id: SectionType): boolean => {
+      switch (id) {
+        case 'gallery':
+          return galleryItems.length > 0;
+        case 'love_story':
+          return hasStory;
+        case 'parents':
+          return hasParents;
+        case 'reception':
+          return hasReception;
+        case 'gift':
+          return hasGift;
+        case 'couple_intro':
+          return hasCoupleIntro;
+        case 'maps':
+          return hasMaps;
+        case 'location':
+          return hasLocation;
+        default:
+          return true;
+      }
+    };
+  }, [
+    c.groomFather,
+    c.groomMother,
+    c.brideFather,
+    c.brideMother,
+    c.receptionVenue,
+    c.receptionTime,
+    c.receptionDate,
+    c.loveStory,
+    c.giftAccounts,
+    c.giftNote,
+    c.openingQuote,
+    c.invitationHeadline,
+    c.mapsUrl,
+    c.mapsQuery,
+    c.ceremonyAddress,
+    c.ceremonyVenue,
+    galleryItems.length,
+  ]);
+
   const enabledSections = useMemo(() => {
-    const list = (invitation.sections || []).filter((s) => s.enabled);
+    const list = (invitation.sections || []).filter((s) => s.enabled && isSectionRenderable(s.id));
     return [...list].sort((a, b) => a.order - b.order);
-  }, [invitation.sections]);
+  }, [invitation.sections, isSectionRenderable]);
 
   const hasSection = (id: SectionType) => enabledSections.some((s) => s.id === id);
   const splashEnabled = hasSection('splash');
@@ -1241,7 +1308,6 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     }
   };
 
-  const c = invitation.content;
   const heroBgImage = isFreshAi
     ? overrides.backgroundImage || ''
     : overrides.backgroundImage || template.background.imageUrl;
@@ -1254,7 +1320,11 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
       isDark: mergedTheme.isDark,
     });
     const targets = Array.from(
-      new Set([heroBgImage, c.coverPhoto, resolved.groomPhoto, resolved.bridePhoto])
+      new Set(
+        hidePhotos
+          ? [heroBgImage]
+          : [heroBgImage, c.coverPhoto, resolved.groomPhoto, resolved.bridePhoto]
+      )
     ).filter((u): u is string => Boolean(u && typeof u === 'string' && u.trim()));
 
     const preloaded: HTMLImageElement[] = [];
@@ -1269,6 +1339,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
     };
   }, [
     heroBgImage,
+    hidePhotos,
     c.coverPhoto,
     c.groomPhoto,
     c.bridePhoto,
@@ -1475,8 +1546,8 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           viewportClass={splashViewportClass}
           groomName={c.groomName}
           brideName={c.brideName}
-          coverPhoto={c.coverPhoto}
-          galleryPhotos={c.galleryPhotos}
+          coverPhoto={hidePhotos ? '' : c.coverPhoto}
+          galleryPhotos={hidePhotos ? [] : c.galleryPhotos}
           ceremonyDate={c.ceremonyDate}
           coverTagline={c.coverTagline}
           guestName={guestName}
@@ -1486,6 +1557,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           bodyFont={overrides.bodyFont}
           extraBackdropImage={overrides.backgroundImage}
           ornamentMotif={overrides.ornamentMotif}
+          hidePhotos={hidePhotos}
           showMusicButton={Boolean(invitation.music?.enabled && hasSection('music'))}
           isPlaying={audio.playing}
           onToggleMusic={audio.toggle}
@@ -1512,7 +1584,8 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           mutedColor={mergedTheme.mutedText}
           groomName={c.groomName}
           brideName={c.brideName}
-          coverPhoto={c.coverPhoto}
+          coverPhoto={hidePhotos ? '' : c.coverPhoto}
+          hidePhotos={hidePhotos}
           coverTagline={c.coverTagline}
           ceremonyDate={c.ceremonyDate}
           ceremonyVenue={c.ceremonyVenue}
@@ -1701,15 +1774,25 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               </h1>
             </div>
 
-            {/* Central rounded-rectangle romantic couple portrait */}
-            <div className="w-56 sm:w-60 aspect-[4/5] rounded-2xl overflow-hidden shadow-[0_14px_34px_rgba(62,48,34,0.12)] mb-5 open-stagger-photo">
-              <SafeImage
-                src={c.coverPhoto}
-                alt={`${c.groomName} & ${c.brideName}`}
-                eager
-                className="w-full h-full object-cover"
-              />
-            </div>
+            {/* Central rounded-rectangle romantic couple portrait or monogram crest */}
+            {!hidePhotos && c.coverPhoto?.trim() ? (
+              <div className="w-56 sm:w-60 aspect-[4/5] rounded-2xl overflow-hidden shadow-[0_14px_34px_rgba(62,48,34,0.12)] mb-5 open-stagger-photo">
+                <SafeImage
+                  src={c.coverPhoto}
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  eager
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="my-5 open-stagger-photo">
+                <MonogramWreathCrest
+                  initials={coupleMonogram}
+                  color={mergedTheme.primary}
+                  displayFont={displayFont}
+                />
+              </div>
+            )}
 
             {/* Tagline & guest personalization */}
             <div className="open-stagger-4 mb-5 space-y-1">
@@ -1861,7 +1944,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             {c.coverTagline || 'UNDANGAN PERNIKAHAN'}
           </span>
 
-          {!isEditorial && (
+          {!isEditorial && !hidePhotos && c.coverPhoto?.trim() ? (
             <div
               className="w-28 h-36 mb-4 overflow-hidden border-2 shadow-sm open-stagger-photo"
               style={{
@@ -1875,9 +1958,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 className="w-full h-full object-cover"
               />
             </div>
-          )}
-
-          {isEditorial && (
+          ) : (
             <div className="mb-4 open-stagger-photo">
               <MonogramWreathCrest
                 initials={coupleMonogram}
@@ -1982,7 +2063,8 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 mutedColor={mergedTheme.mutedText}
                 groomName={c.groomName}
                 brideName={c.brideName}
-                coverPhoto={c.coverPhoto}
+                coverPhoto={hidePhotos ? '' : c.coverPhoto}
+                hidePhotos={hidePhotos}
                 coverTagline={c.coverTagline}
                 ceremonyDate={c.ceremonyDate}
                 ceremonyVenue={c.ceremonyVenue}
@@ -2115,13 +2197,23 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     {c.brideName}
                   </h1>
                 </div>
-                <div className="w-56 sm:w-60 aspect-[4/5] mx-auto rounded-2xl overflow-hidden shadow-[0_14px_34px_rgba(62,48,34,0.12)] mb-5 open-stagger-photo">
-                  <SafeImage
-                    src={c.coverPhoto}
-                    alt={`${c.groomName} dan ${c.brideName}`}
-                    className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
-                  />
-                </div>
+                {!hidePhotos && c.coverPhoto?.trim() ? (
+                  <div className="w-56 sm:w-60 aspect-[4/5] mx-auto rounded-2xl overflow-hidden shadow-[0_14px_34px_rgba(62,48,34,0.12)] mb-5 open-stagger-photo">
+                    <SafeImage
+                      src={c.coverPhoto}
+                      alt={`${c.groomName} dan ${c.brideName}`}
+                      className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
+                    />
+                  </div>
+                ) : (
+                  <div className="my-5 open-stagger-photo">
+                    <MonogramWreathCrest
+                      initials={coupleMonogram}
+                      color={mergedTheme.primary}
+                      displayFont={displayFont}
+                    />
+                  </div>
+                )}
                 <p className="text-xs font-medium tracking-wide open-stagger-4" style={{ color: mergedTheme.text }}>
                   {c.coverTagline || 'Our Wedding Day'}
                 </p>
@@ -2214,13 +2306,23 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   >
                     {c.groomName} <span className="italic font-normal">&amp;</span> {c.brideName}
                   </h1>
-                  <div className="aspect-[16/11] w-full overflow-hidden border open-stagger-photo" style={{ borderColor: mergedTheme.border }}>
-                    <SafeImage
-                      src={c.coverPhoto}
-                      alt={`${c.groomName} dan ${c.brideName}`}
-                      className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
-                    />
-                  </div>
+                  {!hidePhotos && c.coverPhoto?.trim() ? (
+                    <div className="aspect-[16/11] w-full overflow-hidden border open-stagger-photo" style={{ borderColor: mergedTheme.border }}>
+                      <SafeImage
+                        src={c.coverPhoto}
+                        alt={`${c.groomName} dan ${c.brideName}`}
+                        className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
+                      />
+                    </div>
+                  ) : (
+                    <div className="py-5 border-y flex justify-center open-stagger-photo" style={{ borderColor: mergedTheme.border }}>
+                      <MonogramWreathCrest
+                        initials={coupleMonogram}
+                        color={mergedTheme.primary}
+                        displayFont={displayFont}
+                      />
+                    </div>
+                  )}
                   <div
                     className="flex items-center justify-between gap-3 pt-2 border-t text-xs open-stagger-4"
                     style={{ borderColor: mergedTheme.border }}
@@ -2276,16 +2378,18 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     >
                       {c.groomName} &amp; {c.brideName}
                     </h1>
-                    <div
-                      className="mx-auto max-w-[230px] aspect-[4/5] overflow-hidden border-2 my-4 shadow-md open-stagger-photo"
-                      style={{ borderColor: mergedTheme.primary, borderRadius: '12px' }}
-                    >
-                      <SafeImage
-                        src={c.coverPhoto}
-                        alt={`${c.groomName} dan ${c.brideName}`}
-                        className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
-                      />
-                    </div>
+                    {!hidePhotos && c.coverPhoto?.trim() && (
+                      <div
+                        className="mx-auto max-w-[230px] aspect-[4/5] overflow-hidden border-2 my-4 shadow-md open-stagger-photo"
+                        style={{ borderColor: mergedTheme.primary, borderRadius: '12px' }}
+                      >
+                        <SafeImage
+                          src={c.coverPhoto}
+                          alt={`${c.groomName} dan ${c.brideName}`}
+                          className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
+                        />
+                      </div>
+                    )}
                     <p className="text-sm font-medium open-stagger-4" style={{ color: mergedTheme.text }}>
                       {c.ceremonyDate}
                     </p>
@@ -2313,42 +2417,52 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                       Undangan Khusus untuk <strong style={{ color: mergedTheme.text }}>{guestName}</strong>
                     </p>
                   )}
-                  <div
-                    className={`mx-auto max-w-[240px] overflow-hidden my-4 open-stagger-photo ${
-                      isSeamlessTheme
-                        ? effectiveIsDark
-                          ? 'p-2 bg-black/25 shadow-[0_16px_38px_-18px_rgba(0,0,0,0.6)] border'
-                          : 'p-2 bg-[#FFFDF7]/90 shadow-[0_14px_34px_-18px_rgba(92,72,38,0.26)] border'
-                        : isPostcardHero
-                          ? 'p-2.5 bg-white border border-dashed shadow-sm'
-                          : 'border-2 shadow-sm'
-                    }`}
-                    style={{
-                      borderColor: isSeamlessTheme ? softBorderColor : mergedTheme.primary,
-                      borderRadius: isFloralOvalHero
-                        ? '999px'
-                        : isPostcardHero
-                          ? '14px'
-                          : '160px 160px 18px 18px',
-                    }}
-                  >
+                  {!hidePhotos && c.coverPhoto?.trim() ? (
                     <div
-                      className="aspect-[3/4] overflow-hidden"
+                      className={`mx-auto max-w-[240px] overflow-hidden my-4 open-stagger-photo ${
+                        isSeamlessTheme
+                          ? effectiveIsDark
+                            ? 'p-2 bg-black/25 shadow-[0_16px_38px_-18px_rgba(0,0,0,0.6)] border'
+                            : 'p-2 bg-[#FFFDF7]/90 shadow-[0_14px_34px_-18px_rgba(92,72,38,0.26)] border'
+                          : isPostcardHero
+                            ? 'p-2.5 bg-white border border-dashed shadow-sm'
+                            : 'border-2 shadow-sm'
+                      }`}
                       style={{
+                        borderColor: isSeamlessTheme ? softBorderColor : mergedTheme.primary,
                         borderRadius: isFloralOvalHero
                           ? '999px'
                           : isPostcardHero
-                            ? '8px'
-                            : '152px 152px 12px 12px',
+                            ? '14px'
+                            : '160px 160px 18px 18px',
                       }}
                     >
-                      <SafeImage
-                        src={c.coverPhoto}
-                        alt={`${c.groomName} dan ${c.brideName}`}
-                        className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
+                      <div
+                        className="aspect-[3/4] overflow-hidden"
+                        style={{
+                          borderRadius: isFloralOvalHero
+                            ? '999px'
+                            : isPostcardHero
+                              ? '8px'
+                              : '152px 152px 12px 12px',
+                        }}
+                      >
+                        <SafeImage
+                          src={c.coverPhoto}
+                          alt={`${c.groomName} dan ${c.brideName}`}
+                          className="w-full h-full object-cover transition-transform duration-1000 hover:scale-105"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="my-5 open-stagger-photo">
+                      <MonogramWreathCrest
+                        initials={coupleMonogram}
+                        color={mergedTheme.primary}
+                        displayFont={displayFont}
                       />
                     </div>
-                  </div>
+                  )}
                   <p className="text-sm font-medium mt-3 open-stagger-4" style={{ color: mergedTheme.text }}>
                     {c.ceremonyDate}
                   </p>
@@ -2418,43 +2532,46 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
           >
             {isHighland ? (
               <div className="relative">
-                {/* Screen 02: Couple Portrait inside Ornate White Ogee Medallion framed by swaying PNG florals */}
-                <div className="relative max-w-[340px] mx-auto mb-6 reveal-child reveal-child-zoom">
-                  <OgeeMedallionFrame
-                    frameShape={mistyPack.frameShape}
-                    className="w-full aspect-[4/5] mx-auto drop-shadow-[0_14px_28px_rgba(32,50,38,0.22)]"
-                    strokeColor={mistyPack.medallionStroke}
-                  >
-                    <SafeImage
-                      src={c.coverPhoto}
-                      alt={`${c.groomName} dan ${c.brideName}`}
-                      className="w-full h-full object-cover object-top"
+                {!hidePhotos && c.coverPhoto?.trim() && (
+                  <div className="relative max-w-[340px] mx-auto mb-6 reveal-child reveal-child-zoom">
+                    <OgeeMedallionFrame
+                      frameShape={mistyPack.frameShape}
+                      className="w-full aspect-[4/5] mx-auto drop-shadow-[0_14px_28px_rgba(32,50,38,0.22)]"
+                      strokeColor={mistyPack.medallionStroke}
+                    >
+                      <SafeImage
+                        src={c.coverPhoto}
+                        alt={`${c.groomName} dan ${c.brideName}`}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    </OgeeMedallionFrame>
+                    <img
+                      src={mistyPack.floralBottom}
+                      alt=""
+                      aria-hidden="true"
+                      className={`absolute pointer-events-none select-none z-30 floral-sway-bottom ${mistyPack.floralShadow} ${
+                        mistyPack.frameShape === 'ogee'
+                          ? '-bottom-5 inset-x-0 w-full h-auto'
+                          : '-bottom-5 -left-4 w-[calc(100%+32px)] max-w-none h-auto'
+                      }`}
                     />
-                  </OgeeMedallionFrame>
-                  <img
-                    src={mistyPack.floralBottom}
-                    alt=""
-                    aria-hidden="true"
-                    className={`absolute pointer-events-none select-none z-30 floral-sway-bottom ${mistyPack.floralShadow} ${
-                      mistyPack.frameShape === 'ogee'
-                        ? '-bottom-5 inset-x-0 w-full h-auto'
-                        : '-bottom-5 -left-4 w-[calc(100%+32px)] max-w-none h-auto'
-                    }`}
-                  />
-                </div>
-                <div className="relative z-10 pt-4 max-w-sm mx-auto reveal-child reveal-child-up reveal-delay-2">
-                  <p
-                    className="text-sm italic leading-relaxed text-white/95"
-                    style={{ fontFamily: template.typography.accentFont }}
-                  >
-                    {c.openingQuote}
-                  </p>
-                  {c.openingQuoteSource && (
-                    <p className="text-[11px] tracking-widest mt-2 text-white/85">
-                      — {c.openingQuoteSource}
+                  </div>
+                )}
+                {c.openingQuote?.trim() && (
+                  <div className="relative z-10 pt-4 max-w-sm mx-auto reveal-child reveal-child-up reveal-delay-2">
+                    <p
+                      className="text-sm italic leading-relaxed text-white/95"
+                      style={{ fontFamily: template.typography.accentFont }}
+                    >
+                      {c.openingQuote}
                     </p>
-                  )}
-                </div>
+                    {c.openingQuoteSource && (
+                      <p className="text-[11px] tracking-widest mt-2 text-white/85">
+                        — {c.openingQuoteSource}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             ) : isSand ? (
               <>
@@ -2472,20 +2589,26 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     className="w-full h-auto drop-shadow-[0_3px_8px_rgba(42,36,32,0.07)]"
                   />
                 </div>
-                <p
-                  className="text-sm italic leading-relaxed max-w-sm mx-auto mt-1 reveal-child reveal-child-up reveal-delay-2"
-                  style={{ fontFamily: template.typography.accentFont, color: st.text }}
-                >
-                  {c.openingQuote}
-                </p>
-                {c.openingQuoteSource && (
-                  <p className="text-xs font-medium mt-2 reveal-child reveal-child-up reveal-delay-3" style={{ color: st.primary }}>
-                    — {c.openingQuoteSource}
+                {c.openingQuote?.trim() && (
+                  <>
+                    <p
+                      className="text-sm italic leading-relaxed max-w-sm mx-auto mt-1 reveal-child reveal-child-up reveal-delay-2"
+                      style={{ fontFamily: template.typography.accentFont, color: st.text }}
+                    >
+                      {c.openingQuote}
+                    </p>
+                    {c.openingQuoteSource && (
+                      <p className="text-xs font-medium mt-2 reveal-child reveal-child-up reveal-delay-3" style={{ color: st.primary }}>
+                        — {c.openingQuoteSource}
+                      </p>
+                    )}
+                  </>
+                )}
+                {c.invitationHeadline?.trim() && (
+                  <p className="text-xs leading-relaxed max-w-sm mx-auto mt-3 reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
+                    {c.invitationHeadline}
                   </p>
                 )}
-                <p className="text-xs leading-relaxed max-w-sm mx-auto mt-3 reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
-                  {c.invitationHeadline}
-                </p>
               </>
             ) : (
               <>
@@ -2503,23 +2626,29 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     compact
                   />
                 </div>
-                <p
-                  className="relative z-10 text-base italic leading-relaxed max-w-md mx-auto mt-4 reveal-child reveal-child-up reveal-delay-1"
-                  style={{ fontFamily: template.typography.accentFont, color: st.text }}
-                >
-                  {c.openingQuote}
-                </p>
-                {c.openingQuoteSource && (
-                  <p className="relative z-10 text-xs font-medium mt-2 reveal-child reveal-child-up reveal-delay-2" style={{ color: st.primary }}>
-                    — {c.openingQuoteSource}
-                  </p>
+                {c.openingQuote?.trim() && (
+                  <>
+                    <p
+                      className="relative z-10 text-base italic leading-relaxed max-w-md mx-auto mt-4 reveal-child reveal-child-up reveal-delay-1"
+                      style={{ fontFamily: template.typography.accentFont, color: st.text }}
+                    >
+                      {c.openingQuote}
+                    </p>
+                    {c.openingQuoteSource && (
+                      <p className="relative z-10 text-xs font-medium mt-2 reveal-child reveal-child-up reveal-delay-2" style={{ color: st.primary }}>
+                        — {c.openingQuoteSource}
+                      </p>
+                    )}
+                  </>
                 )}
                 <div className="relative z-10 reveal-child reveal-child-zoom reveal-delay-2">
                   <SectionDivider style={template.decorations.dividerStyle} color={st.primary} />
                 </div>
-                <p className="relative z-10 text-sm leading-relaxed max-w-md mx-auto reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
-                  {c.invitationHeadline}
-                </p>
+                {c.invitationHeadline?.trim() && (
+                  <p className="relative z-10 text-sm leading-relaxed max-w-md mx-auto reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
+                    {c.invitationHeadline}
+                  </p>
+                )}
               </>
             )}
           </ScrollRevealSection>
@@ -2650,10 +2779,12 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 </div>
                 <div className="relative z-10 space-y-12 max-w-sm mx-auto">
                   {people.map((person, idx) => {
-                    const lineage =
-                      idx === 0
-                        ? `Putra dari ${c.groomFather} & ${c.groomMother}`
-                        : `Putri dari ${c.brideFather} & ${c.brideMother}`;
+                    const lineage = formatParentLine(
+                      idx === 0 ? 'Putra' : 'Putri',
+                      idx === 0 ? c.groomFather : c.brideFather,
+                      idx === 0 ? c.groomMother : c.brideMother
+                    );
+                    const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
                     return (
                       <ScrollRevealItem
                         key={person.label}
@@ -2662,36 +2793,47 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         batchStepMs={340}
                         className="text-center"
                       >
-                        <div className="relative mx-auto w-64 sm:w-72 aspect-[4/5] mb-7">
-                          <OgeeMedallionFrame
-                            frameShape={mistyPack.frameShape}
-                            className="relative z-10 w-full h-full drop-shadow-[0_14px_28px_rgba(32,50,38,0.24)]"
-                            strokeColor={mistyPack.medallionStroke}
-                          >
-                            <SafeImage
-                              src={person.photo}
-                              alt={person.full}
-                              className="w-full h-full object-cover object-top"
-                            />
-                          </OgeeMedallionFrame>
-                          {mistyPack.frameShape === 'ogee' ? (
-                            <>
-                              {/* Misty Sage Highland: snug side sprays + flat pine floral base */}
-                              <img
-                                src={mistyPack.floralSide}
-                                alt=""
-                                aria-hidden="true"
-                                decoding="async"
-                                className={`absolute bottom-2 -left-4 w-20 sm:w-24 h-auto pointer-events-none select-none z-20 floral-sway-left ${mistyPack.floralShadow}`}
+                        {person.photo?.trim() ? (
+                          <div className="relative mx-auto w-64 sm:w-72 aspect-[4/5] mb-7">
+                            <OgeeMedallionFrame
+                              frameShape={mistyPack.frameShape}
+                              className="relative z-10 w-full h-full drop-shadow-[0_14px_28px_rgba(32,50,38,0.24)]"
+                              strokeColor={mistyPack.medallionStroke}
+                            >
+                              <SafeImage
+                                src={person.photo}
+                                alt={person.full}
+                                className="w-full h-full object-cover object-top"
                               />
-                              <img
-                                src={mistyPack.floralSide}
-                                alt=""
-                                aria-hidden="true"
-                                decoding="async"
-                                className={`absolute bottom-2 -right-4 w-20 sm:w-24 h-auto pointer-events-none select-none z-20 floral-sway-right ${mistyPack.floralShadow}`}
-                              />
-                              <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 w-[108%] pointer-events-none select-none z-20">
+                            </OgeeMedallionFrame>
+                            {mistyPack.frameShape === 'ogee' ? (
+                              <>
+                                <img
+                                  src={mistyPack.floralSide}
+                                  alt=""
+                                  aria-hidden="true"
+                                  decoding="async"
+                                  className={`absolute bottom-2 -left-4 w-20 sm:w-24 h-auto pointer-events-none select-none z-20 floral-sway-left ${mistyPack.floralShadow}`}
+                                />
+                                <img
+                                  src={mistyPack.floralSide}
+                                  alt=""
+                                  aria-hidden="true"
+                                  decoding="async"
+                                  className={`absolute bottom-2 -right-4 w-20 sm:w-24 h-auto pointer-events-none select-none z-20 floral-sway-right ${mistyPack.floralShadow}`}
+                                />
+                                <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 w-[108%] pointer-events-none select-none z-20">
+                                  <img
+                                    src={mistyPack.floralBottom}
+                                    alt=""
+                                    aria-hidden="true"
+                                    decoding="async"
+                                    className={`w-full h-auto floral-sway-bottom ${mistyPack.floralShadow}`}
+                                  />
+                                </div>
+                              </>
+                            ) : (
+                              <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 w-[114%] pointer-events-none select-none z-20">
                                 <img
                                   src={mistyPack.floralBottom}
                                   alt=""
@@ -2700,20 +2842,16 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                                   className={`w-full h-auto floral-sway-bottom ${mistyPack.floralShadow}`}
                                 />
                               </div>
-                            </>
-                          ) : (
-                            /* Sakura, Azure & Lavender: full symmetric U-wreath cradling the lower sides and base cleanly */
-                            <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 w-[114%] pointer-events-none select-none z-20">
-                              <img
-                                src={mistyPack.floralBottom}
-                                alt=""
-                                aria-hidden="true"
-                                decoding="async"
-                                className={`w-full h-auto floral-sway-bottom ${mistyPack.floralShadow}`}
-                              />
-                            </div>
-                          )}
-                        </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div
+                            className="mx-auto w-24 h-24 rounded-full mb-5 flex items-center justify-center border border-white/50 bg-white/15 text-3xl font-semibold text-white"
+                            style={{ fontFamily: displayFont }}
+                          >
+                            {initials}
+                          </div>
+                        )}
                         <p className="text-[10px] font-semibold tracking-[0.24em] uppercase text-white/85 mb-1">
                           {person.label}
                         </p>
@@ -2723,10 +2861,14 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                         >
                           {person.full}
                         </h3>
-                        <p className="text-[13px] font-medium text-white/95 mb-1.5">{lineage}</p>
-                        <p className="text-xs leading-relaxed text-white/88 max-w-xs mx-auto mb-3">
-                          {person.bio}
-                        </p>
+                        {lineage && (
+                          <p className="text-[13px] font-medium text-white/95 mb-1.5">{lineage}</p>
+                        )}
+                        {person.bio?.trim() && (
+                          <p className="text-xs leading-relaxed text-white/88 max-w-xs mx-auto mb-3">
+                            {person.bio}
+                          </p>
+                        )}
                         {person.ig && (
                           <span className="inline-block text-xs font-medium px-3.5 py-1 rounded-full bg-white/18 border border-white/35 text-white backdrop-blur-[2px]">
                             {person.ig}
@@ -2740,10 +2882,12 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             ) : blockDesign.profileStyle === 'sand-botanical-cards' ? (
               <div className="space-y-4 max-w-sm mx-auto">
                 {people.map((person, idx) => {
-                  const lineage =
-                    idx === 0
-                      ? `Putra dari ${c.groomFather} & ${c.groomMother}`
-                      : `Putri dari ${c.brideFather} & ${c.brideMother}`;
+                  const lineage = formatParentLine(
+                    idx === 0 ? 'Putra' : 'Putri',
+                    idx === 0 ? c.groomFather : c.brideFather,
+                    idx === 0 ? c.groomMother : c.brideMother
+                  );
+                  const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
                   return (
                     <React.Fragment key={person.label}>
                       {idx === 1 && (
@@ -2768,7 +2912,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                           }`}
                           style={{ backgroundColor: bg ? 'rgba(251,249,245,0.84)' : '#FBF9F5' }}
                         >
-                          <div className="relative mx-auto w-32 h-32 mb-4">
+                          <div className="relative mx-auto w-28 h-28 mb-4">
                             <img
                               src={GENERATED_ASSETS.watercolorCornerRose}
                               alt=""
@@ -2777,9 +2921,18 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                                 idx === 0 ? '-left-10 -scale-x-100' : '-right-10'
                               }`}
                             />
-                            <div className="relative z-10 w-full h-full rounded-xl overflow-hidden shadow-sm border border-[#EDE5D9]">
-                              <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-                            </div>
+                            {person.photo?.trim() ? (
+                              <div className="relative z-10 w-full h-full rounded-xl overflow-hidden shadow-sm border border-[#EDE5D9]">
+                                <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                              </div>
+                            ) : (
+                              <div
+                                className="relative z-10 w-full h-full rounded-full flex items-center justify-center shadow-sm border border-[#EDE5D9] bg-[#F5EFE6] text-3xl font-semibold text-[#5C4936]"
+                                style={{ fontFamily: displayFont }}
+                              >
+                                {initials}
+                              </div>
+                            )}
                           </div>
                           <h3
                             className="text-xl font-medium mb-1"
@@ -2787,12 +2940,16 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                           >
                             {person.full}
                           </h3>
-                          <p className="text-[11px] leading-relaxed text-[#6F655B] mb-1.5">
-                            {lineage}
-                          </p>
-                          <p className="text-[11px] leading-relaxed text-[#7B7066] mb-2">
-                            {person.bio}
-                          </p>
+                          {lineage && (
+                            <p className="text-[11px] leading-relaxed text-[#6F655B] mb-1.5">
+                              {lineage}
+                            </p>
+                          )}
+                          {person.bio?.trim() && (
+                            <p className="text-[11px] leading-relaxed text-[#7B7066] mb-2">
+                              {person.bio}
+                            </p>
+                          )}
                           {person.ig && (
                             <span className="inline-block text-[11px] font-medium text-[#8F775E]">
                               {person.ig}
@@ -2806,402 +2963,512 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               </div>
             ) : blockDesign.profileStyle === 'full-photo-card' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {people.map((person, idx) => (
-                  <ScrollRevealItem
-                    key={person.label}
-                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
-                    visibleClass="reveal-item-visible"
-                    batchStepMs={340}
-                  >
-                    <div
-                      className="group relative min-h-[420px] sm:min-h-[450px] overflow-hidden border flex flex-col justify-end text-left"
-                      style={{
-                        borderColor: st.primary,
-                        borderRadius: template.layout.cardRadius,
-                      }}
+                {people.map((person, idx) => {
+                  const hasPhoto = Boolean(person.photo?.trim());
+                  const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
+                  return (
+                    <ScrollRevealItem
+                      key={person.label}
+                      baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={340}
                     >
-                      <SafeImage
-                        src={person.photo}
-                        alt={person.full}
-                        className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-1000 group-hover:scale-105"
-                      />
-                      {/* Upper 56% stays completely clear so the couple portrait & faces remain crisp and unobstructed */}
                       <div
-                        className="absolute inset-0 pointer-events-none"
+                        className={`group relative ${
+                          hasPhoto ? 'min-h-[420px] sm:min-h-[450px]' : 'min-h-[250px]'
+                        } overflow-hidden border flex flex-col justify-end text-left`}
                         style={{
-                          background:
-                            'linear-gradient(180deg, rgba(16,13,11,0) 0%, rgba(16,13,11,0) 56%, rgba(16,13,11,0.52) 76%, rgba(16,13,11,0.88) 100%)',
+                          borderColor: st.primary,
+                          borderRadius: template.layout.cardRadius,
+                          background: hasPhoto
+                            ? undefined
+                            : `linear-gradient(155deg, ${st.surface}, #181410)`,
                         }}
-                      />
+                      >
+                        {hasPhoto ? (
+                          <SafeImage
+                            src={person.photo}
+                            alt={person.full}
+                            className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-1000 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="pt-8 px-4 flex justify-center">
+                            <div
+                              className="w-20 h-20 rounded-full border flex items-center justify-center text-3xl font-semibold"
+                              style={{
+                                borderColor: st.primary,
+                                color: '#E8C688',
+                                fontFamily: displayFont,
+                              }}
+                            >
+                              {initials}
+                            </div>
+                          </div>
+                        )}
+                        {hasPhoto && (
+                          <div
+                            className="absolute inset-0 pointer-events-none"
+                            style={{
+                              background:
+                                'linear-gradient(180deg, rgba(16,13,11,0) 0%, rgba(16,13,11,0) 56%, rgba(16,13,11,0.52) 76%, rgba(16,13,11,0.88) 100%)',
+                            }}
+                          />
+                        )}
+                        <div
+                          className="absolute inset-2 border pointer-events-none"
+                          style={{
+                            borderColor: 'rgba(232,198,136,0.28)',
+                            borderRadius: '10px',
+                          }}
+                        />
+                        <div className="relative z-10 px-4 pb-4 pt-6 text-[#FAF6EE]">
+                          <div className="flex items-center justify-between gap-2 mb-0.5">
+                            <p className="text-[10px] tracking-[0.2em] text-[#E8C688] drop-shadow-sm">
+                              0{idx + 1} · {person.label}
+                            </p>
+                            {person.ig && (
+                              <span className="text-[10px] font-medium text-[#E8C688]/95 truncate">
+                                {person.ig}
+                              </span>
+                            )}
+                          </div>
+                          <h3
+                            className="text-lg font-semibold leading-snug text-white drop-shadow-sm"
+                            style={{ fontFamily: displayFont }}
+                          >
+                            {person.full}
+                          </h3>
+                          {person.bio?.trim() && (
+                            <p className="text-[11px] leading-relaxed text-white/85 mt-0.5 line-clamp-2">
+                              {person.bio}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </ScrollRevealItem>
+                  );
+                })}
+              </div>
+            ) : blockDesign.profileStyle === 'editorial-split' ? (
+              /* 2. EDITORIAL SPLIT: Majalah asimetris kanan-kiri dengan potret atau monogram */
+              <div className="space-y-5">
+                {people.map((person, idx) => {
+                  const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
+                  return (
+                    <ScrollRevealItem
+                      key={person.label}
+                      baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={340}
+                    >
                       <div
-                        className="absolute inset-2 border pointer-events-none"
-                        style={{
-                          borderColor: 'rgba(232,198,136,0.28)',
-                          borderRadius: '10px',
-                        }}
-                      />
-                      <div className="relative z-10 px-4 pb-3.5 pt-10 text-[#FAF6EE]">
-                        <div className="flex items-center justify-between gap-2 mb-0.5">
-                          <p className="text-[10px] tracking-[0.2em] text-[#E8C688] drop-shadow-sm">
+                        className={`flex items-stretch gap-4 pb-5 border-b ${
+                          idx === 1 ? 'flex-row-reverse text-right' : 'text-left'
+                        }`}
+                        style={{ borderColor: st.border }}
+                      >
+                        <div
+                          className="w-24 sm:w-28 aspect-[3/4] shrink-0 overflow-hidden border flex items-center justify-center"
+                          style={{ borderColor: st.border, backgroundColor: st.surface }}
+                        >
+                          {person.photo?.trim() ? (
+                            <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                          ) : (
+                            <span className="text-4xl font-semibold" style={{ fontFamily: displayFont, color: st.primary }}>
+                              {initials}
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1 flex flex-col justify-center">
+                          <p className="text-[10px] tracking-[0.2em]" style={{ color: st.mutedText }}>
                             0{idx + 1} · {person.label}
                           </p>
+                          <h3
+                            className="text-2xl font-semibold mt-1 mb-1.5 leading-snug"
+                            style={{ fontFamily: displayFont, color: st.primary }}
+                          >
+                            {person.full}
+                          </h3>
+                          {person.bio?.trim() && (
+                            <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                              {person.bio}
+                            </p>
+                          )}
                           {person.ig && (
-                            <span className="text-[10px] font-medium text-[#E8C688]/95 truncate">
+                            <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
                               {person.ig}
                             </span>
                           )}
                         </div>
-                        <h3
-                          className="text-lg font-semibold leading-snug text-white drop-shadow-sm"
-                          style={{ fontFamily: displayFont }}
-                        >
-                          {person.full}
-                        </h3>
-                        <p className="text-[11px] leading-relaxed text-white/85 mt-0.5 line-clamp-2">
-                          {person.bio}
-                        </p>
                       </div>
-                    </div>
-                  </ScrollRevealItem>
-                ))}
+                    </ScrollRevealItem>
+                  );
+                })}
               </div>
-            ) : blockDesign.profileStyle === 'editorial-split' ? (
-              /* 2. EDITORIAL SPLIT: Majalah asimetris kanan-kiri dengan potret persegi panjang tajam */
-              <div className="space-y-5">
-                {people.map((person, idx) => (
-                  <ScrollRevealItem
-                    key={person.label}
-                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
-                    visibleClass="reveal-item-visible"
-                    batchStepMs={340}
-                  >
-                    <div
-                      className={`flex items-stretch gap-4 pb-5 border-b ${
-                        idx === 1 ? 'flex-row-reverse text-right' : 'text-left'
-                      }`}
-                      style={{ borderColor: st.border }}
+            ) : blockDesign.profileStyle === 'polaroid-tilt' ? (
+              /* 3. POLAROID TILT */
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
+                {people.map((person, idx) => {
+                  const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
+                  return (
+                    <ScrollRevealItem
+                      key={person.label}
+                      baseClass={`reveal-item ${idx === 0 ? 'reveal-child-card-deal' : 'reveal-child-tilt'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={340}
+                      className="text-center"
                     >
                       <div
-                        className="w-28 sm:w-32 aspect-[3/4] shrink-0 overflow-hidden border"
-                        style={{ borderColor: st.border }}
+                        className={`relative mx-auto max-w-[230px] bg-[#FFFDF9] p-2.5 pb-6 shadow-md border border-[#E5DBC9] transition-transform duration-500 hover:rotate-0 ${
+                          idx === 0 ? '-rotate-2' : 'rotate-2'
+                        }`}
                       >
-                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-                      </div>
-                      <div className="min-w-0 flex-1 flex flex-col justify-center">
-                        <p className="text-[10px] tracking-[0.2em]" style={{ color: st.mutedText }}>
-                          0{idx + 1} · {person.label}
-                        </p>
-                        <h3
-                          className="text-2xl font-semibold mt-1 mb-1.5 leading-snug"
-                          style={{ fontFamily: displayFont, color: st.primary }}
+                        <span
+                          className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 opacity-70"
+                          style={{
+                            backgroundColor: st.primary,
+                            transform: idx === 0 ? 'translateX(-50%) rotate(-3deg)' : 'translateX(-50%) rotate(3deg)',
+                          }}
+                        />
+                        <div className="aspect-square overflow-hidden bg-[#F1EAE0] flex items-center justify-center">
+                          {person.photo?.trim() ? (
+                            <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                          ) : (
+                            <span className="text-5xl font-semibold text-[#5C4936]" style={{ fontFamily: displayFont }}>
+                              {initials}
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className="text-lg font-semibold mt-3 text-[#2A241E]"
+                          style={{ fontFamily: displayFont }}
                         >
+                          {person.short}
+                        </p>
+                      </div>
+                      <div className="mt-4 px-2">
+                        <p className="text-[11px] tracking-widest mb-0.5" style={{ color: st.primary }}>
+                          {person.label}
+                        </p>
+                        <h3 className="text-base font-semibold mb-1" style={{ fontFamily: displayFont, color: st.text }}>
                           {person.full}
                         </h3>
-                        <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
-                          {person.bio}
-                        </p>
+                        {person.bio?.trim() && (
+                          <p className="text-xs leading-relaxed mb-1.5" style={{ color: st.mutedText }}>
+                            {person.bio}
+                          </p>
+                        )}
                         {person.ig && (
                           <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
                             {person.ig}
                           </span>
                         )}
                       </div>
-                    </div>
-                  </ScrollRevealItem>
-                ))}
-              </div>
-            ) : blockDesign.profileStyle === 'polaroid-tilt' ? (
-              /* 3. POLAROID TILT: Bingkai cetak foto polaroid miring artistik dengan selotip dekoratif */
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-                {people.map((person, idx) => (
-                  <ScrollRevealItem
-                    key={person.label}
-                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-card-deal' : 'reveal-child-tilt'}`}
-                    visibleClass="reveal-item-visible"
-                    batchStepMs={340}
-                    className="text-center"
-                  >
-                    <div
-                      className={`relative mx-auto max-w-[230px] bg-[#FFFDF9] p-2.5 pb-6 shadow-md border border-[#E5DBC9] transition-transform duration-500 hover:rotate-0 ${
-                        idx === 0 ? '-rotate-2' : 'rotate-2'
-                      }`}
-                    >
-                      <span
-                        className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 opacity-70"
-                        style={{
-                          backgroundColor: st.primary,
-                          transform: idx === 0 ? 'translateX(-50%) rotate(-3deg)' : 'translateX(-50%) rotate(3deg)',
-                        }}
-                      />
-                      <div className="aspect-square overflow-hidden bg-[#F1EAE0]">
-                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-                      </div>
-                      <p
-                        className="text-lg font-semibold mt-3 text-[#2A241E]"
-                        style={{ fontFamily: displayFont }}
-                      >
-                        {person.short}
-                      </p>
-                    </div>
-                    <div className="mt-4 px-2">
-                      <p className="text-[11px] tracking-widest mb-0.5" style={{ color: st.primary }}>
-                        {person.label}
-                      </p>
-                      <h3 className="text-base font-semibold mb-1" style={{ fontFamily: displayFont, color: st.text }}>
-                        {person.full}
-                      </h3>
-                      <p className="text-xs leading-relaxed mb-1.5" style={{ color: st.mutedText }}>
-                        {person.bio}
-                      </p>
-                      {person.ig && (
-                        <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
-                          {person.ig}
-                        </span>
-                      )}
-                    </div>
-                  </ScrollRevealItem>
-                ))}
+                    </ScrollRevealItem>
+                  );
+                })}
               </div>
             ) : blockDesign.profileStyle === 'diamond-crest' ? (
-              /* 4. DIAMOND CREST: Bingkai potongan segi delapan mewah khas keraton & songket */
+              /* 4. DIAMOND CREST */
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {people.map((person, idx) => (
-                  <ScrollRevealItem
-                    key={person.label}
-                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
-                    visibleClass="reveal-item-visible"
-                    batchStepMs={340}
-                  >
-                    <div
-                      className="p-5 text-center border relative h-full"
-                      style={{
-                        backgroundColor: st.surface,
-                        borderColor: st.primary,
-                        borderRadius: '8px',
-                        boxShadow: `inset 0 0 0 3px ${mergedTheme.background}, inset 0 0 0 4px ${st.border}`,
-                      }}
+                {people.map((person, idx) => {
+                  const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
+                  return (
+                    <ScrollRevealItem
+                      key={person.label}
+                      baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={340}
                     >
                       <div
-                        className="w-32 h-36 mx-auto mb-3 p-1"
+                        className="p-5 text-center border relative h-full"
                         style={{
-                          backgroundColor: st.primary,
-                          clipPath:
-                            'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)',
+                          backgroundColor: st.surface,
+                          borderColor: st.primary,
+                          borderRadius: '8px',
+                          boxShadow: `inset 0 0 0 3px ${mergedTheme.background}, inset 0 0 0 4px ${st.border}`,
                         }}
                       >
                         <div
-                          className="w-full h-full overflow-hidden"
+                          className="w-28 h-32 mx-auto mb-3 p-1"
                           style={{
+                            backgroundColor: st.primary,
                             clipPath:
                               'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)',
                           }}
                         >
-                          <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                          <div
+                            className="w-full h-full overflow-hidden flex items-center justify-center"
+                            style={{
+                              backgroundColor: mergedTheme.background,
+                              clipPath:
+                                'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)',
+                            }}
+                          >
+                            {person.photo?.trim() ? (
+                              <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                            ) : (
+                              <span className="text-4xl font-semibold" style={{ fontFamily: displayFont, color: st.primary }}>
+                                {initials}
+                              </span>
+                            )}
+                          </div>
                         </div>
+                        <p className="text-[10px] tracking-[0.22em] mb-1" style={{ color: st.mutedText }}>
+                          ✦ {person.label} ✦
+                        </p>
+                        <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                          {person.full}
+                        </h3>
+                        {person.bio?.trim() && (
+                          <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                            {person.bio}
+                          </p>
+                        )}
+                        {person.ig && (
+                          <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                            {person.ig}
+                          </span>
+                        )}
                       </div>
-                      <p className="text-[10px] tracking-[0.22em] mb-1" style={{ color: st.mutedText }}>
-                        ✦ {person.label} ✦
-                      </p>
-                      <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
-                        {person.full}
-                      </h3>
-                      <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
-                        {person.bio}
-                      </p>
-                      {person.ig && (
-                        <span className="text-xs font-medium" style={{ color: st.secondary }}>
-                          {person.ig}
-                        </span>
-                      )}
-                    </div>
-                  </ScrollRevealItem>
-                ))}
+                    </ScrollRevealItem>
+                  );
+                })}
               </div>
             ) : blockDesign.profileStyle === 'overlap-showcase' ? (
-              /* 5. OVERLAP SHOWCASE: Foto besar berlapis bingkai offset + kartu nama melayang */
+              /* 5. OVERLAP SHOWCASE */
               <div className="space-y-6">
-                {people.map((person, idx) => (
-                  <ScrollRevealItem
-                    key={person.label}
-                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
-                    visibleClass="reveal-item-visible"
-                    batchStepMs={340}
-                    className="relative max-w-sm mx-auto"
-                  >
-                    <div className="relative mx-2">
-                      <div
-                        className={`absolute inset-0 border pointer-events-none ${
-                          idx === 0 ? 'translate-x-2 translate-y-2' : '-translate-x-2 translate-y-2'
-                        }`}
-                        style={{ borderColor: st.primary, borderRadius: '14px' }}
-                      />
-                      <div
-                        className="relative aspect-[4/3] overflow-hidden border"
-                        style={{ borderColor: st.border, borderRadius: '14px' }}
-                      >
-                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-                      </div>
-                    </div>
-                    <div
-                      className="relative z-10 -mt-7 mx-5 p-4 border text-center shadow-sm backdrop-blur-sm"
-                      style={{
-                        backgroundColor: st.surface,
-                        borderColor: st.border,
-                        borderRadius: '14px',
-                      }}
+                {people.map((person, idx) => {
+                  const hasPhoto = Boolean(person.photo?.trim());
+                  const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
+                  return (
+                    <ScrollRevealItem
+                      key={person.label}
+                      baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={340}
+                      className="relative max-w-sm mx-auto"
                     >
-                      <p className="text-[10px] tracking-[0.2em] mb-0.5" style={{ color: st.primary }}>
-                        {person.label}
-                      </p>
-                      <h3 className="text-lg font-semibold mb-1" style={{ fontFamily: displayFont, color: st.text }}>
-                        {person.full}
-                      </h3>
-                      <p className="text-xs leading-relaxed mb-1.5" style={{ color: st.mutedText }}>
-                        {person.bio}
-                      </p>
-                      {person.ig && (
-                        <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
-                          {person.ig}
-                        </span>
+                      {hasPhoto && (
+                        <div className="relative mx-2">
+                          <div
+                            className={`absolute inset-0 border pointer-events-none ${
+                              idx === 0 ? 'translate-x-2 translate-y-2' : '-translate-x-2 translate-y-2'
+                            }`}
+                            style={{ borderColor: st.primary, borderRadius: '14px' }}
+                          />
+                          <div
+                            className="relative aspect-[4/3] overflow-hidden border"
+                            style={{ borderColor: st.border, borderRadius: '14px' }}
+                          >
+                            <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                          </div>
+                        </div>
                       )}
-                    </div>
-                  </ScrollRevealItem>
-                ))}
+                      <div
+                        className={`relative z-10 ${hasPhoto ? '-mt-7 mx-5' : ''} p-4 border text-center shadow-sm backdrop-blur-sm`}
+                        style={{
+                          backgroundColor: st.surface,
+                          borderColor: st.border,
+                          borderRadius: '14px',
+                        }}
+                      >
+                        {!hasPhoto && (
+                          <div
+                            className="w-16 h-16 rounded-full mx-auto mb-2.5 border flex items-center justify-center text-2xl font-semibold"
+                            style={{ borderColor: st.primary, color: st.primary, fontFamily: displayFont }}
+                          >
+                            {initials}
+                          </div>
+                        )}
+                        <p className="text-[10px] tracking-[0.2em] mb-0.5" style={{ color: st.primary }}>
+                          {person.label}
+                        </p>
+                        <h3 className="text-lg font-semibold mb-1" style={{ fontFamily: displayFont, color: st.text }}>
+                          {person.full}
+                        </h3>
+                        {person.bio?.trim() && (
+                          <p className="text-xs leading-relaxed mb-1.5" style={{ color: st.mutedText }}>
+                            {person.bio}
+                          </p>
+                        )}
+                        {person.ig && (
+                          <span className="text-[11px] font-medium" style={{ color: st.secondary }}>
+                            {person.ig}
+                          </span>
+                        )}
+                      </div>
+                    </ScrollRevealItem>
+                  );
+                })}
               </div>
             ) : blockDesign.profileStyle === 'arch-sanctuary' ? (
-              /* 6. ARCH SANCTUARY: Jendela kubah tinggi berbingkai arsitektural */
+              /* 6. ARCH SANCTUARY */
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {people.map((person, idx) => (
-                  <ScrollRevealItem
-                    key={person.label}
-                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
-                    visibleClass="reveal-item-visible"
-                    batchStepMs={340}
-                  >
-                    <div
-                      className="p-5 pt-6 text-center border relative h-full"
-                      style={{
-                        backgroundColor: st.surface,
-                        borderColor: st.border,
-                        borderRadius: '140px 140px 20px 20px',
-                      }}
+                {people.map((person, idx) => {
+                  const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
+                  return (
+                    <ScrollRevealItem
+                      key={person.label}
+                      baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={340}
                     >
                       <div
-                        className="w-28 h-36 mx-auto mb-3.5 overflow-hidden border-2 p-1"
+                        className="p-5 pt-6 text-center border relative h-full"
                         style={{
-                          borderColor: st.primary,
-                          borderRadius: '999px 999px 14px 14px',
+                          backgroundColor: st.surface,
+                          borderColor: st.border,
+                          borderRadius: '140px 140px 20px 20px',
                         }}
                       >
                         <div
-                          className="w-full h-full overflow-hidden"
-                          style={{ borderRadius: '999px 999px 10px 10px' }}
+                          className="w-24 h-32 mx-auto mb-3.5 overflow-hidden border-2 p-1"
+                          style={{
+                            borderColor: st.primary,
+                            borderRadius: '999px 999px 14px 14px',
+                          }}
                         >
-                          <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                          <div
+                            className="w-full h-full overflow-hidden flex items-center justify-center"
+                            style={{ borderRadius: '999px 999px 10px 10px', backgroundColor: mergedTheme.background }}
+                          >
+                            {person.photo?.trim() ? (
+                              <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                            ) : (
+                              <span className="text-3xl font-semibold" style={{ fontFamily: displayFont, color: st.primary }}>
+                                {initials}
+                              </span>
+                            )}
+                          </div>
                         </div>
+                        <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
+                          {person.label}
+                        </p>
+                        <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                          {person.full}
+                        </h3>
+                        {person.bio?.trim() && (
+                          <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                            {person.bio}
+                          </p>
+                        )}
+                        {person.ig && (
+                          <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                            {person.ig}
+                          </span>
+                        )}
                       </div>
-                      <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
-                        {person.label}
-                      </p>
-                      <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
-                        {person.full}
-                      </h3>
-                      <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
-                        {person.bio}
-                      </p>
-                      {person.ig && (
-                        <span className="text-xs font-medium" style={{ color: st.secondary }}>
-                          {person.ig}
-                        </span>
-                      )}
-                    </div>
-                  </ScrollRevealItem>
-                ))}
+                    </ScrollRevealItem>
+                  );
+                })}
               </div>
             ) : blockDesign.profileStyle === 'botanical-oval' ? (
-              /* 7. BOTANICAL OVAL: Potret oval vertikal tinggi ala cameo taman botani */
+              /* 7. BOTANICAL OVAL */
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {people.map((person, idx) => (
-                  <ScrollRevealItem
-                    key={person.label}
-                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
-                    visibleClass="reveal-item-visible"
-                    batchStepMs={340}
-                    className="text-center px-2"
-                  >
-                    <div
-                      className="w-32 h-44 mx-auto mb-3.5 rounded-full p-1.5 border"
-                      style={{ borderColor: st.primary }}
+                {people.map((person, idx) => {
+                  const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
+                  return (
+                    <ScrollRevealItem
+                      key={person.label}
+                      baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={340}
+                      className="text-center px-2"
                     >
                       <div
-                        className="w-full h-full rounded-full overflow-hidden border"
-                        style={{ borderColor: st.border }}
-                      >
-                        <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
-                      </div>
-                    </div>
-                    <p className="text-[11px] tracking-widest mb-1" style={{ color: st.primary }}>
-                      {person.label}
-                    </p>
-                    <h3 className="text-xl font-semibold mb-1" style={{ fontFamily: displayFont, color: st.text }}>
-                      {person.full}
-                    </h3>
-                    <p className="text-xs leading-relaxed mb-1.5" style={{ color: st.mutedText }}>
-                      {person.bio}
-                    </p>
-                    {person.ig && (
-                      <span className="text-xs font-medium" style={{ color: st.secondary }}>
-                        {person.ig}
-                      </span>
-                    )}
-                  </ScrollRevealItem>
-                ))}
-              </div>
-            ) : (
-              /* 8. CLASSIC CIRCLE: Medali lingkaran klasik yang halus */
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {people.map((person, idx) => (
-                  <ScrollRevealItem
-                    key={person.label}
-                    baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
-                    visibleClass="reveal-item-visible"
-                    batchStepMs={340}
-                  >
-                    <div
-                      className="p-5 text-center border h-full"
-                      style={{
-                        backgroundColor: st.surface,
-                        borderColor: st.border,
-                        borderRadius: template.layout.cardRadius,
-                      }}
-                    >
-                      <div
-                        className="w-24 h-24 rounded-full mx-auto mb-3 overflow-hidden border-2 p-1"
+                        className="w-28 h-36 mx-auto mb-3.5 rounded-full p-1.5 border"
                         style={{ borderColor: st.primary }}
                       >
-                        <SafeImage
-                          src={person.photo}
-                          alt={person.full}
-                          className="w-full h-full rounded-full object-cover object-top"
-                        />
+                        <div
+                          className="w-full h-full rounded-full overflow-hidden border flex items-center justify-center"
+                          style={{ borderColor: st.border, backgroundColor: st.surface }}
+                        >
+                          {person.photo?.trim() ? (
+                            <SafeImage src={person.photo} alt={person.full} className="w-full h-full object-cover object-top" />
+                          ) : (
+                            <span className="text-4xl font-semibold" style={{ fontFamily: displayFont, color: st.primary }}>
+                              {initials}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
+                      <p className="text-[11px] tracking-widest mb-1" style={{ color: st.primary }}>
                         {person.label}
                       </p>
-                      <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                      <h3 className="text-xl font-semibold mb-1" style={{ fontFamily: displayFont, color: st.text }}>
                         {person.full}
                       </h3>
-                      <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
-                        {person.bio}
-                      </p>
+                      {person.bio?.trim() && (
+                        <p className="text-xs leading-relaxed mb-1.5" style={{ color: st.mutedText }}>
+                          {person.bio}
+                        </p>
+                      )}
                       {person.ig && (
                         <span className="text-xs font-medium" style={{ color: st.secondary }}>
                           {person.ig}
                         </span>
                       )}
-                    </div>
-                  </ScrollRevealItem>
-                ))}
+                    </ScrollRevealItem>
+                  );
+                })}
+              </div>
+            ) : (
+              /* 8. CLASSIC CIRCLE */
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {people.map((person, idx) => {
+                  const initials = (person.short || person.full || '?').slice(0, 1).toUpperCase();
+                  return (
+                    <ScrollRevealItem
+                      key={person.label}
+                      baseClass={`reveal-item ${idx === 0 ? 'reveal-child-left' : 'reveal-child-right'}`}
+                      visibleClass="reveal-item-visible"
+                      batchStepMs={340}
+                    >
+                      <div
+                        className="p-5 text-center border h-full"
+                        style={{
+                          backgroundColor: st.surface,
+                          borderColor: st.border,
+                          borderRadius: template.layout.cardRadius,
+                        }}
+                      >
+                        <div
+                          className="w-24 h-24 rounded-full mx-auto mb-3 overflow-hidden border-2 p-1 flex items-center justify-center"
+                          style={{ borderColor: st.primary, backgroundColor: mergedTheme.background }}
+                        >
+                          {person.photo?.trim() ? (
+                            <SafeImage
+                              src={person.photo}
+                              alt={person.full}
+                              className="w-full h-full rounded-full object-cover object-top"
+                            />
+                          ) : (
+                            <span className="text-3xl font-semibold" style={{ fontFamily: displayFont, color: st.primary }}>
+                              {initials}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] tracking-widest mb-1" style={{ color: st.mutedText }}>
+                          {person.label}
+                        </p>
+                        <h3 className="text-lg font-semibold mb-1.5" style={{ fontFamily: displayFont, color: st.primary }}>
+                          {person.full}
+                        </h3>
+                        {person.bio?.trim() && (
+                          <p className="text-xs leading-relaxed mb-2" style={{ color: st.mutedText }}>
+                            {person.bio}
+                          </p>
+                        )}
+                        {person.ig && (
+                          <span className="text-xs font-medium" style={{ color: st.secondary }}>
+                            {person.ig}
+                          </span>
+                        )}
+                      </div>
+                    </ScrollRevealItem>
+                  );
+                })}
               </div>
             )}
           </ScrollRevealSection>
@@ -3211,6 +3478,9 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
       case 'parents': {
         const st = getSectionTheme('parents');
         const bg = getSectionBackdrop('parents');
+        const hasGroomParents = Boolean(c.groomFather?.trim() || c.groomMother?.trim());
+        const hasBrideParents = Boolean(c.brideFather?.trim() || c.brideMother?.trim());
+        if (!hasGroomParents && !hasBrideParents) return null;
         return (
           <ScrollRevealSection
             key={`${section.id}-${animationPreset}`}
@@ -3232,29 +3502,33 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               <p className="text-xs tracking-widest mb-3 reveal-child reveal-child-down" style={{ color: st.primary }}>
                 Dengan Doa Restu Kedua Orang Tua
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <ScrollRevealItem
-                  baseClass="reveal-item reveal-child-left"
-                  visibleClass="reveal-item-visible"
-                  batchStepMs={300}
-                >
-                  <p className="text-xs mb-1" style={{ color: st.mutedText }}>
-                    Putra dari Pasangan
-                  </p>
-                  <p className="font-medium">{c.groomFather}</p>
-                  <p className="font-medium">{c.groomMother}</p>
-                </ScrollRevealItem>
-                <ScrollRevealItem
-                  baseClass="reveal-item reveal-child-right"
-                  visibleClass="reveal-item-visible"
-                  batchStepMs={300}
-                >
-                  <p className="text-xs mb-1" style={{ color: st.mutedText }}>
-                    Putri dari Pasangan
-                  </p>
-                  <p className="font-medium">{c.brideFather}</p>
-                  <p className="font-medium">{c.brideMother}</p>
-                </ScrollRevealItem>
+              <div className={`grid grid-cols-1 ${hasGroomParents && hasBrideParents ? 'sm:grid-cols-2' : ''} gap-4 text-sm`}>
+                {hasGroomParents && (
+                  <ScrollRevealItem
+                    baseClass="reveal-item reveal-child-left"
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={300}
+                  >
+                    <p className="text-xs mb-1" style={{ color: st.mutedText }}>
+                      Putra dari Pasangan
+                    </p>
+                    {c.groomFather?.trim() && <p className="font-medium">{c.groomFather}</p>}
+                    {c.groomMother?.trim() && <p className="font-medium">{c.groomMother}</p>}
+                  </ScrollRevealItem>
+                )}
+                {hasBrideParents && (
+                  <ScrollRevealItem
+                    baseClass="reveal-item reveal-child-right"
+                    visibleClass="reveal-item-visible"
+                    batchStepMs={300}
+                  >
+                    <p className="text-xs mb-1" style={{ color: st.mutedText }}>
+                      Putri dari Pasangan
+                    </p>
+                    {c.brideFather?.trim() && <p className="font-medium">{c.brideFather}</p>}
+                    {c.brideMother?.trim() && <p className="font-medium">{c.brideMother}</p>}
+                  </ScrollRevealItem>
+                )}
               </div>
             </div>
           </ScrollRevealSection>
@@ -3392,13 +3666,19 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             ) : blockDesign.countdownStyle === 'photo-banner' ? (
               <div
                 className="relative overflow-hidden border px-4 py-8 text-center"
-                style={{ borderColor: st.primary, borderRadius: template.layout.cardRadius }}
+                style={{
+                  borderColor: st.primary,
+                  borderRadius: template.layout.cardRadius,
+                  background: `linear-gradient(135deg, ${st.surface}, #181410)`,
+                }}
               >
-                <SafeImage
-                  src={c.coverPhoto || c.galleryPhotos?.[0]}
-                  alt="Latar hitung mundur"
-                  className="absolute inset-0 w-full h-full object-cover scale-105"
-                />
+                {!hidePhotos && (c.coverPhoto?.trim() || c.galleryPhotos?.[0]?.trim()) && (
+                  <SafeImage
+                    src={c.coverPhoto || c.galleryPhotos?.[0]}
+                    alt="Latar hitung mundur"
+                    className="absolute inset-0 w-full h-full object-cover scale-105"
+                  />
+                )}
                 <div
                   className="absolute inset-0"
                   style={{
@@ -3510,18 +3790,19 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         const venue = isCeremony ? c.ceremonyVenue : c.receptionVenue;
         const address = isCeremony ? c.ceremonyAddress : c.receptionAddress;
         const Icon = isCeremony ? Calendar : Heart;
-        const eventPhoto = isCeremony
-          ? c.galleryPhotos?.[0] || c.coverPhoto
-          : c.galleryPhotos?.[1] || c.coverPhoto;
+        const eventPhoto = hidePhotos
+          ? ''
+          : isCeremony
+            ? c.galleryPhotos?.[0] || c.coverPhoto
+            : c.galleryPhotos?.[1] || c.coverPhoto;
 
         if (!isFreshAi && !bg && isFreshReferenceVariant(effectiveHeroVariant)) {
           const pal = FRESH_REF_PALETTES[effectiveHeroVariant];
+          const mapSearchQuery = c.mapsQuery?.trim() || address?.trim() || venue?.trim() || '';
           const mapsLink =
             c.mapsUrl?.trim() ||
-            (hasSection('maps') || hasSection('location')
-              ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                  c.mapsQuery || venue || 'Jakarta'
-                )}`
+            ((hasSection('maps') || hasSection('location')) && mapSearchQuery
+              ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapSearchQuery)}`
               : undefined);
           return (
             <ScrollRevealSection
@@ -3665,25 +3946,35 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                           <p className="text-xs font-medium" style={{ color: mistyPack.kickerColor }}>
                             {monthYear}
                           </p>
-                          <p
-                            className="text-[11px] mt-1.5 inline-flex items-center gap-1"
-                            style={{ color: mistyPack.mutedColor }}
-                          >
-                            <Clock className="w-3 h-3" /> {time}
-                          </p>
-                          <div
-                            className="w-10 h-px my-3 opacity-60"
-                            style={{ backgroundColor: mistyPack.bandBg }}
-                          />
-                          <p className="text-xs font-semibold" style={{ color: mistyPack.textColor }}>
-                            {venue}
-                          </p>
-                          <p
-                            className="text-[11px] mt-0.5 leading-relaxed max-w-[210px]"
-                            style={{ color: mistyPack.mutedColor }}
-                          >
-                            {address}
-                          </p>
+                          {time?.trim() && (
+                            <p
+                              className="text-[11px] mt-1.5 inline-flex items-center gap-1"
+                              style={{ color: mistyPack.mutedColor }}
+                            >
+                              <Clock className="w-3 h-3" /> {time}
+                            </p>
+                          )}
+                          {(venue?.trim() || address?.trim()) && (
+                            <>
+                              <div
+                                className="w-10 h-px my-3 opacity-60"
+                                style={{ backgroundColor: mistyPack.bandBg }}
+                              />
+                              {venue?.trim() && (
+                                <p className="text-xs font-semibold" style={{ color: mistyPack.textColor }}>
+                                  {venue}
+                                </p>
+                              )}
+                              {address?.trim() && (
+                                <p
+                                  className="text-[11px] mt-0.5 leading-relaxed max-w-[210px]"
+                                  style={{ color: mistyPack.mutedColor }}
+                                >
+                                  {address}
+                                </p>
+                              )}
+                            </>
+                          )}
                         </div>
                       </OgeeMedallionFrame>
                     </div>
@@ -3698,13 +3989,16 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 style={{
                   borderColor: st.primary,
                   borderRadius: template.layout.cardRadius,
+                  background: `linear-gradient(155deg, ${st.surface}, #181410)`,
                 }}
               >
-                <SafeImage
-                  src={eventPhoto}
-                  alt={title}
-                  className="absolute inset-0 w-full h-full object-cover scale-105"
-                />
+                {!hidePhotos && eventPhoto?.trim() && (
+                  <SafeImage
+                    src={eventPhoto}
+                    alt={title}
+                    className="absolute inset-0 w-full h-full object-cover scale-105"
+                  />
+                )}
                 <div
                   className="absolute inset-0"
                   style={{
@@ -3721,15 +4015,27 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   <h3 className="text-2xl font-semibold mb-2 text-white reveal-child reveal-child-up reveal-delay-1" style={{ fontFamily: displayFont }}>
                     {title}
                   </h3>
-                  <p className="text-sm font-medium text-white/95 reveal-child reveal-child-up reveal-delay-2">{date}</p>
-                  <p className="text-xs mt-1 inline-flex items-center gap-1 text-[#E8C688] reveal-child reveal-child-up reveal-delay-2">
-                    <Clock className="w-3.5 h-3.5" /> {time}
-                  </p>
-                  <SectionDivider style={template.decorations.dividerStyle} color="#E8C688" />
-                  <p className="text-sm font-semibold text-white reveal-child reveal-child-up reveal-delay-3">{venue}</p>
-                  <p className="text-xs mt-1 max-w-xs mx-auto text-white/80 leading-relaxed reveal-child reveal-child-up reveal-delay-3">
-                    {address}
-                  </p>
+                  {date?.trim() && (
+                    <p className="text-sm font-medium text-white/95 reveal-child reveal-child-up reveal-delay-2">{date}</p>
+                  )}
+                  {time?.trim() && (
+                    <p className="text-xs mt-1 inline-flex items-center gap-1 text-[#E8C688] reveal-child reveal-child-up reveal-delay-2">
+                      <Clock className="w-3.5 h-3.5" /> {time}
+                    </p>
+                  )}
+                  {(venue?.trim() || address?.trim()) && (
+                    <>
+                      <SectionDivider style={template.decorations.dividerStyle} color="#E8C688" />
+                      {venue?.trim() && (
+                        <p className="text-sm font-semibold text-white reveal-child reveal-child-up reveal-delay-3">{venue}</p>
+                      )}
+                      {address?.trim() && (
+                        <p className="text-xs mt-1 max-w-xs mx-auto text-white/80 leading-relaxed reveal-child reveal-child-up reveal-delay-3">
+                          {address}
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
             ) : blockDesign.eventStyle === 'editorial-ledger' ? (
@@ -3742,11 +4048,19 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                     {isCeremony ? '01' : '02'}
                   </span>
                 </div>
-                <p className="text-sm font-medium reveal-child reveal-child-up reveal-delay-1">{date} · {time}</p>
-                <p className="text-sm font-medium mt-2 reveal-child reveal-child-up reveal-delay-2">{venue}</p>
-                <p className="text-xs mt-1 leading-relaxed reveal-child reveal-child-up reveal-delay-2" style={{ color: st.mutedText }}>
-                  {address}
-                </p>
+                {(date?.trim() || time?.trim()) && (
+                  <p className="text-sm font-medium reveal-child reveal-child-up reveal-delay-1">
+                    {[date?.trim(), time?.trim()].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                {venue?.trim() && (
+                  <p className="text-sm font-medium mt-2 reveal-child reveal-child-up reveal-delay-2">{venue}</p>
+                )}
+                {address?.trim() && (
+                  <p className="text-xs mt-1 leading-relaxed reveal-child reveal-child-up reveal-delay-2" style={{ color: st.mutedText }}>
+                    {address}
+                  </p>
+                )}
               </div>
             ) : (
               <div
@@ -3775,15 +4089,27 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                 <h3 className="text-xl font-semibold mb-2 reveal-child reveal-child-up reveal-delay-1" style={{ fontFamily: displayFont }}>
                   {title}
                 </h3>
-                <p className="text-sm font-medium reveal-child reveal-child-up reveal-delay-2">{date}</p>
-                <p className="text-xs mt-1 inline-flex items-center gap-1 reveal-child reveal-child-up reveal-delay-2" style={{ color: st.mutedText }}>
-                  <Clock className="w-3.5 h-3.5" /> {time}
-                </p>
-                <SectionDivider style={template.decorations.dividerStyle} color={st.primary} />
-                <p className="text-sm font-medium reveal-child reveal-child-up reveal-delay-3">{venue}</p>
-                <p className="text-xs mt-1 max-w-xs mx-auto reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
-                  {address}
-                </p>
+                {date?.trim() && (
+                  <p className="text-sm font-medium reveal-child reveal-child-up reveal-delay-2">{date}</p>
+                )}
+                {time?.trim() && (
+                  <p className="text-xs mt-1 inline-flex items-center gap-1 reveal-child reveal-child-up reveal-delay-2" style={{ color: st.mutedText }}>
+                    <Clock className="w-3.5 h-3.5" /> {time}
+                  </p>
+                )}
+                {(venue?.trim() || address?.trim()) && (
+                  <>
+                    <SectionDivider style={template.decorations.dividerStyle} color={st.primary} />
+                    {venue?.trim() && (
+                      <p className="text-sm font-medium reveal-child reveal-child-up reveal-delay-3">{venue}</p>
+                    )}
+                    {address?.trim() && (
+                      <p className="text-xs mt-1 max-w-xs mx-auto reveal-child reveal-child-up reveal-delay-3" style={{ color: st.mutedText }}>
+                        {address}
+                      </p>
+                    )}
+                  </>
+                )}
               </div>
             )}
           </ScrollRevealSection>
@@ -3793,26 +4119,29 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
       case 'love_story': {
         const st = getSectionTheme('love_story');
         const bg = getSectionBackdrop('love_story');
-        const storyPhotoMode =
-          c.storyPhotoMode ||
-          (blockDesign.storyStyle === 'sand-story-spray' ||
-          blockDesign.storyStyle === 'highland-dome-story'
-            ? 'single-cover'
-            : blockDesign.storyStyle === 'photo-magazine' ||
-                (c.loveStory || []).some((it) => Boolean(it.photoUrl?.trim()))
-              ? 'per-story'
-              : 'none');
-        const storyCoverSrc =
-          c.storyCoverPhoto?.trim() || c.galleryPhotos?.[0] || c.coverPhoto;
+        const storyPhotoMode = hidePhotos
+          ? 'none'
+          : c.storyPhotoMode ||
+            (blockDesign.storyStyle === 'sand-story-spray' ||
+            blockDesign.storyStyle === 'highland-dome-story'
+              ? 'single-cover'
+              : blockDesign.storyStyle === 'photo-magazine' ||
+                  (c.loveStory || []).some((it) => Boolean(it.photoUrl?.trim()))
+                ? 'per-story'
+                : 'none');
+        const storyCoverSrc = hidePhotos
+          ? ''
+          : c.storyCoverPhoto?.trim() || c.galleryPhotos?.[0] || c.coverPhoto;
         const resolveStoryItemPhoto = (
           itemPhoto: string | undefined,
           idx: number,
           fallbackToGallery: boolean
         ) => {
+          if (hidePhotos) return '';
           if (itemPhoto?.trim()) return itemPhoto.trim();
           if (!fallbackToGallery) return '';
-          return c.galleryPhotos && c.galleryPhotos.length > 0
-            ? c.galleryPhotos[idx % c.galleryPhotos.length]
+          return galleryItems.length > 0
+            ? galleryItems[idx % galleryItems.length]
             : c.coverPhoto;
         };
 
@@ -4322,7 +4651,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   : 'grid grid-cols-2 gap-3'
               }
             >
-              {(c.galleryPhotos || []).map((photoUrl, idx) => {
+              {galleryItems.map((photoUrl, idx) => {
                 const isSandGrid = blockDesign.galleryStyle === 'sand-journal-grid';
                 const isMasonry = blockDesign.galleryStyle === 'masonry-showcase';
                 const isFeaturedWide =
@@ -4413,7 +4742,17 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
         );
 
       case 'maps': {
-        const embedSrc = `https://www.google.com/maps?q=${encodeURIComponent(c.mapsQuery || c.ceremonyAddress)}&output=embed`;
+        const mapSearchQuery =
+          c.mapsQuery?.trim() ||
+          c.ceremonyAddress?.trim() ||
+          c.ceremonyVenue?.trim() ||
+          c.receptionVenue?.trim() ||
+          '';
+        const hasValidDirectUrl = Boolean(c.mapsUrl && /^https?:\/\//i.test(c.mapsUrl.trim()));
+        if (!mapSearchQuery && !hasValidDirectUrl) return null;
+        const embedSrc = mapSearchQuery
+          ? `https://www.google.com/maps?q=${encodeURIComponent(mapSearchQuery)}&output=embed`
+          : '';
         return (
           <ScrollRevealSection
             key={`${section.id}-${animationPreset}`}
@@ -4421,24 +4760,26 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             sectionId="maps"
             className="px-6 pb-8"
           >
-            <div
-              className="overflow-hidden border mb-3 reveal-child reveal-child-zoom"
-              style={{ borderColor: mergedTheme.border, borderRadius: template.layout.cardRadius }}
-            >
-              <iframe
-                title="Peta Lokasi Pernikahan Google Maps"
-                src={embedSrc}
-                className="w-full h-52 border-0"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
-            </div>
+            {embedSrc && (
+              <div
+                className="overflow-hidden border mb-3 reveal-child reveal-child-zoom"
+                style={{ borderColor: mergedTheme.border, borderRadius: template.layout.cardRadius }}
+              >
+                <iframe
+                  title="Peta Lokasi Pernikahan Google Maps"
+                  src={embedSrc}
+                  className="w-full h-52 border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+            )}
             <div className="text-center reveal-child reveal-child-up reveal-delay-2">
               <a
                 href={
-                  c.mapsUrl && /^https?:\/\//i.test(c.mapsUrl.trim())
+                  hasValidDirectUrl
                     ? c.mapsUrl.trim()
-                    : `https://maps.google.com/?q=${encodeURIComponent(c.ceremonyAddress)}`
+                    : `https://maps.google.com/?q=${encodeURIComponent(mapSearchQuery)}`
                 }
                 target="_blank"
                 rel="noopener noreferrer"
@@ -4474,7 +4815,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
             className={bg ? 'py-12 px-6' : sectionPad}
             style={{ color: st.text }}
           >
-            {isSandBotanicalRsvp && !bg && (
+            {isSandBotanicalRsvp && !bg && !hidePhotos && (
               <div className="mb-5 reveal-child reveal-child-clip">
                 <div
                   className="w-full aspect-[16/10] overflow-hidden border shadow-sm"
@@ -4819,12 +5160,15 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
               >
                 Hadiah Pernikahan
               </h2>
-              <p
-                className="text-xs leading-relaxed mb-5 max-w-sm mx-auto reveal-child reveal-child-up reveal-delay-2"
-                style={{ color: st.mutedText }}
-              >
-                {c.giftNote}
-              </p>
+              {c.giftNote?.trim() && (
+                <p
+                  className="text-xs leading-relaxed mb-5 max-w-sm mx-auto reveal-child reveal-child-up reveal-delay-2"
+                  style={{ color: st.mutedText }}
+                >
+                  {c.giftNote}
+                </p>
+              )}
+              {(c.giftAccounts || []).length > 0 && (
               <div className="space-y-3">
                 {(c.giftAccounts || []).map((acc, idx) => (
                   <ScrollRevealItem
@@ -4861,6 +5205,7 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   </ScrollRevealItem>
                 ))}
               </div>
+              )}
             </div>
           </ScrollRevealSection>
         );
@@ -5056,12 +5401,14 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   >
                     Terima Kasih
                   </p>
-                  <p
-                    className="text-xs font-medium leading-relaxed max-w-[230px] mx-auto mb-5 reveal-child reveal-child-up reveal-delay-2"
-                    style={{ color: mistyPack.kickerColor }}
-                  >
-                    {c.closingMessage}
-                  </p>
+                  {c.closingMessage?.trim() && (
+                    <p
+                      className="text-xs font-medium leading-relaxed max-w-[230px] mx-auto mb-5 reveal-child reveal-child-up reveal-delay-2"
+                      style={{ color: mistyPack.kickerColor }}
+                    >
+                      {c.closingMessage}
+                    </p>
+                  )}
                   <p
                     className="text-[10px] font-semibold tracking-[0.22em] uppercase mb-1 reveal-child reveal-child-left reveal-delay-2"
                     style={{ color: mistyPack.mutedColor }}
@@ -5146,9 +5493,11 @@ export const InvitationRenderer: React.FC<InvitationRendererProps> = ({
                   compact
                 />
               </div>
-              <p className="text-xs leading-relaxed max-w-sm mx-auto mb-4 reveal-child reveal-child-up reveal-delay-1" style={{ color: st.mutedText }}>
-                {c.closingMessage}
-              </p>
+              {c.closingMessage?.trim() && (
+                <p className="text-xs leading-relaxed max-w-sm mx-auto mb-4 reveal-child reveal-child-up reveal-delay-1" style={{ color: st.mutedText }}>
+                  {c.closingMessage}
+                </p>
+              )}
               <p className="text-xs tracking-widest mb-1 reveal-child reveal-child-left reveal-delay-2" style={{ color: st.mutedText }}>
                 Dengan Segenap Cinta
               </p>

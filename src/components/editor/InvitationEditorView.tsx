@@ -395,10 +395,21 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
   };
 
   const updateContent = (patch: Partial<InvitationContent>) => {
-    commitChange((prev) => ({
-      ...prev,
-      content: { ...prev.content, ...patch },
-    }));
+    commitChange((prev) => {
+      const setsCustomMedia =
+        (typeof patch.coverPhoto === 'string' && patch.coverPhoto.trim().length > 0) ||
+        (typeof patch.groomPhoto === 'string' && patch.groomPhoto.trim().length > 0) ||
+        (typeof patch.bridePhoto === 'string' && patch.bridePhoto.trim().length > 0) ||
+        (Array.isArray(patch.galleryPhotos) && patch.galleryPhotos.length > 0);
+      return {
+        ...prev,
+        content: {
+          ...prev.content,
+          ...patch,
+          ...(setsCustomMedia && patch.hidePhotos === undefined ? { hidePhotos: false } : {}),
+        },
+      };
+    });
   };
 
   const handleUndo = () => {
@@ -599,8 +610,10 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
           ...prev,
           content: {
             ...prev.content,
+            hidePhotos: false,
             galleryPhotos: [...(prev.content.galleryPhotos || []), ...compressedUrls],
           },
+          sections: prev.sections.map((s) => (s.id === 'gallery' ? { ...s, enabled: true } : s)),
         }));
         setUploadNotice(
           `${compressedUrls.length} foto galeri terkompresi: ${formatFileSize(totalOrig)} → ${formatFileSize(totalComp)}`
@@ -900,7 +913,9 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
     profileStyle: activeBlockDesign.profileStyle,
   });
   const quickBackdropPhotos = [
-    { label: 'Foto Sampul', url: draft.content.coverPhoto || GENERATED_ASSETS.weddingCoupleHero },
+    ...(draft.content.coverPhoto || !draft.content.hidePhotos
+      ? [{ label: 'Foto Sampul', url: draft.content.coverPhoto || GENERATED_ASSETS.weddingCoupleHero }]
+      : []),
     { label: 'Foto Pria', url: resolvedEditorPortraits.groomPhoto },
     { label: 'Foto Wanita', url: resolvedEditorPortraits.bridePhoto },
     ...(draft.content.galleryPhotos || []).map((url, i) => ({
@@ -1241,22 +1256,34 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                       {/* Groom Photo Upload + Link URL */}
                       <div className="p-2.5 rounded-xl bg-white border border-[#E4D9C7] space-y-2">
                         <div className="flex items-center gap-2.5">
-                          <img
-                            src={resolvedEditorPortraits.groomPhoto}
-                            alt={draft.content.groomName}
-                            className="w-12 h-12 rounded-xl object-cover object-top border border-[#DDD3C3] shrink-0"
-                          />
+                          {resolvedEditorPortraits.groomPhoto ? (
+                            <img
+                              src={resolvedEditorPortraits.groomPhoto}
+                              alt={draft.content.groomName}
+                              className="w-12 h-12 rounded-xl object-cover object-top border border-[#DDD3C3] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-xl border border-[#DDD3C3] bg-[#FAF7F2] text-[#756B61] font-serif text-lg flex items-center justify-center shrink-0">
+                              {(draft.content.groomName || 'P')[0]}
+                            </div>
+                          )}
                           <div className="flex-1 min-w-0">
                             <p className="text-[11px] font-medium text-[#24201C]">
                               Foto Mempelai Pria
-                              {!draft.content.groomPhoto && (
+                              {draft.content.hidePhotos && !draft.content.groomPhoto ? (
+                                <span className="ml-1.5 text-[10px] font-normal text-[#8C8073]">
+                                  (Mode tanpa foto)
+                                </span>
+                              ) : !draft.content.groomPhoto ? (
                                 <span className="ml-1.5 text-[10px] font-normal text-[#8C8073]">
                                   (Avatar bawaan)
                                 </span>
-                              )}
+                              ) : null}
                             </p>
                             <p className="text-[10px] text-[#8C8073]">
-                              Jika kosong otomatis memakai avatar pria ilustrasi
+                              {draft.content.hidePhotos
+                                ? 'Mengunggah foto otomatis keluar dari Mode Tanpa Foto'
+                                : 'Jika kosong otomatis memakai avatar pria ilustrasi'}
                             </p>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                               <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1E1B18] text-white text-[10px] font-medium cursor-pointer hover:bg-[#322D28]">
@@ -1398,22 +1425,34 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                       {/* Bride Photo Upload + Link URL */}
                       <div className="p-2.5 rounded-xl bg-white border border-[#E4D9C7] space-y-2">
                         <div className="flex items-center gap-2.5">
-                          <img
-                            src={resolvedEditorPortraits.bridePhoto}
-                            alt={draft.content.brideName}
-                            className="w-12 h-12 rounded-xl object-cover object-top border border-[#DDD3C3] shrink-0"
-                          />
+                          {resolvedEditorPortraits.bridePhoto ? (
+                            <img
+                              src={resolvedEditorPortraits.bridePhoto}
+                              alt={draft.content.brideName}
+                              className="w-12 h-12 rounded-xl object-cover object-top border border-[#DDD3C3] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-xl border border-[#DDD3C3] bg-[#FAF7F2] text-[#756B61] font-serif text-lg flex items-center justify-center shrink-0">
+                              {(draft.content.brideName || 'W')[0]}
+                            </div>
+                          )}
                           <div className="flex-1 min-w-0">
                             <p className="text-[11px] font-medium text-[#24201C]">
                               Foto Mempelai Wanita
-                              {!draft.content.bridePhoto && (
+                              {draft.content.hidePhotos && !draft.content.bridePhoto ? (
+                                <span className="ml-1.5 text-[10px] font-normal text-[#8C8073]">
+                                  (Mode tanpa foto)
+                                </span>
+                              ) : !draft.content.bridePhoto ? (
                                 <span className="ml-1.5 text-[10px] font-normal text-[#8C8073]">
                                   (Avatar bawaan)
                                 </span>
-                              )}
+                              ) : null}
                             </p>
                             <p className="text-[10px] text-[#8C8073]">
-                              Jika kosong otomatis memakai avatar wanita ilustrasi
+                              {draft.content.hidePhotos
+                                ? 'Mengunggah foto otomatis keluar dari Mode Tanpa Foto'
+                                : 'Jika kosong otomatis memakai avatar wanita ilustrasi'}
                             </p>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                               <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1E1B18] text-white text-[10px] font-medium cursor-pointer hover:bg-[#322D28]">
@@ -2440,6 +2479,53 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                   </div>
                 )}
 
+                {/* Photo-Free / Typographic Monogram Mode */}
+                <div className="p-3 rounded-xl border border-[#E4D9C7] bg-[#FAF7F2]/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-[#24201C] text-xs">
+                        Mode Tanpa Foto (Tipografi &amp; Monogram)
+                      </p>
+                      <p className="text-[10px] text-[#8C8073] mt-0.5 leading-relaxed">
+                        Aktifkan bila mempelai tidak ingin menampilkan foto di sampul, profil, maupun galeri.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextHide = !Boolean(draft.content.hidePhotos);
+                        commitChange((prev) => ({
+                          ...prev,
+                          content: {
+                            ...prev.content,
+                            hidePhotos: nextHide,
+                            ...(nextHide
+                              ? {
+                                  coverPhoto: '',
+                                  groomPhoto: '',
+                                  bridePhoto: '',
+                                  galleryPhotos: [],
+                                }
+                              : {}),
+                          },
+                          sections: nextHide
+                            ? prev.sections.map((s) =>
+                                s.id === 'gallery' ? { ...s, enabled: false } : s
+                              )
+                            : prev.sections,
+                        }));
+                      }}
+                      className={`shrink-0 px-3 py-1.5 rounded-lg text-[10px] font-semibold border transition-colors ${
+                        draft.content.hidePhotos
+                          ? 'bg-[#1E1B18] text-white border-[#1E1B18]'
+                          : 'bg-white text-[#24201C] border-[#DDD3C3] hover:bg-[#F5EFE6]'
+                      }`}
+                    >
+                      {draft.content.hidePhotos ? 'Aktif (Tanpa Foto)' : 'Nonaktif'}
+                    </button>
+                  </div>
+                </div>
+
                 {/* Cover Photo */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -2570,11 +2656,17 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                   <h4 className="font-semibold text-[#24201C]">Foto Profil Mempelai</h4>
                   <div className="p-2.5 rounded-xl border border-[#EAE1D3] bg-[#FAF7F2]/60 space-y-2">
                     <div className="flex items-center gap-2.5">
-                      <img
-                        src={resolvedEditorPortraits.groomPhoto}
-                        alt={draft.content.groomName}
-                        className="w-11 h-11 rounded-full object-cover object-top border border-[#DDD3C3] shrink-0"
-                      />
+                      {resolvedEditorPortraits.groomPhoto ? (
+                        <img
+                          src={resolvedEditorPortraits.groomPhoto}
+                          alt={draft.content.groomName}
+                          className="w-11 h-11 rounded-full object-cover object-top border border-[#DDD3C3] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-full border border-[#DDD3C3] bg-white text-[#756B61] font-serif text-base flex items-center justify-center shrink-0">
+                          {(draft.content.groomName || 'P')[0]}
+                        </div>
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-medium text-[#24201C]">
                           Mempelai Pria ({draft.content.groomName})
@@ -2638,11 +2730,17 @@ export const InvitationEditorView: React.FC<InvitationEditorViewProps> = ({
                   </div>
                   <div className="p-2.5 rounded-xl border border-[#EAE1D3] bg-[#FAF7F2]/60 space-y-2">
                     <div className="flex items-center gap-2.5">
-                      <img
-                        src={resolvedEditorPortraits.bridePhoto}
-                        alt={draft.content.brideName}
-                        className="w-11 h-11 rounded-full object-cover object-top border border-[#DDD3C3] shrink-0"
-                      />
+                      {resolvedEditorPortraits.bridePhoto ? (
+                        <img
+                          src={resolvedEditorPortraits.bridePhoto}
+                          alt={draft.content.brideName}
+                          className="w-11 h-11 rounded-full object-cover object-top border border-[#DDD3C3] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-full border border-[#DDD3C3] bg-white text-[#756B61] font-serif text-base flex items-center justify-center shrink-0">
+                          {(draft.content.brideName || 'W')[0]}
+                        </div>
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-medium text-[#24201C]">
                           Mempelai Wanita ({draft.content.brideName})

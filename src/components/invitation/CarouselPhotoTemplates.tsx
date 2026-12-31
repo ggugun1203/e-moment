@@ -29,7 +29,7 @@ import {
 } from '../../lib/carouselThemes';
 import { GENERATED_ASSETS } from '../../lib/assets';
 import { claimRevealBatchDelay, findScrollParent } from '../../lib/useElementRevealObserver';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import { ScrollRevealItem } from './ScrollRevealItem';
 import { useInvitationShare } from './useInvitationShare';
 
@@ -50,7 +50,7 @@ function parseInstagramLink(raw?: string): { handle: string; url: string } | nul
 }
 
 function formatDisplayDate(dateStr?: string): string {
-  if (!dateStr) return 'Sabtu, 18 Oktober 2025';
+  if (!dateStr?.trim()) return '';
   const parsed = new Date(dateStr);
   if (Number.isNaN(parsed.getTime())) return dateStr;
   return new Intl.DateTimeFormat('id-ID', {
@@ -62,6 +62,7 @@ function formatDisplayDate(dateStr?: string): string {
 }
 
 function buildSlideList(pack: CarouselThemePack, invitation?: InvitationDoc): string[] {
+  if (invitation?.content.hidePhotos) return [];
   const custom = [
     invitation?.content.coverPhoto,
     ...(invitation?.content.galleryPhotos || []),
@@ -687,6 +688,7 @@ export const CarouselPhotoSplash: React.FC<{
   bodyFont?: string;
   extraBackdropImage?: string;
   ornamentMotif?: string;
+  hidePhotos?: boolean;
   showMusicButton?: boolean;
   isPlaying?: boolean;
   onToggleMusic?: () => void;
@@ -707,6 +709,7 @@ export const CarouselPhotoSplash: React.FC<{
   bodyFont,
   extraBackdropImage,
   ornamentMotif,
+  hidePhotos = false,
   showMusicButton,
   isPlaying,
   onToggleMusic,
@@ -719,11 +722,12 @@ export const CarouselPhotoSplash: React.FC<{
   const resolvedBodyFont = bodyFont || basePack.bodyFont;
 
   const slides = useMemo(() => {
+    if (hidePhotos) return [];
     const list = [extraBackdropImage, coverPhoto, ...galleryPhotos, ...basePack.slides].filter(
       (u): u is string => Boolean(u && u.trim())
     );
     return Array.from(new Set(list)).slice(0, 5);
-  }, [extraBackdropImage, coverPhoto, galleryPhotos, basePack.slides]);
+  }, [hidePhotos, extraBackdropImage, coverPhoto, galleryPhotos, basePack.slides]);
 
   const [bgIdx, setBgIdx] = useState(0);
   useEffect(() => {
@@ -734,32 +738,43 @@ export const CarouselPhotoSplash: React.FC<{
 
   const isEditorial = basePack.mode === 'editorial-peek';
   const showFiligreeFrame = ornamentMotif === 'gold-filigree';
+  const hasPhotoSlides = slides.length > 0;
+  const splashDateLabel = formatDisplayDate(ceremonyDate);
+  const initials = `${(groomName || 'G')[0].toUpperCase()} & ${(brideName || 'B')[0].toUpperCase()}`;
 
   return (
     <div
       className={`relative w-full ${viewportClass} overflow-hidden flex flex-col justify-between px-6 py-8`}
-      style={{ backgroundColor: resolvedBg, color: '#FFFFFF', fontFamily: resolvedBodyFont }}
+      style={{
+        backgroundColor: !hasPhotoSlides && isEditorial ? '#FAFAFA' : resolvedBg,
+        color: !hasPhotoSlides && isEditorial ? '#141416' : '#FFFFFF',
+        fontFamily: resolvedBodyFont,
+      }}
     >
       {/* Full-bleed animated cycling background */}
-      {slides.map((src, i) => (
-        <img
-          key={`splash-${i}`}
-          src={src}
-          alt={`${groomName} & ${brideName}`}
-          referrerPolicy="no-referrer"
-          className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${
-            i === bgIdx ? 'opacity-100 carousel-ken-burns' : 'opacity-0'
-          }`}
-        />
-      ))}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: isEditorial
-            ? 'linear-gradient(180deg, rgba(250,250,250,0.92) 0%, rgba(250,250,250,0.10) 36%, rgba(20,20,22,0.88) 100%)'
-            : basePack.scrimGradient,
-        }}
-      />
+      {hasPhotoSlides && (
+        <>
+          {slides.map((src, i) => (
+            <img
+              key={`splash-${i}`}
+              src={src}
+              alt={`${groomName} & ${brideName}`}
+              referrerPolicy="no-referrer"
+              className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${
+                i === bgIdx ? 'opacity-100 carousel-ken-burns' : 'opacity-0'
+              }`}
+            />
+          ))}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: isEditorial
+                ? 'linear-gradient(180deg, rgba(250,250,250,0.92) 0%, rgba(250,250,250,0.10) 36%, rgba(20,20,22,0.88) 100%)'
+                : basePack.scrimGradient,
+            }}
+          />
+        </>
+      )}
 
       {showFiligreeFrame && (
         <div
@@ -785,7 +800,9 @@ export const CarouselPhotoSplash: React.FC<{
         <div className="relative z-10 text-[#141416] em-splash-down em-sd-1">
           <div className="flex items-center justify-between text-[10px] font-mono border-b border-[#141416]/40 pb-1.5">
             <span>THE WEDDING ISSUE</span>
-            <span>{String(bgIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}</span>
+            {hasPhotoSlides && (
+              <span>{String(bgIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}</span>
+            )}
           </div>
           <p
             className="text-5xl sm:text-6xl font-bold tracking-tight text-center leading-none mt-2 em-splash-zoom em-sd-2"
@@ -794,7 +811,7 @@ export const CarouselPhotoSplash: React.FC<{
             EMOMENT
           </p>
         </div>
-      ) : (
+      ) : hasPhotoSlides ? (
         <div className="relative z-10 flex gap-1.5 pt-1 em-splash-down em-sd-1">
           {slides.map((_, i) => (
             <div key={i} className="h-[2px] flex-1 bg-white/30 overflow-hidden rounded-full">
@@ -805,27 +822,69 @@ export const CarouselPhotoSplash: React.FC<{
             </div>
           ))}
         </div>
+      ) : (
+        <div className="relative z-10 flex items-center justify-center pt-2 em-splash-down em-sd-1">
+          <span className="text-[10px] font-mono tracking-[0.24em] uppercase" style={{ color: resolvedAccent }}>
+            THE WEDDING OF
+          </span>
+        </div>
+      )}
+
+      {!hasPhotoSlides && (
+        <div className="relative z-10 my-auto flex items-center justify-center py-6">
+          <div
+            className="w-36 h-36 rounded-full border flex items-center justify-center shadow-lg"
+            style={{
+              borderColor: `${resolvedAccent}88`,
+              backgroundColor: isEditorial ? '#FFFFFF' : `${resolvedAccent}14`,
+              color: resolvedAccent,
+              fontFamily: resolvedDisplayFont,
+            }}
+          >
+            <span className="text-3xl italic font-medium">{initials}</span>
+          </div>
+        </div>
       )}
 
       {/* Bottom zone */}
       <div className={`relative z-10 max-w-sm w-full mx-auto space-y-4 ${isEditorial ? 'text-left' : 'text-center'}`}>
         <p
           className={`text-xs font-medium tracking-wide ${isEditorial ? 'em-splash-left' : 'em-splash-down'} em-sd-2`}
-          style={{ color: isEditorial ? '#FF9B93' : resolvedAccent }}
+          style={{ color: isEditorial ? (hasPhotoSlides ? '#FF9B93' : '#C23B32') : resolvedAccent }}
         >
           {coverTagline || basePack.kicker}
         </p>
         <h1
-          className="text-4xl sm:text-5xl font-medium leading-tight text-white em-splash-up em-sd-3"
+          className={`text-4xl sm:text-5xl font-medium leading-tight em-splash-up em-sd-3 ${
+            !hasPhotoSlides && isEditorial ? 'text-[#141416]' : 'text-white'
+          }`}
           style={{ fontFamily: resolvedDisplayFont }}
         >
           {groomName} &amp; {brideName}
         </h1>
-        <p className="text-xs text-white/85 em-splash-up em-sd-4">{formatDisplayDate(ceremonyDate)}</p>
+        {splashDateLabel && (
+          <p
+            className={`text-xs em-splash-up em-sd-4 ${
+              !hasPhotoSlides && isEditorial ? 'text-[#606068]' : 'text-white/85'
+            }`}
+          >
+            {splashDateLabel}
+          </p>
+        )}
 
-        <div className="pt-2 border-t border-white/25 em-splash-zoom em-sd-5">
-          <p className="text-[11px] text-white/75">Kepada Yth. Bapak/Ibu/Saudara/i</p>
-          <p className="text-sm font-semibold text-white mt-0.5 truncate">
+        <div
+          className={`pt-2 border-t em-splash-zoom em-sd-5 ${
+            !hasPhotoSlides && isEditorial ? 'border-[#141416]/20' : 'border-white/25'
+          }`}
+        >
+          <p className={`text-[11px] ${!hasPhotoSlides && isEditorial ? 'text-[#606068]' : 'text-white/75'}`}>
+            Kepada Yth. Bapak/Ibu/Saudara/i
+          </p>
+          <p
+            className={`text-sm font-semibold mt-0.5 truncate ${
+              !hasPhotoSlides && isEditorial ? 'text-[#141416]' : 'text-white'
+            }`}
+          >
             {guestName || 'Tamu Undangan'}
           </p>
         </div>
@@ -1045,28 +1104,22 @@ export const CarouselPhotoExperience: React.FC<{
     guestName
   );
 
-  const groomParents =
-    c.groomFather || c.groomMother
-      ? `Putra dari Bapak ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`
-      : 'Putra dari keluarga tercinta';
-  const brideParents =
-    c.brideFather || c.brideMother
-      ? `Putri dari Bapak ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`
-      : 'Putri dari keluarga tercinta';
+  const hidePhotos = Boolean(c.hidePhotos);
+  const groomParents = formatParentLine('Putra', c.groomFather, c.groomMother);
+  const brideParents = formatParentLine('Putri', c.brideFather, c.brideMother);
   const groomBio = c.groomBio?.trim() || '';
   const brideBio = c.brideBio?.trim() || '';
   const groomIg = parseInstagramLink(c.groomInstagram);
   const brideIg = parseInstagramLink(c.brideInstagram);
-  const storyItems =
-    c.loveStory && c.loveStory.length > 0
-      ? c.loveStory
-      : [
-          { id: 's1', year: '2021', title: 'Pertemuan Pertama', description: 'Awal sederhana yang menumbuhkan rasa nyaman dan tawa bersama.' },
-          { id: 's2', year: '2023', title: 'Menjalin Komitmen', description: 'Melangkah seiring, saling menguatkan mimpi di setiap musim.' },
-          { id: 's3', year: '2025', title: 'Ikatan Suci', description: 'Dengan restu keluarga, kami memulai babak baru selamanya.' },
-        ];
+  const storyItems = (c.loveStory || []).filter(
+    (s) => s && (s.title?.trim() || s.description?.trim())
+  );
   const ceremonyTitle = c.ceremonyTitle?.trim() || 'Akad Nikah';
   const receptionTitle = c.receptionTitle?.trim() || 'Resepsi Pernikahan';
+  const hasCeremony = hasSection('ceremony');
+  const hasReception =
+    hasSection('reception') &&
+    Boolean(c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim());
   const giftList = c.giftAccounts || [];
   const giftNote = c.giftNote?.trim() || '';
   const showGift = hasSection('gift') && (giftList.length > 0 || Boolean(giftNote));
@@ -1082,15 +1135,11 @@ export const CarouselPhotoExperience: React.FC<{
     heroVariant: variant,
     isDark: pack.isDark,
   });
-  const quoteText =
-    c.openingQuote ||
-    'Dan di antara tanda-tanda kekuasaan-Nya ialah Dia menciptakan untukmu pasangan hidup agar kamu merasa tenteram.';
+  const quoteText = c.openingQuote?.trim() || '';
   const quoteSource = c.openingQuoteSource?.trim() || '';
   const headlineText = c.invitationHeadline?.trim() || '';
-  const closingMessage =
-    c.closingMessage?.trim() ||
-    'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.';
-  const closingSignature = c.closingSignature?.trim() || 'Kami yang berbahagia';
+  const closingMessage = c.closingMessage?.trim() || '';
+  const closingSignature = c.closingSignature?.trim() || '';
   const showQrShare = hasSection('qrcode') || hasSection('whatsapp_share');
   const qrShareProps = {
     pack,
@@ -1127,6 +1176,14 @@ export const CarouselPhotoExperience: React.FC<{
     onWish: handleWish,
   };
 
+  const navLinks = [
+    { id: 'sec-top', label: 'Cover', visible: true },
+    { id: 'sec-couple', label: 'Mempelai', visible: hasSection('profiles') },
+    { id: 'sec-events', label: 'Acara', visible: hasCeremony || hasReception },
+    { id: 'sec-gallery', label: 'Galeri', visible: hasSection('gallery') && slides.length > 0 },
+    { id: 'sec-rsvp', label: 'RSVP', visible: hasSection('rsvp') || hasSection('guestbook') },
+  ].filter((n) => n.visible);
+
   // Shared floating music button + lightbox + bottom dock
   const chrome = (
     <>
@@ -1153,20 +1210,14 @@ export const CarouselPhotoExperience: React.FC<{
         }`}
         style={{ backgroundColor: pack.dockBg, color: pack.dockText, border: `1px solid ${pack.border}` }}
       >
-        {[
-          { id: 'sec-top', label: 'Cover' },
-          { id: 'sec-couple', label: 'Mempelai' },
-          { id: 'sec-events', label: 'Acara' },
-          { id: 'sec-gallery', label: 'Galeri' },
-          { id: 'sec-rsvp', label: 'RSVP' },
-        ].map((n) => (
+        {navLinks.map((n) => (
           <a key={n.id} href={`#${n.id}`} className="text-[11px] font-medium px-2 py-1 whitespace-nowrap">
             {n.label}
           </a>
         ))}
       </nav>
 
-      {lightboxIdx !== null && (
+      {lightboxIdx !== null && slides[lightboxIdx] && (
         <div
           className="fixed inset-0 z-50 bg-black/94 flex items-center justify-center p-4"
           onClick={() => setLightboxIdx(null)}
@@ -1179,17 +1230,19 @@ export const CarouselPhotoExperience: React.FC<{
           >
             <X className="w-5 h-5" />
           </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setLightboxIdx((lightboxIdx - 1 + slides.length) % slides.length);
-            }}
-            aria-label="Sebelumnya"
-            className="absolute left-3 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
+          {slides.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIdx((lightboxIdx - 1 + slides.length) % slides.length);
+              }}
+              aria-label="Sebelumnya"
+              className="absolute left-3 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
           <img
             src={slides[lightboxIdx]}
             alt={`Foto ${lightboxIdx + 1}`}
@@ -1197,17 +1250,19 @@ export const CarouselPhotoExperience: React.FC<{
             className="max-h-[85vh] max-w-[90vw] object-contain shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setLightboxIdx((lightboxIdx + 1) % slides.length);
-            }}
-            aria-label="Berikutnya"
-            className="absolute right-3 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
+          {slides.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIdx((lightboxIdx + 1) % slides.length);
+              }}
+              aria-label="Berikutnya"
+              className="absolute right-3 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          )}
           <p className="absolute bottom-5 text-xs font-mono text-white/80 tabular-nums">
             {String(lightboxIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
           </p>
@@ -1220,21 +1275,53 @@ export const CarouselPhotoExperience: React.FC<{
   // 1. CINEMA NOIR REEL — Sticky FIXED animated photo backdrop + film credits
   // =========================================================================
   if (pack.mode === 'cinema-filmstrip') {
+    const noirEvents = [
+      hasCeremony
+        ? {
+            reel: 'REEL 01',
+            title: ceremonyTitle,
+            date: formatDisplayDate(c.ceremonyDate),
+            time: c.ceremonyTime?.trim() || '',
+            venue: c.ceremonyVenue?.trim() || '',
+            addr: c.ceremonyAddress?.trim() || '',
+          }
+        : null,
+      hasReception
+        ? {
+            reel: 'REEL 02',
+            title: receptionTitle,
+            date: formatDisplayDate(c.receptionDate || c.ceremonyDate),
+            time: c.receptionTime?.trim() || '',
+            venue: c.receptionVenue?.trim() || '',
+            addr: c.receptionAddress?.trim() || '',
+          }
+        : null,
+    ].filter((x): x is NonNullable<typeof x> => Boolean(x));
+
     return (
       <div className="relative w-full min-h-full" style={{ backgroundColor: '#0B0A09', color: pack.text, fontFamily: pack.bodyFont }}>
         {/* LOCKED STICKY FULL-BLEED ANIMATED PHOTO REEL */}
         <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
-          {slides.map((src, i) => (
-            <img
-              key={`noir-bg-${i}`}
-              src={src}
-              alt=""
-              referrerPolicy="no-referrer"
-              className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${
-                i === activeIdx ? 'opacity-100 carousel-ken-burns' : 'opacity-0'
-              }`}
+          {!hidePhotos && slides.length > 0 ? (
+            slides.map((src, i) => (
+              <img
+                key={`noir-bg-${i}`}
+                src={src}
+                alt=""
+                referrerPolicy="no-referrer"
+                className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${
+                  i === activeIdx ? 'opacity-100 carousel-ken-burns' : 'opacity-0'
+                }`}
+              />
+            ))
+          ) : (
+            <div
+              className="absolute inset-0"
+              style={{
+                background: 'radial-gradient(circle at 50% 35%, rgba(212,175,106,0.12) 0%, rgba(11,10,9,1) 70%)',
+              }}
             />
-          ))}
+          )}
           <div
             className="absolute inset-0"
             style={{
@@ -1250,19 +1337,21 @@ export const CarouselPhotoExperience: React.FC<{
           <div
             id="sec-top"
             className="min-h-[100dvh] flex flex-col justify-between px-6 py-8 touch-pan-y"
-            onPointerDown={onSwipeStart}
-            onPointerUp={onSwipeEnd}
+            onPointerDown={slides.length > 1 ? onSwipeStart : undefined}
+            onPointerUp={slides.length > 1 ? onSwipeEnd : undefined}
           >
             <div className="flex items-center justify-between text-[11px] font-mono text-[#D4AF6A] tracking-widest em-splash-down em-sd-1">
               <span>{(c.coverTagline || pack.kicker).toUpperCase()}</span>
-              <button
-                type="button"
-                onClick={() => setPaused((p) => !p)}
-                className="inline-flex items-center gap-1 text-white/80"
-              >
-                {paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-                {String(activeIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
-              </button>
+              {slides.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setPaused((p) => !p)}
+                  className="inline-flex items-center gap-1 text-white/80"
+                >
+                  {paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+                  {String(activeIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+                </button>
+              )}
             </div>
 
             <div className="space-y-4">
@@ -1275,59 +1364,73 @@ export const CarouselPhotoExperience: React.FC<{
                 <span className="block italic text-[#D4AF6A] text-3xl my-1">&amp;</span>
                 {c.brideName}
               </h1>
-              <p className="text-xs text-[#E4D7C0]/90 em-splash-left em-sd-3">
-                {dateLabel} · {c.ceremonyVenue || 'Grand Ballroom'}
-              </p>
+              {(dateLabel || c.ceremonyVenue?.trim()) && (
+                <p className="text-xs text-[#E4D7C0]/90 em-splash-left em-sd-3">
+                  {[dateLabel, c.ceremonyVenue?.trim()].filter(Boolean).join(' · ')}
+                </p>
+              )}
               {/* Floating filmstrip switcher */}
-              <div className="flex gap-2 pt-2 overflow-x-auto no-scrollbar em-splash-zoom em-sd-4">
-                {slides.map((src, i) => (
-                  <button
-                    key={`noir-thumb-${i}`}
-                    type="button"
-                    onClick={() => setActiveIdx(i)}
-                    className="w-14 h-10 shrink-0 overflow-hidden rounded-[4px] border transition-all"
-                    style={{
-                      borderColor: i === activeIdx ? '#D4AF6A' : 'rgba(255,255,255,0.22)',
-                      opacity: i === activeIdx ? 1 : 0.52,
-                    }}
-                  >
-                    <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-                  </button>
-                ))}
-              </div>
-              <p className="text-[11px] text-white/55 pt-1 em-splash-up em-sd-5">Gulir ke bawah — latar film tetap berjalan</p>
+              {slides.length > 1 && (
+                <>
+                  <div className="flex gap-2 pt-2 overflow-x-auto no-scrollbar em-splash-zoom em-sd-4">
+                    {slides.map((src, i) => (
+                      <button
+                        key={`noir-thumb-${i}`}
+                        type="button"
+                        onClick={() => setActiveIdx(i)}
+                        className="w-14 h-10 shrink-0 overflow-hidden rounded-[4px] border transition-all"
+                        style={{
+                          borderColor: i === activeIdx ? '#D4AF6A' : 'rgba(255,255,255,0.22)',
+                          opacity: i === activeIdx ? 1 : 0.52,
+                        }}
+                      >
+                        <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-white/55 pt-1 em-splash-up em-sd-5">Gulir ke bawah — latar film tetap berjalan</p>
+                </>
+              )}
             </div>
           </div>
 
           <div className="px-5 space-y-12">
             {/* Floating transparent Timecode Countdown directly over moving photo */}
             <RevealSection animClass={pack.sectionAnimClass} className="py-6 text-center space-y-4">
-              <p className="text-[11px] font-mono tracking-[0.22em] text-[#D4AF6A] c-anim-child c-anim-down c-anim-stagger-1">COUNTDOWN · HARI H</p>
-              <div className="flex items-center justify-center gap-3 font-mono tabular-nums text-[#F7F2E8]">
-                {[
-                  { label: 'HR', val: countdown.days, motion: 'c-anim-up c-anim-stagger-1' },
-                  { label: 'JM', val: countdown.hours, motion: 'c-anim-down c-anim-stagger-2' },
-                  { label: 'MN', val: countdown.minutes, motion: 'c-anim-up c-anim-stagger-3' },
-                  { label: 'DT', val: countdown.seconds, motion: 'c-anim-zoom c-anim-stagger-4' },
-                ].map((t, i) => (
-                  <React.Fragment key={t.label}>
-                    <div className={`text-center c-anim-child ${t.motion}`}>
-                      <p className="text-3xl sm:text-4xl font-light">{String(t.val).padStart(2, '0')}</p>
-                      <p className="text-[9px] text-[#D4AF6A]/85 tracking-widest mt-0.5">{t.label}</p>
-                    </div>
-                    {i < 3 && <span className="text-2xl text-[#D4AF6A]/50 -mt-4">:</span>}
-                  </React.Fragment>
-                ))}
-              </div>
-              <p className="text-xs italic text-white/80 max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-4">
-                &ldquo;{quoteText}&rdquo;
-              </p>
-              {quoteSource && (
-                <p className="text-[10px] font-mono tracking-[0.18em] text-[#D4AF6A] uppercase c-anim-child c-anim-zoom c-anim-stagger-5">
-                  — {quoteSource}
-                </p>
+              {hasSection('countdown') && (
+                <>
+                  <p className="text-[11px] font-mono tracking-[0.22em] text-[#D4AF6A] c-anim-child c-anim-down c-anim-stagger-1">COUNTDOWN · HARI H</p>
+                  <div className="flex items-center justify-center gap-3 font-mono tabular-nums text-[#F7F2E8]">
+                    {[
+                      { label: 'HR', val: countdown.days, motion: 'c-anim-up c-anim-stagger-1' },
+                      { label: 'JM', val: countdown.hours, motion: 'c-anim-down c-anim-stagger-2' },
+                      { label: 'MN', val: countdown.minutes, motion: 'c-anim-up c-anim-stagger-3' },
+                      { label: 'DT', val: countdown.seconds, motion: 'c-anim-zoom c-anim-stagger-4' },
+                    ].map((t, i) => (
+                      <React.Fragment key={t.label}>
+                        <div className={`text-center c-anim-child ${t.motion}`}>
+                          <p className="text-3xl sm:text-4xl font-light">{String(t.val).padStart(2, '0')}</p>
+                          <p className="text-[9px] text-[#D4AF6A]/85 tracking-widest mt-0.5">{t.label}</p>
+                        </div>
+                        {i < 3 && <span className="text-2xl text-[#D4AF6A]/50 -mt-4">:</span>}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </>
               )}
-              {headlineText && (
+              {hasSection('couple_intro') && quoteText && (
+                <>
+                  <p className="text-xs italic text-white/80 max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-4">
+                    &ldquo;{quoteText}&rdquo;
+                  </p>
+                  {quoteSource && (
+                    <p className="text-[10px] font-mono tracking-[0.18em] text-[#D4AF6A] uppercase c-anim-child c-anim-zoom c-anim-stagger-5">
+                      — {quoteSource}
+                    </p>
+                  )}
+                </>
+              )}
+              {hasSection('couple_intro') && headlineText && (
                 <p className="text-[11px] text-white/75 max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-5">
                   {headlineText}
                 </p>
@@ -1335,189 +1438,216 @@ export const CarouselPhotoExperience: React.FC<{
             </RevealSection>
 
             {/* Starring Credits — independent per-person scroll reveals */}
-            <section id="sec-couple" className="space-y-6">
-              <ScrollRevealItem
-                baseClass="c-anim c-anim-left"
-                visibleClass="c-anim-in"
-                batchStepMs={200}
-                className="border-t border-[#D4AF6A]/35 pt-4"
-              >
-                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STARRING</p>
-                <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Pemeran Utama</h2>
-              </ScrollRevealItem>
+            {hasSection('profiles') && (
+              <section id="sec-couple" className="space-y-6">
+                <ScrollRevealItem
+                  baseClass="c-anim c-anim-left"
+                  visibleClass="c-anim-in"
+                  batchStepMs={200}
+                  className="border-t border-[#D4AF6A]/35 pt-4"
+                >
+                  <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STARRING</p>
+                  <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Pemeran Utama</h2>
+                </ScrollRevealItem>
 
-              <ScrollRevealItem
-                baseClass="c-anim c-anim-left"
-                visibleClass="c-anim-in"
-                batchStepMs={340}
-                className="flex items-end gap-4"
-              >
-                <img
-                  src={groomPhoto}
-                  alt={c.groomName}
-                  referrerPolicy="no-referrer"
-                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
-                />
-                <div className="pb-1 min-w-0">
-                  <p className="text-[10px] font-mono text-[#D4AF6A]">THE GROOM</p>
-                  <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
-                    {c.groomFullName || c.groomName}
-                  </h3>
-                  {groomBio && <p className="text-[11px] text-white/80 mt-1 leading-relaxed">{groomBio}</p>}
-                  {hasSection('parents') && <p className="text-[11px] text-white/70 mt-1">{groomParents}</p>}
-                  {groomIg && (
-                    <a
-                      href={groomIg.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 mt-2 text-[11px] text-[#D4AF6A] hover:underline"
+                <ScrollRevealItem
+                  baseClass="c-anim c-anim-left"
+                  visibleClass="c-anim-in"
+                  batchStepMs={340}
+                  className="flex items-end gap-4"
+                >
+                  {groomPhoto ? (
+                    <img
+                      src={groomPhoto}
+                      alt={c.groomName}
+                      referrerPolicy="no-referrer"
+                      className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
+                    />
+                  ) : (
+                    <div
+                      className="w-20 h-24 rounded-sm border border-[#D4AF6A]/45 bg-[#D4AF6A]/10 flex items-center justify-center shrink-0"
+                      style={{ fontFamily: pack.displayFont }}
                     >
-                      <Instagram className="w-3 h-3" /> {groomIg.handle}
-                    </a>
+                      <span className="text-3xl text-[#D4AF6A]">{(c.groomName || 'G')[0].toUpperCase()}</span>
+                    </div>
                   )}
-                </div>
-              </ScrollRevealItem>
+                  <div className="pb-1 min-w-0">
+                    <p className="text-[10px] font-mono text-[#D4AF6A]">THE GROOM</p>
+                    <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
+                      {c.groomFullName || c.groomName}
+                    </h3>
+                    {groomBio && <p className="text-[11px] text-white/80 mt-1 leading-relaxed">{groomBio}</p>}
+                    {hasSection('parents') && groomParents && <p className="text-[11px] text-white/70 mt-1">{groomParents}</p>}
+                    {groomIg && (
+                      <a
+                        href={groomIg.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 mt-2 text-[11px] text-[#D4AF6A] hover:underline"
+                      >
+                        <Instagram className="w-3 h-3" /> {groomIg.handle}
+                      </a>
+                    )}
+                  </div>
+                </ScrollRevealItem>
 
-              <ScrollRevealItem
-                baseClass="c-anim c-anim-right"
-                visibleClass="c-anim-in"
-                batchStepMs={340}
-                className="flex items-end gap-4 flex-row-reverse text-right"
-              >
-                <img
-                  src={bridePhoto}
-                  alt={c.brideName}
-                  referrerPolicy="no-referrer"
-                  className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
-                />
-                <div className="pb-1 min-w-0">
-                  <p className="text-[10px] font-mono text-[#D4AF6A]">THE BRIDE</p>
-                  <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
-                    {c.brideFullName || c.brideName}
-                  </h3>
-                  {brideBio && <p className="text-[11px] text-white/80 mt-1 leading-relaxed">{brideBio}</p>}
-                  {hasSection('parents') && <p className="text-[11px] text-white/70 mt-1">{brideParents}</p>}
-                  {brideIg && (
-                    <a
-                      href={brideIg.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 mt-2 text-[11px] text-[#D4AF6A] hover:underline"
+                <ScrollRevealItem
+                  baseClass="c-anim c-anim-right"
+                  visibleClass="c-anim-in"
+                  batchStepMs={340}
+                  className="flex items-end gap-4 flex-row-reverse text-right"
+                >
+                  {bridePhoto ? (
+                    <img
+                      src={bridePhoto}
+                      alt={c.brideName}
+                      referrerPolicy="no-referrer"
+                      className="w-28 h-36 object-cover object-top rounded-sm border border-[#D4AF6A]/45 shrink-0"
+                    />
+                  ) : (
+                    <div
+                      className="w-20 h-24 rounded-sm border border-[#D4AF6A]/45 bg-[#D4AF6A]/10 flex items-center justify-center shrink-0"
+                      style={{ fontFamily: pack.displayFont }}
                     >
-                      <Instagram className="w-3 h-3" /> {brideIg.handle}
-                    </a>
+                      <span className="text-3xl text-[#D4AF6A]">{(c.brideName || 'B')[0].toUpperCase()}</span>
+                    </div>
                   )}
-                </div>
-              </ScrollRevealItem>
-            </section>
+                  <div className="pb-1 min-w-0">
+                    <p className="text-[10px] font-mono text-[#D4AF6A]">THE BRIDE</p>
+                    <h3 className="text-2xl leading-tight mt-0.5" style={{ fontFamily: pack.displayFont }}>
+                      {c.brideFullName || c.brideName}
+                    </h3>
+                    {brideBio && <p className="text-[11px] text-white/80 mt-1 leading-relaxed">{brideBio}</p>}
+                    {hasSection('parents') && brideParents && <p className="text-[11px] text-white/70 mt-1">{brideParents}</p>}
+                    {brideIg && (
+                      <a
+                        href={brideIg.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 mt-2 text-[11px] text-[#D4AF6A] hover:underline"
+                      >
+                        <Instagram className="w-3 h-3" /> {brideIg.handle}
+                      </a>
+                    )}
+                  </div>
+                </ScrollRevealItem>
+              </section>
+            )}
 
             {/* Double-Feature Screening Plates (Smoked Glass) */}
-            <section id="sec-events" className="space-y-4">
-              <ScrollRevealItem
-                baseClass="c-anim c-anim-down"
-                visibleClass="c-anim-in"
-                batchStepMs={180}
-                className="border-t border-[#D4AF6A]/35 pt-4"
-              >
-                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">SCREENING SCHEDULE</p>
-                <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Jadwal Acara</h2>
-              </ScrollRevealItem>
-              {[
-                { reel: 'REEL 01', title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 WIB', venue: c.ceremonyVenue || 'Masjid Utama', addr: c.ceremonyAddress },
-                { reel: 'REEL 02', title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '19.00 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Grand Ballroom', addr: c.receptionAddress },
-              ].map((ev, idx) => (
+            {noirEvents.length > 0 && (
+              <section id="sec-events" className="space-y-4">
                 <ScrollRevealItem
-                  key={ev.reel}
-                  baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                  baseClass="c-anim c-anim-down"
                   visibleClass="c-anim-in"
-                  batchStepMs={300}
-                  className="p-5 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md space-y-1.5"
+                  batchStepMs={180}
+                  className="border-t border-[#D4AF6A]/35 pt-4"
                 >
-                  <p className="text-[10px] font-mono text-[#D4AF6A] tracking-widest">{ev.reel}</p>
-                  <h3 className="text-2xl" style={{ fontFamily: pack.displayFont }}>{ev.title}</h3>
-                  <p className="text-xs text-white/85 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#D4AF6A]" /> {ev.date} · {ev.time}
-                  </p>
-                  <p className="text-xs text-white/85 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#D4AF6A]" /> {ev.venue}
-                  </p>
-                  {ev.addr && <p className="text-[11px] text-white/60">{ev.addr}</p>}
+                  <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">SCREENING SCHEDULE</p>
+                  <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Jadwal Acara</h2>
                 </ScrollRevealItem>
-              ))}
-              {mapsUrl && (
-                <ScrollRevealItem baseClass="c-anim c-anim-zoom" visibleClass="c-anim-in" batchStepMs={200}>
-                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A] underline underline-offset-4">
-                    <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi <ArrowUpRight className="w-3.5 h-3.5" />
-                  </a>
-                </ScrollRevealItem>
-              )}
-            </section>
-
-            {/* Scene-by-Scene Script */}
-            <section className="space-y-4">
-              <ScrollRevealItem
-                baseClass="c-anim c-anim-left"
-                visibleClass="c-anim-in"
-                batchStepMs={180}
-                className="border-t border-[#D4AF6A]/35 pt-4"
-              >
-                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STORYBOARD</p>
-                <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Alur Kisah</h2>
-              </ScrollRevealItem>
-              <div className="space-y-3 border-l border-[#D4AF6A]/40 pl-4">
-                {storyItems.map((s, idx) => (
+                {noirEvents.map((ev, idx) => (
                   <ScrollRevealItem
-                    key={s.id || idx}
+                    key={ev.reel}
                     baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
                     visibleClass="c-anim-in"
-                    batchStepMs={220}
-                    className="bg-black/45 backdrop-blur-sm p-3.5 border border-white/10"
+                    batchStepMs={300}
+                    className="p-5 border border-[#D4AF6A]/30 bg-black/55 backdrop-blur-md space-y-1.5"
                   >
-                    <p className="text-[10px] font-mono text-[#D4AF6A]">SCENE 0{idx + 1} · {s.year}</p>
-                    <h3 className="text-lg mt-0.5" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
-                    <p className="text-xs text-white/75 mt-1 leading-relaxed">{s.description}</p>
+                    <p className="text-[10px] font-mono text-[#D4AF6A] tracking-widest">{ev.reel}</p>
+                    <h3 className="text-2xl" style={{ fontFamily: pack.displayFont }}>{ev.title}</h3>
+                    {(ev.date || ev.time) && (
+                      <p className="text-xs text-white/85 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#D4AF6A]" /> {[ev.date, ev.time].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                    {ev.venue && (
+                      <p className="text-xs text-white/85 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#D4AF6A]" /> {ev.venue}
+                      </p>
+                    )}
+                    {ev.addr && <p className="text-[11px] text-white/60">{ev.addr}</p>}
                   </ScrollRevealItem>
                 ))}
-              </div>
-            </section>
+                {hasSection('location') && mapsUrl && (
+                  <ScrollRevealItem baseClass="c-anim c-anim-zoom" visibleClass="c-anim-in" batchStepMs={200}>
+                    <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A] underline underline-offset-4">
+                      <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi <ArrowUpRight className="w-3.5 h-3.5" />
+                    </a>
+                  </ScrollRevealItem>
+                )}
+              </section>
+            )}
+
+            {/* Scene-by-Scene Script */}
+            {hasSection('love_story') && storyItems.length > 0 && (
+              <section className="space-y-4">
+                <ScrollRevealItem
+                  baseClass="c-anim c-anim-left"
+                  visibleClass="c-anim-in"
+                  batchStepMs={180}
+                  className="border-t border-[#D4AF6A]/35 pt-4"
+                >
+                  <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">STORYBOARD</p>
+                  <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Alur Kisah</h2>
+                </ScrollRevealItem>
+                <div className="space-y-3 border-l border-[#D4AF6A]/40 pl-4">
+                  {storyItems.map((s, idx) => (
+                    <ScrollRevealItem
+                      key={s.id || idx}
+                      baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                      visibleClass="c-anim-in"
+                      batchStepMs={220}
+                      className="bg-black/45 backdrop-blur-sm p-3.5 border border-white/10"
+                    >
+                      <p className="text-[10px] font-mono text-[#D4AF6A]">SCENE 0{idx + 1}{s.year ? ` · ${s.year}` : ''}</p>
+                      <h3 className="text-lg mt-0.5" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                      <p className="text-xs text-white/75 mt-1 leading-relaxed">{s.description}</p>
+                    </ScrollRevealItem>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Contact Sheet Horizontal Gallery */}
-            <section id="sec-gallery" className="space-y-3">
-              <ScrollRevealItem
-                baseClass="c-anim c-anim-down"
-                visibleClass="c-anim-in"
-                batchStepMs={180}
-                className="border-t border-[#D4AF6A]/35 pt-4 flex items-center justify-between"
-              >
-                <div>
-                  <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">CONTACT SHEET</p>
-                  <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Galeri Film</h2>
-                </div>
-                <span className="text-[11px] text-white/60">Geser →</span>
-              </ScrollRevealItem>
-              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
-                {slides.map((src, i) => (
-                  <ScrollRevealItem
-                    key={`cs-${i}`}
-                    baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-clip' : 'c-anim-zoom'}`}
-                    visibleClass="c-anim-in"
-                    batchStepMs={140}
-                    className="shrink-0 w-52"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setLightboxIdx(i)}
-                      className="w-52 space-y-1.5 text-left"
+            {hasSection('gallery') && slides.length > 0 && (
+              <section id="sec-gallery" className="space-y-3">
+                <ScrollRevealItem
+                  baseClass="c-anim c-anim-down"
+                  visibleClass="c-anim-in"
+                  batchStepMs={180}
+                  className="border-t border-[#D4AF6A]/35 pt-4 flex items-center justify-between"
+                >
+                  <div>
+                    <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">CONTACT SHEET</p>
+                    <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>Galeri Film</h2>
+                  </div>
+                  <span className="text-[11px] text-white/60">Geser →</span>
+                </ScrollRevealItem>
+                <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+                  {slides.map((src, i) => (
+                    <ScrollRevealItem
+                      key={`cs-${i}`}
+                      baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-clip' : 'c-anim-zoom'}`}
+                      visibleClass="c-anim-in"
+                      batchStepMs={140}
+                      className="shrink-0 w-52"
                     >
-                      <div className="w-52 h-64 overflow-hidden border border-[#D4AF6A]/35 bg-black">
-                        <img src={src} alt={`Frame ${i + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-                      </div>
-                      <p className="text-[10px] font-mono text-[#D4AF6A]">FRAME #{String(i + 1).padStart(2, '0')}</p>
-                    </button>
-                  </ScrollRevealItem>
-                ))}
-              </div>
-            </section>
+                      <button
+                        type="button"
+                        onClick={() => setLightboxIdx(i)}
+                        className="w-52 space-y-1.5 text-left"
+                      >
+                        <div className="w-52 h-64 overflow-hidden border border-[#D4AF6A]/35 bg-black">
+                          <img src={src} alt={`Frame ${i + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                        </div>
+                        <p className="text-[10px] font-mono text-[#D4AF6A]">FRAME #{String(i + 1).padStart(2, '0')}</p>
+                      </button>
+                    </ScrollRevealItem>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Digital Gift */}
             {showGift && (
@@ -1551,13 +1681,15 @@ export const CarouselPhotoExperience: React.FC<{
               </section>
             )}
 
-            <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="space-y-4">
-              <div className="border-t border-[#D4AF6A]/35 pt-4 c-anim-child c-anim-left c-anim-stagger-1">
-                <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">GUEST LIST</p>
-                <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>RSVP &amp; Doa</h2>
-              </div>
-              <RsvpAndWishesBlock {...rsvpProps} glass />
-            </RevealSection>
+            {(hasSection('rsvp') || hasSection('guestbook')) && (
+              <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="space-y-4">
+                <div className="border-t border-[#D4AF6A]/35 pt-4 c-anim-child c-anim-left c-anim-stagger-1">
+                  <p className="text-[10px] font-mono tracking-[0.22em] text-[#D4AF6A]">GUEST LIST</p>
+                  <h2 className="text-3xl mt-1" style={{ fontFamily: pack.displayFont }}>RSVP &amp; Doa</h2>
+                </div>
+                <RsvpAndWishesBlock {...rsvpProps} glass />
+              </RevealSection>
+            )}
 
             {showQrShare && (
               <RevealSection animClass={pack.sectionAnimClass}>
@@ -1565,12 +1697,18 @@ export const CarouselPhotoExperience: React.FC<{
               </RevealSection>
             )}
 
-            <RevealSection animClass={pack.sectionAnimClass} className="text-center py-8 space-y-3">
-              <p className="text-xs text-white/75 max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
-              <p className="text-[10px] font-mono tracking-[0.24em] text-[#D4AF6A] uppercase c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
-              <p className="text-4xl c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-              <p className="text-[10px] font-mono tracking-[0.3em] text-white/45 c-anim-child c-anim-up c-anim-stagger-4">FIN · THE END</p>
-            </RevealSection>
+            {hasSection('closing') && (
+              <RevealSection animClass={pack.sectionAnimClass} className="text-center py-8 space-y-3">
+                {closingMessage && (
+                  <p className="text-xs text-white/75 max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+                )}
+                {closingSignature && (
+                  <p className="text-[10px] font-mono tracking-[0.24em] text-[#D4AF6A] uppercase c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
+                )}
+                <p className="text-4xl c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+                <p className="text-[10px] font-mono tracking-[0.3em] text-white/45 c-anim-child c-anim-up c-anim-stagger-4">FIN · THE END</p>
+              </RevealSection>
+            )}
           </div>
         </div>
         {chrome}
@@ -1582,23 +1720,54 @@ export const CarouselPhotoExperience: React.FC<{
   // 2. VOGUE LOOKBOOK — Authentic High-Fashion Magazine Layout & Photo Breaks
   // =========================================================================
   if (pack.mode === 'editorial-peek') {
-    const nextIdx = (activeIdx + 1) % slides.length;
+    const hasGallerySlides = !hidePhotos && slides.length > 0;
+    const nextIdx = slides.length > 0 ? (activeIdx + 1) % slides.length : 0;
+    const editorialEvents = [
+      hasCeremony
+        ? {
+            no: '01',
+            title: ceremonyTitle,
+            date: formatDisplayDate(c.ceremonyDate),
+            time: c.ceremonyTime?.trim() || '',
+            venue: c.ceremonyVenue?.trim() || '',
+            addr: c.ceremonyAddress?.trim() || '',
+          }
+        : null,
+      hasReception
+        ? {
+            no: '02',
+            title: receptionTitle,
+            date: formatDisplayDate(c.receptionDate || c.ceremonyDate),
+            time: c.receptionTime?.trim() || '',
+            venue: c.receptionVenue?.trim() || '',
+            addr: c.receptionAddress?.trim() || '',
+          }
+        : null,
+    ].filter((x): x is NonNullable<typeof x> => Boolean(x));
+
     return (
       <div className="relative w-full min-h-full pb-24" style={{ backgroundColor: '#FAFAFA', color: '#141416', fontFamily: pack.bodyFont }}>
         {/* MAGAZINE COVER HERO */}
-        <div id="sec-top" className="relative w-full min-h-[96dvh] flex flex-col justify-between overflow-hidden">
-          <img
-            src={slides[activeIdx]}
-            alt={`${c.groomName} & ${c.brideName}`}
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover object-top transition-all duration-1000 carousel-ken-burns"
-          />
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(250,250,250,0.92) 0%, rgba(250,250,250,0.04) 34%, rgba(20,20,22,0.86) 100%)' }} />
+        <div
+          id="sec-top"
+          className={`relative w-full ${hasGallerySlides ? 'min-h-[96dvh]' : 'min-h-[68dvh] border-b border-[#141416]/15'} flex flex-col justify-between overflow-hidden`}
+        >
+          {hasGallerySlides && (
+            <>
+              <img
+                src={slides[activeIdx]}
+                alt={`${c.groomName} & ${c.brideName}`}
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover object-top transition-all duration-1000 carousel-ken-burns"
+              />
+              <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(250,250,250,0.92) 0%, rgba(250,250,250,0.04) 34%, rgba(20,20,22,0.86) 100%)' }} />
+            </>
+          )}
 
           <div className="relative z-10 px-5 pt-5">
             <div className="flex items-center justify-between text-[10px] font-mono border-y border-[#141416]/50 py-1.5 em-splash-down em-sd-1">
               <span>THE WEDDING ISSUE</span>
-              <span>VOL. 01 · 2025</span>
+              <span>VOL. 01</span>
             </div>
             <h2
               className="text-[54px] sm:text-[66px] font-bold tracking-tight leading-[0.88] text-center mt-2 text-[#141416] em-splash-zoom em-sd-2"
@@ -1608,28 +1777,40 @@ export const CarouselPhotoExperience: React.FC<{
             </h2>
           </div>
 
-          <div className="relative z-10 px-5 pb-8 text-white space-y-3">
-            <p className="text-[11px] font-medium tracking-wider text-[#FF9B93] em-splash-down em-sd-3">COVER STORY · {dateLabel}</p>
+          <div className={`relative z-10 px-5 pb-8 space-y-3 ${hasGallerySlides ? 'text-white' : 'text-[#141416] pt-10'}`}>
+            <p
+              className={`text-[11px] font-medium tracking-wider em-splash-down em-sd-3 ${
+                hasGallerySlides ? 'text-[#FF9B93]' : 'text-[#C23B32]'
+              }`}
+            >
+              COVER STORY{dateLabel ? ` · ${dateLabel}` : ''}
+            </p>
             <h1 className="text-4xl font-medium leading-tight em-splash-up em-sd-4" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
-            <p className="text-xs text-white/80 max-w-xs em-splash-up em-sd-5">{c.ceremonyVenue || 'Modern Gallery Studio'}</p>
-            <div className="flex items-center gap-3 pt-2 em-splash-up em-sd-6">
-              <button
-                type="button"
-                onClick={() => setActiveIdx((activeIdx + 1) % slides.length)}
-                className="px-3 py-1.5 bg-white text-[#141416] text-[11px] font-semibold"
-              >
-                Ganti Cover ({String(activeIdx + 1).padStart(2, '0')}/{String(slides.length).padStart(2, '0')})
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaused((p) => !p)}
-                className="text-[11px] text-white/85 underline underline-offset-4"
-              >
-                {paused ? 'Putar Slide' : 'Jeda Slide'}
-              </button>
-            </div>
+            {c.ceremonyVenue?.trim() && (
+              <p className={`text-xs max-w-xs em-splash-up em-sd-5 ${hasGallerySlides ? 'text-white/80' : 'text-[#606068]'}`}>
+                {c.ceremonyVenue}
+              </p>
+            )}
+            {hasGallerySlides && slides.length > 1 && (
+              <div className="flex items-center gap-3 pt-2 em-splash-up em-sd-6">
+                <button
+                  type="button"
+                  onClick={() => setActiveIdx((activeIdx + 1) % slides.length)}
+                  className="px-3 py-1.5 bg-white text-[#141416] text-[11px] font-semibold"
+                >
+                  Ganti Cover ({String(activeIdx + 1).padStart(2, '0')}/{String(slides.length).padStart(2, '0')})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaused((p) => !p)}
+                  className="text-[11px] text-white/85 underline underline-offset-4"
+                >
+                  {paused ? 'Putar Slide' : 'Jeda Slide'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1643,254 +1824,285 @@ export const CarouselPhotoExperience: React.FC<{
         </div>
 
         {/* Pull-Quote Spread (Zero card box) */}
-        <RevealSection animClass={pack.sectionAnimClass} className="px-6 py-10">
-          <div className="border-y border-[#141416] py-7 space-y-3">
-            <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em] c-anim-child c-anim-down c-anim-stagger-1">EDITOR&apos;S NOTE</p>
-            <p className="text-2xl italic leading-snug c-anim-child c-anim-clip c-anim-stagger-2" style={{ fontFamily: pack.displayFont }}>
-              &ldquo;{quoteText}&rdquo;
-            </p>
-            {quoteSource && (
-              <p className="text-[10px] font-mono tracking-[0.18em] text-[#606068] uppercase c-anim-child c-anim-up c-anim-stagger-3">— {quoteSource}</p>
-            )}
-            {headlineText && (
-              <p className="text-xs text-[#606068] leading-relaxed c-anim-child c-anim-up c-anim-stagger-4">{headlineText}</p>
-            )}
-          </div>
-        </RevealSection>
+        {hasSection('couple_intro') && Boolean(quoteText || headlineText) && (
+          <RevealSection animClass={pack.sectionAnimClass} className="px-6 py-10">
+            <div className="border-y border-[#141416] py-7 space-y-3">
+              <p className="text-[10px] font-mono text-[#C23B32] tracking-[0.2em] c-anim-child c-anim-down c-anim-stagger-1">EDITOR&apos;S NOTE</p>
+              {quoteText && (
+                <p className="text-2xl italic leading-snug c-anim-child c-anim-clip c-anim-stagger-2" style={{ fontFamily: pack.displayFont }}>
+                  &ldquo;{quoteText}&rdquo;
+                </p>
+              )}
+              {quoteText && quoteSource && (
+                <p className="text-[10px] font-mono tracking-[0.18em] text-[#606068] uppercase c-anim-child c-anim-up c-anim-stagger-3">— {quoteSource}</p>
+              )}
+              {headlineText && (
+                <p className="text-xs text-[#606068] leading-relaxed c-anim-child c-anim-up c-anim-stagger-4">{headlineText}</p>
+              )}
+            </div>
+          </RevealSection>
+        )}
 
         {/* Minimalist Ticker Countdown */}
-        <RevealSection animClass={pack.sectionAnimClass} className="px-5 pb-10">
-          <div className="grid grid-cols-4 border border-[#DEDEE2] bg-white divide-x divide-[#DEDEE2] text-center c-anim-child c-anim-tilt c-anim-stagger-1">
-            {[
-              { label: 'Hari', val: countdown.days },
-              { label: 'Jam', val: countdown.hours },
-              { label: 'Menit', val: countdown.minutes },
-              { label: 'Detik', val: countdown.seconds },
-            ].map((t, idx) => (
-              <div key={t.label} className={`py-4 c-anim-child c-anim-up c-anim-stagger-${idx + 2}`}>
-                <p className="text-2xl font-mono tabular-nums font-medium">{String(t.val).padStart(2, '0')}</p>
-                <p className="text-[10px] text-[#606068] mt-0.5">{t.label}</p>
-              </div>
-            ))}
-          </div>
-        </RevealSection>
+        {hasSection('countdown') && (
+          <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-8">
+            <div className="grid grid-cols-4 border border-[#DEDEE2] bg-white divide-x divide-[#DEDEE2] text-center c-anim-child c-anim-tilt c-anim-stagger-1">
+              {[
+                { label: 'Hari', val: countdown.days },
+                { label: 'Jam', val: countdown.hours },
+                { label: 'Menit', val: countdown.minutes },
+                { label: 'Detik', val: countdown.seconds },
+              ].map((t, idx) => (
+                <div key={t.label} className={`py-4 c-anim-child c-anim-up c-anim-stagger-${idx + 2}`}>
+                  <p className="text-2xl font-mono tabular-nums font-medium">{String(t.val).padStart(2, '0')}</p>
+                  <p className="text-[10px] text-[#606068] mt-0.5">{t.label}</p>
+                </div>
+              ))}
+            </div>
+          </RevealSection>
+        )}
 
         {/* Asymmetric 7/5 Magazine Split Profiles */}
-        <section id="sec-couple" className="px-5 space-y-10 pb-10">
-          <ScrollRevealItem
-            baseClass="c-anim c-anim-left"
-            visibleClass="c-anim-in"
-            batchStepMs={180}
-            className="flex items-baseline justify-between border-b border-[#141416] pb-2"
-          >
-            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Feature Couple</h2>
-            <span className="text-xs font-mono text-[#C23B32]">01</span>
-          </ScrollRevealItem>
-
-          <ScrollRevealItem
-            baseClass="c-anim c-anim-left"
-            visibleClass="c-anim-in"
-            batchStepMs={340}
-            className="grid grid-cols-12 gap-4 items-end"
-          >
-            <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
-              <img src={groomPhoto} alt={c.groomName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
-            </div>
-            <div className="col-span-5 space-y-1.5">
-              <p className="text-[10px] font-mono text-[#C23B32]">GROOM</p>
-              <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomFullName || c.groomName}</h3>
-              {groomBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{groomBio}</p>}
-              {hasSection('parents') && <p className="text-[11px] text-[#606068] leading-relaxed">{groomParents}</p>}
-              {groomIg && (
-                <a href={groomIg.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-mono text-[#C23B32] hover:underline">
-                  <Instagram className="w-3 h-3" /> {groomIg.handle}
-                </a>
-              )}
-            </div>
-          </ScrollRevealItem>
-
-          <ScrollRevealItem
-            baseClass="c-anim c-anim-right"
-            visibleClass="c-anim-in"
-            batchStepMs={340}
-            className="grid grid-cols-12 gap-4 items-end"
-          >
-            <div className="col-span-5 space-y-1.5 text-right">
-              <p className="text-[10px] font-mono text-[#C23B32]">BRIDE</p>
-              <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.brideFullName || c.brideName}</h3>
-              {brideBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{brideBio}</p>}
-              {hasSection('parents') && <p className="text-[11px] text-[#606068] leading-relaxed">{brideParents}</p>}
-              {brideIg && (
-                <a href={brideIg.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-mono text-[#C23B32] hover:underline">
-                  <Instagram className="w-3 h-3" /> {brideIg.handle}
-                </a>
-              )}
-            </div>
-            <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
-              <img src={bridePhoto} alt={c.brideName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
-            </div>
-          </ScrollRevealItem>
-        </section>
-
-        {/* Full-Bleed Sticky Locked-Photo Interlude */}
-        <div className="relative my-6">
-          <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
-            <img
-              src={slides[nextIdx]}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center carousel-slow-breathe"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/25 to-black/65" />
-          </div>
-          <div className="-mt-[100dvh] relative z-10 min-h-[120dvh] flex flex-col justify-between px-6 py-14 text-white">
-            <div className="flex items-center justify-between text-[10px] font-mono tracking-[0.26em] uppercase text-white/80 border-b border-white/25 pb-3">
-              <span>Photo Essay · Locked Frame</span>
-              <span>Plate 0{nextIdx + 1}</span>
-            </div>
-            <RevealSection animClass={pack.sectionAnimClass} className="space-y-4 my-auto py-16">
-              <p className="text-[11px] font-mono tracking-[0.24em] uppercase text-[#F5C6C2] c-anim-child c-anim-down c-anim-stagger-1">
-                Editorial Interlude
-              </p>
-              <p className="text-4xl italic leading-[1.08] max-w-sm drop-shadow c-anim-child c-anim-up c-anim-stagger-2" style={{ fontFamily: pack.displayFont }}>
-                Two stories framed in one timeless issue.
-              </p>
-            </RevealSection>
-            <div className="flex items-center justify-between text-[10px] font-mono tracking-[0.2em] uppercase text-white/75 border-t border-white/25 pt-3">
-              <span>{c.groomName} &amp; {c.brideName}</span>
-              <span>Scroll untuk lanjut ↓</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Numbered Ledger Schedule (No card boxes!) */}
-        <section id="sec-events" className="px-5 py-8 space-y-5">
-          <ScrollRevealItem
-            baseClass="c-anim c-anim-left"
-            visibleClass="c-anim-in"
-            batchStepMs={180}
-            className="flex items-baseline justify-between border-b border-[#141416] pb-2"
-          >
-            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>The Itinerary</h2>
-            <span className="text-xs font-mono text-[#C23B32]">02</span>
-          </ScrollRevealItem>
-          <div className="divide-y divide-[#DEDEE2]">
-            {[
-              { no: '01', title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 – 10.00 WIB', venue: c.ceremonyVenue || 'Kediaman Mempelai', addr: c.ceremonyAddress },
-              { no: '02', title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '11.00 – 14.00 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Main Hall', addr: c.receptionAddress },
-            ].map((ev, idx) => (
-              <ScrollRevealItem
-                key={ev.no}
-                baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
-                visibleClass="c-anim-in"
-                batchStepMs={300}
-                className="py-5 grid grid-cols-12 gap-3 items-start"
-              >
-                <span className="col-span-2 text-2xl font-mono text-[#C23B32]">{ev.no}</span>
-                <div className="col-span-10 space-y-1">
-                  <h3 className="text-2xl font-medium" style={{ fontFamily: pack.displayFont }}>{ev.title}</h3>
-                  <p className="text-xs text-[#606068]">{ev.date} · {ev.time}</p>
-                  <p className="text-xs font-medium text-[#141416]">{ev.venue}</p>
-                  {ev.addr && <p className="text-[11px] text-[#606068]">{ev.addr}</p>}
-                </div>
-              </ScrollRevealItem>
-            ))}
-          </div>
-          {mapsUrl && (
-            <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={200}>
-              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C23B32] border-b border-[#C23B32] pb-0.5">
-                Buka Google Maps <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-            </ScrollRevealItem>
-          )}
-        </section>
-
-        {/* Love Story Magazine Ledger */}
-        <section className="px-5 py-6 space-y-4">
-          <ScrollRevealItem
-            baseClass="c-anim c-anim-left"
-            visibleClass="c-anim-in"
-            batchStepMs={180}
-            className="flex items-baseline justify-between border-b border-[#141416] pb-2"
-          >
-            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Our Story</h2>
-            <span className="text-xs font-mono text-[#C23B32]">02B</span>
-          </ScrollRevealItem>
-          <div className="divide-y divide-[#DEDEE2]">
-            {storyItems.map((s, idx) => (
-              <ScrollRevealItem
-                key={s.id || idx}
-                baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
-                visibleClass="c-anim-in"
-                batchStepMs={220}
-                className="py-4 grid grid-cols-12 gap-3 items-baseline"
-              >
-                <span className="col-span-3 text-xs font-mono text-[#C23B32]">{s.year}</span>
-                <div className="col-span-9 space-y-1">
-                  <h3 className="text-xl font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
-                  <p className="text-xs text-[#606068] leading-relaxed">{s.description}</p>
-                </div>
-              </ScrollRevealItem>
-            ))}
-          </div>
-        </section>
-
-        {/* Lookbook Peek Spread Gallery */}
-        <section id="sec-gallery" className="px-5 py-6 space-y-4">
-          <ScrollRevealItem
-            baseClass="c-anim c-anim-left"
-            visibleClass="c-anim-in"
-            batchStepMs={180}
-            className="flex items-baseline justify-between border-b border-[#141416] pb-2"
-          >
-            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Lookbook</h2>
-            <span className="text-xs font-mono text-[#C23B32]">03</span>
-          </ScrollRevealItem>
-          <div className="grid grid-cols-12 gap-2">
+        {hasSection('profiles') && (
+          <section id="sec-couple" className="px-5 space-y-10 pb-10">
             <ScrollRevealItem
-              baseClass="c-anim c-anim-clip"
+              baseClass="c-anim c-anim-left"
               visibleClass="c-anim-in"
-              batchStepMs={160}
-              className="col-span-8 row-span-2"
+              batchStepMs={180}
+              className="flex items-baseline justify-between border-b border-[#141416] pb-2"
             >
-              <button type="button" onClick={() => setLightboxIdx(0)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
-                <img src={slides[0]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-              </button>
+              <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Feature Couple</h2>
+              <span className="text-xs font-mono text-[#C23B32]">01</span>
             </ScrollRevealItem>
+
+            <ScrollRevealItem
+              baseClass="c-anim c-anim-left"
+              visibleClass="c-anim-in"
+              batchStepMs={340}
+              className="grid grid-cols-12 gap-4 items-end"
+            >
+              <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
+                {groomPhoto ? (
+                  <img src={groomPhoto} alt={c.groomName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+                ) : (
+                  <div className="w-full aspect-[3/4] flex items-center justify-center border border-[#DEDEE2] bg-white" style={{ fontFamily: pack.displayFont }}>
+                    <span className="text-5xl text-[#141416]">{(c.groomName || 'G')[0].toUpperCase()}</span>
+                  </div>
+                )}
+              </div>
+              <div className="col-span-5 space-y-1.5">
+                <p className="text-[10px] font-mono text-[#C23B32]">GROOM</p>
+                <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.groomFullName || c.groomName}</h3>
+                {groomBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{groomBio}</p>}
+                {hasSection('parents') && groomParents && <p className="text-[11px] text-[#606068] leading-relaxed">{groomParents}</p>}
+                {groomIg && (
+                  <a href={groomIg.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-mono text-[#C23B32] hover:underline">
+                    <Instagram className="w-3 h-3" /> {groomIg.handle}
+                  </a>
+                )}
+              </div>
+            </ScrollRevealItem>
+
             <ScrollRevealItem
               baseClass="c-anim c-anim-right"
               visibleClass="c-anim-in"
-              batchStepMs={160}
-              className="col-span-4 aspect-[3/4]"
+              batchStepMs={340}
+              className="grid grid-cols-12 gap-4 items-end"
             >
-              <button type="button" onClick={() => setLightboxIdx(1)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
-                <img src={slides[1 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-              </button>
+              <div className="col-span-5 space-y-1.5 text-right">
+                <p className="text-[10px] font-mono text-[#C23B32]">BRIDE</p>
+                <h3 className="text-2xl leading-tight font-medium" style={{ fontFamily: pack.displayFont }}>{c.brideFullName || c.brideName}</h3>
+                {brideBio && <p className="text-[11px] text-[#3B3B42] leading-relaxed">{brideBio}</p>}
+                {hasSection('parents') && brideParents && <p className="text-[11px] text-[#606068] leading-relaxed">{brideParents}</p>}
+                {brideIg && (
+                  <a href={brideIg.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-mono text-[#C23B32] hover:underline">
+                    <Instagram className="w-3 h-3" /> {brideIg.handle}
+                  </a>
+                )}
+              </div>
+              <div className="col-span-7 overflow-hidden bg-[#EAEAEF]">
+                {bridePhoto ? (
+                  <img src={bridePhoto} alt={c.brideName} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+                ) : (
+                  <div className="w-full aspect-[3/4] flex items-center justify-center border border-[#DEDEE2] bg-white" style={{ fontFamily: pack.displayFont }}>
+                    <span className="text-5xl text-[#141416]">{(c.brideName || 'B')[0].toUpperCase()}</span>
+                  </div>
+                )}
+              </div>
             </ScrollRevealItem>
+          </section>
+        )}
+
+        {/* Full-Bleed Sticky Locked-Photo Interlude */}
+        {hasGallerySlides && (
+          <div className="relative my-6">
+            <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
+              <img
+                src={slides[nextIdx]}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-center carousel-slow-breathe"
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/25 to-black/65" />
+            </div>
+            <div className="-mt-[100dvh] relative z-10 min-h-[120dvh] flex flex-col justify-between px-6 py-14 text-white">
+              <div className="flex items-center justify-between text-[10px] font-mono tracking-[0.26em] uppercase text-white/80 border-b border-white/25 pb-3">
+                <span>Photo Essay · Locked Frame</span>
+                <span>Plate 0{nextIdx + 1}</span>
+              </div>
+              <RevealSection animClass={pack.sectionAnimClass} className="space-y-4 my-auto py-16">
+                <p className="text-[11px] font-mono tracking-[0.24em] uppercase text-[#F5C6C2] c-anim-child c-anim-down c-anim-stagger-1">
+                  Editorial Interlude
+                </p>
+                <p className="text-4xl italic leading-[1.08] max-w-sm drop-shadow c-anim-child c-anim-up c-anim-stagger-2" style={{ fontFamily: pack.displayFont }}>
+                  Two stories framed in one timeless issue.
+                </p>
+              </RevealSection>
+              <div className="flex items-center justify-between text-[10px] font-mono tracking-[0.2em] uppercase text-white/75 border-t border-white/25 pt-3">
+                <span>{c.groomName} &amp; {c.brideName}</span>
+                <span>Scroll untuk lanjut ↓</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Numbered Ledger Schedule (No card boxes!) */}
+        {editorialEvents.length > 0 && (
+          <section id="sec-events" className="px-5 py-8 space-y-5">
             <ScrollRevealItem
-              baseClass="c-anim c-anim-up"
+              baseClass="c-anim c-anim-left"
               visibleClass="c-anim-in"
-              batchStepMs={160}
-              className="col-span-4 aspect-[3/4]"
+              batchStepMs={180}
+              className="flex items-baseline justify-between border-b border-[#141416] pb-2"
             >
-              <button type="button" onClick={() => setLightboxIdx(2)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
-                <img src={slides[2 % slides.length]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-              </button>
+              <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>The Itinerary</h2>
+              <span className="text-xs font-mono text-[#C23B32]">02</span>
             </ScrollRevealItem>
-            {slides[3] && (
-              <ScrollRevealItem
-                baseClass="c-anim c-anim-zoom"
-                visibleClass="c-anim-in"
-                batchStepMs={160}
-                className="col-span-12 aspect-[16/10]"
-              >
-                <button type="button" onClick={() => setLightboxIdx(3)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
-                  <img src={slides[3]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-center" />
-                </button>
+            <div className="divide-y divide-[#DEDEE2]">
+              {editorialEvents.map((ev, idx) => (
+                <ScrollRevealItem
+                  key={ev.no}
+                  baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={300}
+                  className="py-5 grid grid-cols-12 gap-3 items-start"
+                >
+                  <span className="col-span-2 text-2xl font-mono text-[#C23B32]">{ev.no}</span>
+                  <div className="col-span-10 space-y-1">
+                    <h3 className="text-2xl font-medium" style={{ fontFamily: pack.displayFont }}>{ev.title}</h3>
+                    {(ev.date || ev.time) && (
+                      <p className="text-xs text-[#606068]">{[ev.date, ev.time].filter(Boolean).join(' · ')}</p>
+                    )}
+                    {ev.venue && <p className="text-xs font-medium text-[#141416]">{ev.venue}</p>}
+                    {ev.addr && <p className="text-[11px] text-[#606068]">{ev.addr}</p>}
+                  </div>
+                </ScrollRevealItem>
+              ))}
+            </div>
+            {hasSection('location') && mapsUrl && (
+              <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={200}>
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C23B32] border-b border-[#C23B32] pb-0.5">
+                  Buka Google Maps <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
               </ScrollRevealItem>
             )}
-          </div>
-        </section>
+          </section>
+        )}
+
+        {/* Love Story Magazine Ledger */}
+        {hasSection('love_story') && storyItems.length > 0 && (
+          <section className="px-5 py-6 space-y-4">
+            <ScrollRevealItem
+              baseClass="c-anim c-anim-left"
+              visibleClass="c-anim-in"
+              batchStepMs={180}
+              className="flex items-baseline justify-between border-b border-[#141416] pb-2"
+            >
+              <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Our Story</h2>
+              <span className="text-xs font-mono text-[#C23B32]">02B</span>
+            </ScrollRevealItem>
+            <div className="divide-y divide-[#DEDEE2]">
+              {storyItems.map((s, idx) => (
+                <ScrollRevealItem
+                  key={s.id || idx}
+                  baseClass={`c-anim ${idx % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={220}
+                  className="py-4 grid grid-cols-12 gap-3 items-baseline"
+                >
+                  <span className="col-span-3 text-xs font-mono text-[#C23B32]">{s.year}</span>
+                  <div className="col-span-9 space-y-1">
+                    <h3 className="text-xl font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                    <p className="text-xs text-[#606068] leading-relaxed">{s.description}</p>
+                  </div>
+                </ScrollRevealItem>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Lookbook Peek Spread Gallery */}
+        {hasSection('gallery') && hasGallerySlides && (
+          <section id="sec-gallery" className="px-5 py-6 space-y-4">
+            <ScrollRevealItem
+              baseClass="c-anim c-anim-left"
+              visibleClass="c-anim-in"
+              batchStepMs={180}
+              className="flex items-baseline justify-between border-b border-[#141416] pb-2"
+            >
+              <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Lookbook</h2>
+              <span className="text-xs font-mono text-[#C23B32]">03</span>
+            </ScrollRevealItem>
+            <div className="grid grid-cols-12 gap-2">
+              <ScrollRevealItem
+                baseClass="c-anim c-anim-clip"
+                visibleClass="c-anim-in"
+                batchStepMs={160}
+                className={slides.length > 1 ? 'col-span-8 row-span-2' : 'col-span-12 aspect-[16/10]'}
+              >
+                <button type="button" onClick={() => setLightboxIdx(0)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
+                  <img src={slides[0]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                </button>
+              </ScrollRevealItem>
+              {slides[1] && (
+                <ScrollRevealItem
+                  baseClass="c-anim c-anim-right"
+                  visibleClass="c-anim-in"
+                  batchStepMs={160}
+                  className="col-span-4 aspect-[3/4]"
+                >
+                  <button type="button" onClick={() => setLightboxIdx(1)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
+                    <img src={slides[1]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                  </button>
+                </ScrollRevealItem>
+              )}
+              {slides[2] && (
+                <ScrollRevealItem
+                  baseClass="c-anim c-anim-up"
+                  visibleClass="c-anim-in"
+                  batchStepMs={160}
+                  className="col-span-4 aspect-[3/4]"
+                >
+                  <button type="button" onClick={() => setLightboxIdx(2)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
+                    <img src={slides[2]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                  </button>
+                </ScrollRevealItem>
+              )}
+              {slides[3] && (
+                <ScrollRevealItem
+                  baseClass="c-anim c-anim-zoom"
+                  visibleClass="c-anim-in"
+                  batchStepMs={160}
+                  className="col-span-12 aspect-[16/10]"
+                >
+                  <button type="button" onClick={() => setLightboxIdx(3)} className="w-full h-full overflow-hidden bg-[#EAEAEF]">
+                    <img src={slides[3]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-center" />
+                  </button>
+                </ScrollRevealItem>
+              )}
+            </div>
+          </section>
+        )}
 
         {showGift && (
           <section className="px-5 py-4 space-y-3">
@@ -1922,13 +2134,15 @@ export const CarouselPhotoExperience: React.FC<{
           </section>
         )}
 
-        <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="px-5 py-8 space-y-4">
-          <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
-            <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>RSVP</h2>
-            <span className="text-xs font-mono text-[#C23B32]">04</span>
-          </div>
-          <RsvpAndWishesBlock {...rsvpProps} sharp />
-        </RevealSection>
+        {(hasSection('rsvp') || hasSection('guestbook')) && (
+          <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass} className="px-5 py-8 space-y-4">
+            <div className="flex items-baseline justify-between border-b border-[#141416] pb-2 c-anim-child c-anim-left c-anim-stagger-1">
+              <h2 className="text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>RSVP</h2>
+              <span className="text-xs font-mono text-[#C23B32]">04</span>
+            </div>
+            <RsvpAndWishesBlock {...rsvpProps} sharp />
+          </RevealSection>
+        )}
 
         {showQrShare && (
           <RevealSection animClass={pack.sectionAnimClass} className="px-5 pb-6">
@@ -1936,12 +2150,18 @@ export const CarouselPhotoExperience: React.FC<{
           </RevealSection>
         )}
 
-        <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-8 text-center border-t border-[#141416] space-y-2">
-          <p className="text-xs text-[#606068] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
-          <p className="text-[10px] font-mono text-[#C23B32] uppercase tracking-[0.18em] c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
-          <p className="text-3xl font-medium c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-          <p className="text-[10px] font-mono text-[#606068] mt-1 c-anim-child c-anim-up c-anim-stagger-4">THE WEDDING ISSUE · END</p>
-        </RevealSection>
+        {hasSection('closing') && (
+          <RevealSection animClass={pack.sectionAnimClass} className="px-5 py-8 text-center border-t border-[#141416] space-y-2">
+            {closingMessage && (
+              <p className="text-xs text-[#606068] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+            )}
+            {closingSignature && (
+              <p className="text-[10px] font-mono text-[#C23B32] uppercase tracking-[0.18em] c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
+            )}
+            <p className="text-3xl font-medium c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+            <p className="text-[10px] font-mono text-[#606068] mt-1 c-anim-child c-anim-up c-anim-stagger-4">THE WEDDING ISSUE · END</p>
+          </RevealSection>
+        )}
         {chrome}
       </div>
     );
@@ -1951,23 +2171,30 @@ export const CarouselPhotoExperience: React.FC<{
   // 3. POLAROID TRAVELOGUE — Animated Collage Wash + Boarding Pass + Deck
   // =========================================================================
   if (pack.mode === 'polaroid-deck') {
-    const prevIdx = (activeIdx - 1 + slides.length) % slides.length;
-    const nextIdx = (activeIdx + 1) % slides.length;
-    const deck = [
-      { idx: prevIdx, pos: -1, rot: -8, tx: '-16%', scale: 0.89, z: 10 },
-      { idx: nextIdx, pos: 1, rot: 7.5, tx: '16%', scale: 0.89, z: 10 },
-      { idx: activeIdx, pos: 0, rot: -1.5, tx: '0%', scale: 1, z: 20 },
-    ];
+    const hasGallerySlides = !hidePhotos && slides.length > 0;
+    const prevIdx = slides.length > 0 ? (activeIdx - 1 + slides.length) % slides.length : 0;
+    const nextIdx = slides.length > 0 ? (activeIdx + 1) % slides.length : 0;
+    const deck = hasGallerySlides
+      ? [
+          { idx: prevIdx, pos: -1, rot: -8, tx: '-16%', scale: 0.89, z: 10 },
+          { idx: nextIdx, pos: 1, rot: 7.5, tx: '16%', scale: 0.89, z: 10 },
+          { idx: activeIdx, pos: 0, rot: -1.5, tx: '0%', scale: 1, z: 20 },
+        ]
+      : [];
+    const initials = `${(c.groomName || 'G')[0].toUpperCase()} & ${(c.brideName || 'B')[0].toUpperCase()}`;
+
     return (
       <div className="relative w-full min-h-full" style={{ backgroundColor: '#F7F3EC', color: pack.text, fontFamily: pack.bodyFont }}>
         {/* LOCKED SOFT ANIMATED PHOTO WASH BACKDROP */}
         <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
-          <img
-            src={slides[activeIdx]}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover blur-[18px] opacity-28 scale-115 transition-all duration-1000 carousel-backdrop-drift"
-          />
+          {hasGallerySlides && (
+            <img
+              src={slides[activeIdx]}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover blur-[18px] opacity-28 scale-115 transition-all duration-1000 carousel-backdrop-drift"
+            />
+          )}
           <div className="absolute inset-0 bg-[#F7F3EC]/62" />
         </div>
 
@@ -1978,181 +2205,232 @@ export const CarouselPhotoExperience: React.FC<{
             <h1 className="text-4xl font-semibold leading-tight em-splash-up em-sd-2" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
-            <p className="text-xs text-[#6E6155] em-splash-up em-sd-3">{dateLabel}</p>
+            {dateLabel && <p className="text-xs text-[#6E6155] em-splash-up em-sd-3">{dateLabel}</p>}
 
-            <div className="relative mx-auto w-full max-w-[320px] h-[360px] flex items-center justify-center touch-pan-y em-splash-zoom em-sd-4" onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd}>
-              {deck.map((d) => (
-                <button
-                  key={`pd-${d.idx}-${d.pos}`}
-                  type="button"
-                  onClick={() => (d.pos === 0 ? setLightboxIdx(d.idx) : setActiveIdx(d.idx))}
-                  className="absolute w-[82%] p-3 pb-9 bg-[#FFFDF8] shadow-[0_18px_36px_rgba(44,36,30,0.18)] border border-[#E6DDD0] transition-all duration-700"
-                  style={{
-                    transform: `translate3d(${d.tx}, 0, 0) rotate(${d.rot}deg) scale(${d.scale})`,
-                    zIndex: d.z,
-                  }}
-                >
-                  {/* Washi tape accent */}
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 bg-[#E6D3B3]/80 rotate-[-2deg] rounded-[1px]" aria-hidden="true" />
-                  <div className="w-full aspect-[3/4] max-h-[250px] overflow-hidden bg-[#EFE8DC]">
-                    <img src={slides[d.idx]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+            {hasGallerySlides ? (
+              <>
+                <div className="relative mx-auto w-full max-w-[320px] h-[360px] flex items-center justify-center touch-pan-y em-splash-zoom em-sd-4" onPointerDown={slides.length > 1 ? onSwipeStart : undefined} onPointerUp={slides.length > 1 ? onSwipeEnd : undefined}>
+                  {deck.map((d) => (
+                    <button
+                      key={`pd-${d.idx}-${d.pos}`}
+                      type="button"
+                      onClick={() => (d.pos === 0 ? setLightboxIdx(d.idx) : setActiveIdx(d.idx))}
+                      className="absolute w-[82%] p-3 pb-9 bg-[#FFFDF8] shadow-[0_18px_36px_rgba(44,36,30,0.18)] border border-[#E6DDD0] transition-all duration-700"
+                      style={{
+                        transform: `translate3d(${d.tx}, 0, 0) rotate(${d.rot}deg) scale(${d.scale})`,
+                        zIndex: d.z,
+                      }}
+                    >
+                      <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 bg-[#E6D3B3]/80 rotate-[-2deg] rounded-[1px]" aria-hidden="true" />
+                      <div className="w-full aspect-[3/4] max-h-[250px] overflow-hidden bg-[#EFE8DC]">
+                        <img src={slides[d.idx]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                      </div>
+                      <p className="text-[11px] text-center mt-2.5 text-[#5A4D41]" style={{ fontFamily: pack.displayFont }}>
+                        Snapshot #{String(d.idx + 1).padStart(2, '0')} · {c.groomName} &amp; {c.brideName}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+                {slides.length > 1 && (
+                  <div className="flex justify-center gap-2 em-splash-up em-sd-5">
+                    <button type="button" onClick={() => setActiveIdx(prevIdx)} className="w-9 h-9 rounded-full bg-white border border-[#DDD3C2] flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
+                    <button type="button" onClick={() => setPaused((p) => !p)} className="w-9 h-9 rounded-full bg-white border border-[#DDD3C2] flex items-center justify-center">{paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}</button>
+                    <button type="button" onClick={() => setActiveIdx(nextIdx)} className="w-9 h-9 rounded-full bg-[#A65E46] text-white flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
                   </div>
-                  <p className="text-[11px] text-center mt-2.5 text-[#5A4D41]" style={{ fontFamily: pack.displayFont }}>
-                    Snapshot #{String(d.idx + 1).padStart(2, '0')} · {c.groomName} &amp; {c.brideName}
-                  </p>
-                </button>
-              ))}
-            </div>
-            <div className="flex justify-center gap-2 em-splash-up em-sd-5">
-              <button type="button" onClick={() => setActiveIdx(prevIdx)} className="w-9 h-9 rounded-full bg-white border border-[#DDD3C2] flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
-              <button type="button" onClick={() => setPaused((p) => !p)} className="w-9 h-9 rounded-full bg-white border border-[#DDD3C2] flex items-center justify-center">{paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}</button>
-              <button type="button" onClick={() => setActiveIdx(nextIdx)} className="w-9 h-9 rounded-full bg-[#A65E46] text-white flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
-            </div>
+                )}
+              </>
+            ) : (
+              <div className="mx-auto w-44 h-44 bg-[#FFFDF8] border border-dashed border-[#CBBBA3] rounded-2xl shadow-md flex flex-col items-center justify-center gap-1 em-splash-zoom em-sd-4">
+                <span className="text-3xl italic font-semibold text-[#A65E46]" style={{ fontFamily: pack.displayFont }}>
+                  {initials}
+                </span>
+                <span className="text-[10px] font-mono tracking-[0.2em] uppercase text-[#6E6155]">Wedding Folio</span>
+              </div>
+            )}
           </div>
 
           {/* Tilted Postage-Stamp Countdown */}
-          <RevealSection animClass={pack.sectionAnimClass} className="grid grid-cols-4 gap-2.5 pt-2">
-            {[
-              { label: 'Hari', val: countdown.days, rot: '-2.5deg' },
-              { label: 'Jam', val: countdown.hours, rot: '2deg' },
-              { label: 'Menit', val: countdown.minutes, rot: '-1.5deg' },
-              { label: 'Detik', val: countdown.seconds, rot: '2.5deg' },
-            ].map((t, idx) => (
-              <div
-                key={t.label}
-                className={`c-anim-child ${idx % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'} c-anim-stagger-${idx + 1}`}
-              >
-                <div className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] py-3.5 text-center shadow-sm" style={{ transform: `rotate(${t.rot})` }}>
-                  <p className="text-2xl font-semibold tabular-nums" style={{ fontFamily: pack.displayFont }}>{String(t.val).padStart(2, '0')}</p>
-                  <p className="text-[10px] text-[#A65E46]">{t.label}</p>
+          {hasSection('countdown') && (
+            <RevealSection animClass={pack.sectionAnimClass} className="grid grid-cols-4 gap-2.5 pt-2">
+              {[
+                { label: 'Hari', val: countdown.days, rot: '-2.5deg' },
+                { label: 'Jam', val: countdown.hours, rot: '2deg' },
+                { label: 'Menit', val: countdown.minutes, rot: '-1.5deg' },
+                { label: 'Detik', val: countdown.seconds, rot: '2.5deg' },
+              ].map((t, idx) => (
+                <div
+                  key={t.label}
+                  className={`c-anim-child ${idx % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-tilt'} c-anim-stagger-${idx + 1}`}
+                >
+                  <div className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] py-3.5 text-center shadow-sm" style={{ transform: `rotate(${t.rot})` }}>
+                    <p className="text-2xl font-semibold tabular-nums" style={{ fontFamily: pack.displayFont }}>{String(t.val).padStart(2, '0')}</p>
+                    <p className="text-[10px] text-[#A65E46]">{t.label}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </RevealSection>
+              ))}
+            </RevealSection>
+          )}
 
           {/* Opening Quote Note */}
-          <RevealSection animClass={pack.sectionAnimClass} className="text-center px-2 space-y-1.5">
-            <p className="text-xs italic text-[#4E4237] leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">&ldquo;{quoteText}&rdquo;</p>
-            {quoteSource && <p className="text-[10px] font-mono text-[#A65E46] uppercase c-anim-child c-anim-down c-anim-stagger-2">— {quoteSource}</p>}
-            {headlineText && <p className="text-xs text-[#6E6155] leading-relaxed c-anim-child c-anim-up c-anim-stagger-3">{headlineText}</p>}
-          </RevealSection>
+          {hasSection('couple_intro') && Boolean(quoteText || headlineText) && (
+            <RevealSection animClass={pack.sectionAnimClass} className="text-center px-2 space-y-1.5">
+              {quoteText && (
+                <p className="text-xs italic text-[#4E4237] leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">&ldquo;{quoteText}&rdquo;</p>
+              )}
+              {quoteText && quoteSource && (
+                <p className="text-[10px] font-mono text-[#A65E46] uppercase c-anim-child c-anim-down c-anim-stagger-2">— {quoteSource}</p>
+              )}
+              {headlineText && (
+                <p className="text-xs text-[#6E6155] leading-relaxed c-anim-child c-anim-up c-anim-stagger-3">{headlineText}</p>
+              )}
+            </RevealSection>
+          )}
 
           {/* Open Journal Couple Spread */}
-          <section id="sec-couple" className="space-y-6">
-            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
-              <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Cerita Berdua</h2>
-            </ScrollRevealItem>
-            {[
-              { role: 'Mempelai Pria', photo: groomPhoto, name: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg, rot: '-2.5deg' },
-              { role: 'Mempelai Wanita', photo: bridePhoto, name: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg, rot: '2.5deg' },
-            ].map((p, i) => (
-              <ScrollRevealItem
-                key={i}
-                baseClass={`c-anim ${i === 0 ? 'c-anim-left' : 'c-anim-right'}`}
-                visibleClass="c-anim-in"
-                batchStepMs={340}
-                className={`flex items-center gap-4 ${i === 1 ? 'flex-row-reverse text-right' : ''}`}
-              >
-                <div className="shrink-0">
-                  <div className="w-32 bg-[#FFFDF8] p-2 pb-5 shadow-md border border-[#E5DCCD]" style={{ transform: `rotate(${p.rot})` }}>
-                    <img src={p.photo} alt={p.name} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
-                  </div>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <p className="text-[10px] font-mono uppercase text-[#A65E46]">{p.role}</p>
-                  <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: pack.displayFont }}>{p.name}</h3>
-                  {p.bio && <p className="text-xs text-[#4E4237] leading-relaxed">{p.bio}</p>}
-                  {hasSection('parents') && <p className="text-xs text-[#6E6155]">{p.sub}</p>}
-                  {p.ig && (
-                    <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-medium text-[#A65E46] hover:underline">
-                      <Instagram className="w-3 h-3" /> {p.ig.handle}
-                    </a>
-                  )}
-                </div>
+          {hasSection('profiles') && (
+            <section id="sec-couple" className="space-y-6">
+              <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Cerita Berdua</h2>
               </ScrollRevealItem>
-            ))}
-          </section>
-
-          {/* Boarding-Pass Event Ticket */}
-          <section id="sec-events" className="space-y-4">
-            <div className="bg-[#FFFDF8] border border-[#DDD3C2] rounded-2xl shadow-md overflow-hidden">
-              <div className="bg-[#A65E46] text-white px-5 py-3 flex items-center justify-between text-xs font-semibold">
-                <span>UNDANGAN PERJALANAN BARU</span>
-                <span className="font-mono">RSVP</span>
-              </div>
-              <div className="p-5 space-y-4">
-                <ScrollRevealItem baseClass="c-anim c-anim-left" visibleClass="c-anim-in" batchStepMs={300}>
-                  <p className="text-[10px] font-mono text-[#A65E46] uppercase">{ceremonyTitle}</p>
-                  <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.ceremonyDate)} · {c.ceremonyTime || '08.00 WIB'}</p>
-                  <p className="text-xs text-[#6E6155] font-medium">{c.ceremonyVenue || 'Taman Utama'}</p>
-                  {c.ceremonyAddress && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.ceremonyAddress}</p>}
-                </ScrollRevealItem>
-                <div className="border-t border-dashed border-[#CBBBA3]" />
-                <ScrollRevealItem baseClass="c-anim c-anim-right" visibleClass="c-anim-in" batchStepMs={300}>
-                  <p className="text-[10px] font-mono text-[#A65E46] uppercase">{receptionTitle}</p>
-                  <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.receptionDate || c.ceremonyDate)} · {c.receptionTime || '11.00 WIB'}</p>
-                  <p className="text-xs text-[#6E6155] font-medium">{c.receptionVenue || c.ceremonyVenue || 'Pendopo Garden'}</p>
-                  {c.receptionAddress && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.receptionAddress}</p>}
-                </ScrollRevealItem>
-                {mapsUrl && (
-                  <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={200}>
-                    <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-xl bg-[#2C241E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5" /> Lihat Lokasi di Peta
-                    </a>
-                  </ScrollRevealItem>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* Travel Journal Love Story */}
-          <section className="space-y-3">
-            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
-              <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Catatan Perjalanan</h2>
-            </ScrollRevealItem>
-            <div className="space-y-3">
-              {storyItems.map((s, i) => (
-                <ScrollRevealItem
-                  key={s.id || i}
-                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-right'}`}
-                  visibleClass="c-anim-in"
-                  batchStepMs={220}
-                >
-                  <div className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] p-4 rounded-xl" style={{ transform: `rotate(${i % 2 === 0 ? '-0.8deg' : '0.8deg'})` }}>
-                    <p className="text-[10px] font-mono text-[#A65E46]">{s.year}</p>
-                    <h3 className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
-                    <p className="text-xs text-[#6E6155] mt-1 leading-relaxed">{s.description}</p>
-                  </div>
-                </ScrollRevealItem>
-              ))}
-            </div>
-          </section>
-
-          {/* Corkboard Polaroid Gallery */}
-          <section id="sec-gallery" className="space-y-4">
-            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
-              <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Papan Kenangan</h2>
-            </ScrollRevealItem>
-            <div className="grid grid-cols-2 gap-3.5">
-              {slides.map((src, i) => (
+              {[
+                { role: 'Mempelai Pria', photo: groomPhoto, name: c.groomFullName || c.groomName, initial: (c.groomName || 'G')[0].toUpperCase(), bio: groomBio, sub: groomParents, ig: groomIg, rot: '-2.5deg' },
+                { role: 'Mempelai Wanita', photo: bridePhoto, name: c.brideFullName || c.brideName, initial: (c.brideName || 'B')[0].toUpperCase(), bio: brideBio, sub: brideParents, ig: brideIg, rot: '2.5deg' },
+              ].map((p, i) => (
                 <ScrollRevealItem
                   key={i}
-                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-zoom'}`}
+                  baseClass={`c-anim ${i === 0 ? 'c-anim-left' : 'c-anim-right'}`}
                   visibleClass="c-anim-in"
-                  batchStepMs={170}
+                  batchStepMs={340}
+                  className={`flex items-center gap-4 ${i === 1 ? 'flex-row-reverse text-right' : ''}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setLightboxIdx(i)}
-                    className="w-full bg-[#FFFDF8] p-2 pb-6 shadow-md border border-[#E6DDD0] transition-transform hover:rotate-0 hover:scale-[1.03]"
-                    style={{ transform: `rotate(${i % 2 === 0 ? '-2.2deg' : '2.2deg'})` }}
-                  >
-                    <img src={src} alt="" referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
-                  </button>
+                  <div className="shrink-0">
+                    {p.photo ? (
+                      <div className="w-32 bg-[#FFFDF8] p-2 pb-5 shadow-md border border-[#E5DCCD]" style={{ transform: `rotate(${p.rot})` }}>
+                        <img src={p.photo} alt={p.name} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+                      </div>
+                    ) : (
+                      <div
+                        className="w-20 h-24 bg-[#FFFDF8] p-2 shadow-md border border-[#E5DCCD] flex items-center justify-center"
+                        style={{ transform: `rotate(${p.rot})`, fontFamily: pack.displayFont }}
+                      >
+                        <span className="text-3xl font-semibold text-[#A65E46]">{p.initial}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-[10px] font-mono uppercase text-[#A65E46]">{p.role}</p>
+                    <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: pack.displayFont }}>{p.name}</h3>
+                    {p.bio && <p className="text-xs text-[#4E4237] leading-relaxed">{p.bio}</p>}
+                    {hasSection('parents') && p.sub && <p className="text-xs text-[#6E6155]">{p.sub}</p>}
+                    {p.ig && (
+                      <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] font-medium text-[#A65E46] hover:underline">
+                        <Instagram className="w-3 h-3" /> {p.ig.handle}
+                      </a>
+                    )}
+                  </div>
                 </ScrollRevealItem>
               ))}
-            </div>
-          </section>
+            </section>
+          )}
+
+          {/* Boarding-Pass Event Ticket */}
+          {(hasCeremony || hasReception) && (
+            <section id="sec-events" className="space-y-4">
+              <div className="bg-[#FFFDF8] border border-[#DDD3C2] rounded-2xl shadow-md overflow-hidden">
+                <div className="bg-[#A65E46] text-white px-5 py-3 flex items-center justify-between text-xs font-semibold">
+                  <span>UNDANGAN PERJALANAN BARU</span>
+                  <span className="font-mono">RSVP</span>
+                </div>
+                <div className="p-5 space-y-4">
+                  {hasCeremony && (
+                    <ScrollRevealItem baseClass="c-anim c-anim-left" visibleClass="c-anim-in" batchStepMs={300}>
+                      <p className="text-[10px] font-mono text-[#A65E46] uppercase">{ceremonyTitle}</p>
+                      {(c.ceremonyDate?.trim() || c.ceremonyTime?.trim()) && (
+                        <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>
+                          {[formatDisplayDate(c.ceremonyDate), c.ceremonyTime?.trim()].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
+                      {c.ceremonyVenue?.trim() && <p className="text-xs text-[#6E6155] font-medium">{c.ceremonyVenue}</p>}
+                      {c.ceremonyAddress?.trim() && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.ceremonyAddress}</p>}
+                    </ScrollRevealItem>
+                  )}
+                  {hasCeremony && hasReception && <div className="border-t border-dashed border-[#CBBBA3]" />}
+                  {hasReception && (
+                    <ScrollRevealItem baseClass="c-anim c-anim-right" visibleClass="c-anim-in" batchStepMs={300}>
+                      <p className="text-[10px] font-mono text-[#A65E46] uppercase">{receptionTitle}</p>
+                      {((c.receptionDate || c.ceremonyDate)?.trim() || c.receptionTime?.trim()) && (
+                        <p className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>
+                          {[formatDisplayDate(c.receptionDate || c.ceremonyDate), c.receptionTime?.trim()].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
+                      {c.receptionVenue?.trim() && <p className="text-xs text-[#6E6155] font-medium">{c.receptionVenue}</p>}
+                      {c.receptionAddress?.trim() && <p className="text-[11px] text-[#7D7063] mt-0.5">{c.receptionAddress}</p>}
+                    </ScrollRevealItem>
+                  )}
+                  {hasSection('location') && mapsUrl && (
+                    <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={200}>
+                      <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-xl bg-[#2C241E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5" /> Lihat Lokasi di Peta
+                      </a>
+                    </ScrollRevealItem>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Travel Journal Love Story */}
+          {hasSection('love_story') && storyItems.length > 0 && (
+            <section className="space-y-3">
+              <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Catatan Perjalanan</h2>
+              </ScrollRevealItem>
+              <div className="space-y-3">
+                {storyItems.map((s, i) => (
+                  <ScrollRevealItem
+                    key={s.id || i}
+                    baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-right'}`}
+                    visibleClass="c-anim-in"
+                    batchStepMs={220}
+                  >
+                    <div className="bg-[#FFFDF8] border border-dashed border-[#CBBBA3] p-4 rounded-xl" style={{ transform: `rotate(${i % 2 === 0 ? '-0.8deg' : '0.8deg'})` }}>
+                      {s.year && <p className="text-[10px] font-mono text-[#A65E46]">{s.year}</p>}
+                      <h3 className="text-lg font-semibold" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                      <p className="text-xs text-[#6E6155] mt-1 leading-relaxed">{s.description}</p>
+                    </div>
+                  </ScrollRevealItem>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Corkboard Polaroid Gallery */}
+          {hasSection('gallery') && hasGallerySlides && (
+            <section id="sec-gallery" className="space-y-4">
+              <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                <h2 className="text-center text-3xl font-semibold" style={{ fontFamily: pack.displayFont }}>Papan Kenangan</h2>
+              </ScrollRevealItem>
+              <div className="grid grid-cols-2 gap-3.5">
+                {slides.map((src, i) => (
+                  <ScrollRevealItem
+                    key={i}
+                    baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-card-deal' : 'c-anim-zoom'}`}
+                    visibleClass="c-anim-in"
+                    batchStepMs={170}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIdx(i)}
+                      className="w-full bg-[#FFFDF8] p-2 pb-6 shadow-md border border-[#E6DDD0] transition-transform hover:rotate-0 hover:scale-[1.03]"
+                      style={{ transform: `rotate(${i % 2 === 0 ? '-2.2deg' : '2.2deg'})` }}
+                    >
+                      <img src={src} alt="" referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top" />
+                    </button>
+                  </ScrollRevealItem>
+                ))}
+              </div>
+            </section>
+          )}
 
           {showGift && (
             <section className="space-y-3">
@@ -2182,9 +2460,11 @@ export const CarouselPhotoExperience: React.FC<{
             </section>
           )}
 
-          <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
-            <RsvpAndWishesBlock {...rsvpProps} glass />
-          </RevealSection>
+          {(hasSection('rsvp') || hasSection('guestbook')) && (
+            <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
+              <RsvpAndWishesBlock {...rsvpProps} glass />
+            </RevealSection>
+          )}
 
           {showQrShare && (
             <RevealSection animClass={pack.sectionAnimClass}>
@@ -2192,11 +2472,17 @@ export const CarouselPhotoExperience: React.FC<{
             </RevealSection>
           )}
 
-          <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 py-4">
-            <p className="text-xs text-[#6E6155] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
-            <p className="text-[10px] font-mono text-[#A65E46] uppercase tracking-wider c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
-            <p className="text-3xl font-semibold c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-          </RevealSection>
+          {hasSection('closing') && (
+            <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 py-4">
+              {closingMessage && (
+                <p className="text-xs text-[#6E6155] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+              )}
+              {closingSignature && (
+                <p className="text-[10px] font-mono text-[#A65E46] uppercase tracking-wider c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
+              )}
+              <p className="text-3xl font-semibold c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+            </RevealSection>
+          )}
         </div>
         {chrome}
       </div>
@@ -2207,28 +2493,54 @@ export const CarouselPhotoExperience: React.FC<{
   // 4. PRISM COVERFLOW — Locked Twilight Glass Backdrop + 3D Depth Stage
   // =========================================================================
   if (pack.mode === 'coverflow-3d') {
-    const prevIdx = (activeIdx - 1 + slides.length) % slides.length;
-    const nextIdx = (activeIdx + 1) % slides.length;
-    const stageItems = [
-      { idx: prevIdx, offset: -1 },
-      { idx: activeIdx, offset: 0 },
-      { idx: nextIdx, offset: 1 },
-    ];
+    const hasGallerySlides = !hidePhotos && slides.length > 0;
+    const prevIdx = slides.length > 0 ? (activeIdx - 1 + slides.length) % slides.length : 0;
+    const nextIdx = slides.length > 0 ? (activeIdx + 1) % slides.length : 0;
+    const stageItems = hasGallerySlides
+      ? [
+          { idx: prevIdx, offset: -1 },
+          { idx: activeIdx, offset: 0 },
+          { idx: nextIdx, offset: 1 },
+        ]
+      : [];
+    const initials = `${(c.groomName || 'G')[0].toUpperCase()} & ${(c.brideName || 'B')[0].toUpperCase()}`;
+    const coverflowEvents = [
+      hasCeremony
+        ? {
+            title: ceremonyTitle,
+            date: formatDisplayDate(c.ceremonyDate),
+            time: c.ceremonyTime?.trim() || '',
+            venue: c.ceremonyVenue?.trim() || '',
+            addr: c.ceremonyAddress?.trim() || '',
+          }
+        : null,
+      hasReception
+        ? {
+            title: receptionTitle,
+            date: formatDisplayDate(c.receptionDate || c.ceremonyDate),
+            time: c.receptionTime?.trim() || '',
+            venue: c.receptionVenue?.trim() || '',
+            addr: c.receptionAddress?.trim() || '',
+          }
+        : null,
+    ].filter((x): x is NonNullable<typeof x> => Boolean(x));
+
     return (
       <div className="relative w-full min-h-full" style={{ backgroundColor: '#0D1B20', color: pack.text, fontFamily: pack.bodyFont }}>
         {/* LOCKED STICKY TWILIGHT BACKDROP */}
         <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
-          {slides.map((src, i) => (
-            <img
-              key={`cf-bg-${i}`}
-              src={src}
-              alt=""
-              referrerPolicy="no-referrer"
-              className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 blur-[4px] ${
-                i === activeIdx ? 'opacity-45 carousel-backdrop-drift' : 'opacity-0'
-              }`}
-            />
-          ))}
+          {hasGallerySlides &&
+            slides.map((src, i) => (
+              <img
+                key={`cf-bg-${i}`}
+                src={src}
+                alt=""
+                referrerPolicy="no-referrer"
+                className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 blur-[4px] ${
+                  i === activeIdx ? 'opacity-45 carousel-backdrop-drift' : 'opacity-0'
+                }`}
+              />
+            ))}
           <div className="absolute inset-0 bg-gradient-to-b from-[#0D1B20]/70 via-[#0D1B20]/55 to-[#0D1B20]/94" />
         </div>
 
@@ -2239,177 +2551,213 @@ export const CarouselPhotoExperience: React.FC<{
             <h1 className="text-4xl font-normal tracking-wide em-splash-up em-sd-2" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
-            <p className="text-xs text-[#9FC0C6] em-splash-up em-sd-3">{dateLabel}</p>
+            {dateLabel && <p className="text-xs text-[#9FC0C6] em-splash-up em-sd-3">{dateLabel}</p>}
 
-            <div className="relative w-full h-[360px] flex items-center justify-center overflow-hidden touch-pan-y em-splash-zoom em-sd-4" style={{ perspective: '1100px' }} onPointerDown={onSwipeStart} onPointerUp={onSwipeEnd}>
-              {stageItems.map(({ idx, offset }) => (
-                <button
-                  key={`cf3d-${idx}-${offset}`}
-                  type="button"
-                  onClick={() => (offset === 0 ? setLightboxIdx(idx) : setActiveIdx(idx))}
-                  className="absolute w-[66%] max-w-[260px] h-[330px] overflow-hidden shadow-2xl transition-all duration-700"
-                  style={{
-                    borderRadius: '16px',
-                    border: `1.5px solid ${offset === 0 ? '#8FD0C7' : 'rgba(255,255,255,0.16)'}`,
-                    transform: `translate3d(${offset * 58}%, 0, ${offset === 0 ? 0 : -110}px) rotateY(${offset * -30}deg) scale(${offset === 0 ? 1 : 0.82})`,
-                    opacity: offset === 0 ? 1 : 0.52,
-                    zIndex: offset === 0 ? 30 : 10,
-                  }}
-                >
-                  <img src={slides[idx]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-                </button>
-              ))}
-            </div>
+            {hasGallerySlides ? (
+              <>
+                <div className="relative w-full h-[360px] flex items-center justify-center overflow-hidden touch-pan-y em-splash-zoom em-sd-4" style={{ perspective: '1100px' }} onPointerDown={slides.length > 1 ? onSwipeStart : undefined} onPointerUp={slides.length > 1 ? onSwipeEnd : undefined}>
+                  {stageItems.map(({ idx, offset }) => (
+                    <button
+                      key={`cf3d-${idx}-${offset}`}
+                      type="button"
+                      onClick={() => (offset === 0 ? setLightboxIdx(idx) : setActiveIdx(idx))}
+                      className="absolute w-[66%] max-w-[260px] h-[330px] overflow-hidden shadow-2xl transition-all duration-700"
+                      style={{
+                        borderRadius: '16px',
+                        border: `1.5px solid ${offset === 0 ? '#8FD0C7' : 'rgba(255,255,255,0.16)'}`,
+                        transform: `translate3d(${offset * 58}%, 0, ${offset === 0 ? 0 : -110}px) rotateY(${offset * -30}deg) scale(${offset === 0 ? 1 : 0.82})`,
+                        opacity: offset === 0 ? 1 : 0.52,
+                        zIndex: offset === 0 ? 30 : 10,
+                      }}
+                    >
+                      <img src={slides[idx]} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                    </button>
+                  ))}
+                </div>
 
-            <div className="flex justify-center gap-2 em-splash-up em-sd-5">
-              <button type="button" onClick={() => setActiveIdx(prevIdx)} className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
-              <button type="button" onClick={() => setPaused((p) => !p)} className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center">{paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}</button>
-              <button type="button" onClick={() => setActiveIdx(nextIdx)} className="w-9 h-9 rounded-full bg-[#8FD0C7] text-[#0D1B20] flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
-            </div>
+                {slides.length > 1 && (
+                  <div className="flex justify-center gap-2 em-splash-up em-sd-5">
+                    <button type="button" onClick={() => setActiveIdx(prevIdx)} className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
+                    <button type="button" onClick={() => setPaused((p) => !p)} className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center">{paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}</button>
+                    <button type="button" onClick={() => setActiveIdx(nextIdx)} className="w-9 h-9 rounded-full bg-[#8FD0C7] text-[#0D1B20] flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="mx-auto my-4 w-44 h-44 rounded-full border border-[#8FD0C7]/55 bg-[#14272E]/75 backdrop-blur-md flex items-center justify-center shadow-2xl em-splash-zoom em-sd-4">
+                <span className="text-3xl italic text-[#8FD0C7]" style={{ fontFamily: pack.displayFont }}>{initials}</span>
+              </div>
+            )}
           </div>
 
           {/* Translucent Glass Countdown */}
-          <RevealSection animClass={pack.sectionAnimClass} className="grid grid-cols-4 gap-2">
-            {[
-              { label: 'Hari', val: countdown.days },
-              { label: 'Jam', val: countdown.hours },
-              { label: 'Menit', val: countdown.minutes },
-              { label: 'Detik', val: countdown.seconds },
-            ].map((t, idx) => (
-              <div
-                key={t.label}
-                className={`py-3.5 text-center rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/25 c-anim-child ${
-                  idx % 2 === 0 ? 'c-anim-tilt' : 'c-anim-zoom'
-                } c-anim-stagger-${idx + 1}`}
-              >
-                <p className="text-2xl font-mono tabular-nums text-[#8FD0C7]">{String(t.val).padStart(2, '0')}</p>
-                <p className="text-[10px] text-white/75">{t.label}</p>
-              </div>
-            ))}
-          </RevealSection>
+          {hasSection('countdown') && (
+            <RevealSection animClass={pack.sectionAnimClass} className="grid grid-cols-4 gap-2">
+              {[
+                { label: 'Hari', val: countdown.days },
+                { label: 'Jam', val: countdown.hours },
+                { label: 'Menit', val: countdown.minutes },
+                { label: 'Detik', val: countdown.seconds },
+              ].map((t, idx) => (
+                <div
+                  key={t.label}
+                  className={`py-3.5 text-center rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/25 c-anim-child ${
+                    idx % 2 === 0 ? 'c-anim-tilt' : 'c-anim-zoom'
+                  } c-anim-stagger-${idx + 1}`}
+                >
+                  <p className="text-2xl font-mono tabular-nums text-[#8FD0C7]">{String(t.val).padStart(2, '0')}</p>
+                  <p className="text-[10px] text-white/75">{t.label}</p>
+                </div>
+              ))}
+            </RevealSection>
+          )}
 
           {/* Overlapping 3D Glass Couple Cards */}
-          <section id="sec-couple" className="space-y-8 pt-4">
-            <ScrollRevealItem
-              baseClass="c-anim c-anim-down"
-              visibleClass="c-anim-in"
-              batchStepMs={160}
-              className="text-center space-y-2"
-            >
-              <h2 className="text-3xl" style={{ fontFamily: pack.displayFont }}>The Couple</h2>
-              <p className="text-xs italic text-[#C5DDE1] max-w-xs mx-auto leading-relaxed">&ldquo;{quoteText}&rdquo;</p>
-              {quoteSource && <p className="text-[10px] font-mono text-[#8FD0C7] uppercase">— {quoteSource}</p>}
-              {headlineText && <p className="text-xs text-[#9FC0C6] max-w-xs mx-auto leading-relaxed">{headlineText}</p>}
-            </ScrollRevealItem>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-12 sm:gap-3.5 pt-8">
-              {[
-                { role: 'The Groom', photo: groomPhoto, name: c.groomName, full: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg },
-                { role: 'The Bride', photo: bridePhoto, name: c.brideName, full: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg },
-              ].map((p, idx) => (
-                <ScrollRevealItem
-                  key={p.role}
-                  baseClass={`c-anim ${idx === 0 ? 'c-anim-left' : 'c-anim-right'}`}
-                  visibleClass="c-anim-in"
-                  batchStepMs={340}
-                  className="relative pt-14 pb-5 px-4 text-center rounded-2xl bg-[#14272E]/75 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5"
-                >
-                  <img
-                    src={p.photo}
-                    alt={p.name}
-                    referrerPolicy="no-referrer"
-                    className="absolute -top-10 left-1/2 -translate-x-1/2 w-20 h-24 object-cover object-top rounded-xl border-2 border-[#8FD0C7] shadow-xl"
-                  />
-                  <p className="text-[10px] font-mono uppercase text-[#8FD0C7]">{p.role}</p>
-                  <h3 className="text-xl leading-snug" style={{ fontFamily: pack.displayFont }}>{p.full}</h3>
-                  {p.bio && <p className="text-[11px] text-white/80 leading-relaxed">{p.bio}</p>}
-                  {hasSection('parents') && <p className="text-[11px] text-[#9FC0C6]">{p.sub}</p>}
-                  {p.ig && (
-                    <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] text-[#8FD0C7] hover:underline">
-                      <Instagram className="w-3 h-3" /> {p.ig.handle}
-                    </a>
-                  )}
-                </ScrollRevealItem>
-              ))}
-            </div>
-          </section>
+          {(hasSection('profiles') || (hasSection('couple_intro') && Boolean(quoteText || headlineText))) && (
+            <section id="sec-couple" className="space-y-8 pt-4">
+              <ScrollRevealItem
+                baseClass="c-anim c-anim-down"
+                visibleClass="c-anim-in"
+                batchStepMs={160}
+                className="text-center space-y-2"
+              >
+                {hasSection('profiles') && <h2 className="text-3xl" style={{ fontFamily: pack.displayFont }}>The Couple</h2>}
+                {hasSection('couple_intro') && quoteText && (
+                  <p className="text-xs italic text-[#C5DDE1] max-w-xs mx-auto leading-relaxed">&ldquo;{quoteText}&rdquo;</p>
+                )}
+                {hasSection('couple_intro') && quoteText && quoteSource && (
+                  <p className="text-[10px] font-mono text-[#8FD0C7] uppercase">— {quoteSource}</p>
+                )}
+                {hasSection('couple_intro') && headlineText && (
+                  <p className="text-xs text-[#9FC0C6] max-w-xs mx-auto leading-relaxed">{headlineText}</p>
+                )}
+              </ScrollRevealItem>
+              {hasSection('profiles') && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-12 sm:gap-3.5 pt-8">
+                  {[
+                    { role: 'The Groom', photo: groomPhoto, name: c.groomName, full: c.groomFullName || c.groomName, initial: (c.groomName || 'G')[0].toUpperCase(), bio: groomBio, sub: groomParents, ig: groomIg },
+                    { role: 'The Bride', photo: bridePhoto, name: c.brideName, full: c.brideFullName || c.brideName, initial: (c.brideName || 'B')[0].toUpperCase(), bio: brideBio, sub: brideParents, ig: brideIg },
+                  ].map((p, idx) => (
+                    <ScrollRevealItem
+                      key={p.role}
+                      baseClass={`c-anim ${idx === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                      visibleClass="c-anim-in"
+                      batchStepMs={340}
+                      className="relative pt-14 pb-5 px-4 text-center rounded-2xl bg-[#14272E]/75 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5"
+                    >
+                      {p.photo ? (
+                        <img
+                          src={p.photo}
+                          alt={p.name}
+                          referrerPolicy="no-referrer"
+                          className="absolute -top-10 left-1/2 -translate-x-1/2 w-20 h-24 object-cover object-top rounded-xl border-2 border-[#8FD0C7] shadow-xl"
+                        />
+                      ) : (
+                        <div
+                          className="absolute -top-9 left-1/2 -translate-x-1/2 w-16 h-16 rounded-xl border-2 border-[#8FD0C7] bg-[#0D1B20] shadow-xl flex items-center justify-center text-2xl text-[#8FD0C7]"
+                          style={{ fontFamily: pack.displayFont }}
+                        >
+                          {p.initial}
+                        </div>
+                      )}
+                      <p className="text-[10px] font-mono uppercase text-[#8FD0C7]">{p.role}</p>
+                      <h3 className="text-xl leading-snug" style={{ fontFamily: pack.displayFont }}>{p.full}</h3>
+                      {p.bio && <p className="text-[11px] text-white/80 leading-relaxed">{p.bio}</p>}
+                      {hasSection('parents') && p.sub && <p className="text-[11px] text-[#9FC0C6]">{p.sub}</p>}
+                      {p.ig && (
+                        <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 pt-1 text-[11px] text-[#8FD0C7] hover:underline">
+                          <Instagram className="w-3 h-3" /> {p.ig.handle}
+                        </a>
+                      )}
+                    </ScrollRevealItem>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Split Glass Bento Events */}
-          <section id="sec-events" className="grid grid-cols-1 gap-3">
-            {[
-              { title: ceremonyTitle, date: formatDisplayDate(c.ceremonyDate), time: c.ceremonyTime || '08.00 WIB', venue: c.ceremonyVenue || 'Glasshouse Hall', addr: c.ceremonyAddress },
-              { title: receptionTitle, date: formatDisplayDate(c.receptionDate || c.ceremonyDate), time: c.receptionTime || '18.30 WIB', venue: c.receptionVenue || c.ceremonyVenue || 'Sky Pavilion', addr: c.receptionAddress },
-            ].map((ev, idx) => (
-              <ScrollRevealItem
-                key={ev.title}
-                baseClass={`c-anim ${idx === 0 ? 'c-anim-left' : 'c-anim-right'}`}
-                visibleClass="c-anim-in"
-                batchStepMs={300}
-                className="p-5 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5"
-              >
-                <p className="text-[11px] font-medium text-[#8FD0C7]">{ev.title}</p>
-                <p className="text-xl" style={{ fontFamily: pack.displayFont }}>{ev.date}</p>
-                <p className="text-xs text-[#EBF5F7]/85">{ev.time} · {ev.venue}</p>
-                {ev.addr && <p className="text-[11px] text-[#9FC0C6]">{ev.addr}</p>}
-              </ScrollRevealItem>
-            ))}
-            {mapsUrl && (
-              <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={200}>
-                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-full bg-[#8FD0C7] text-[#0D1B20] text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi
-                </a>
-              </ScrollRevealItem>
-            )}
-          </section>
+          {coverflowEvents.length > 0 && (
+            <section id="sec-events" className="grid grid-cols-1 gap-3">
+              {coverflowEvents.map((ev, idx) => (
+                <ScrollRevealItem
+                  key={ev.title}
+                  baseClass={`c-anim ${idx === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                  visibleClass="c-anim-in"
+                  batchStepMs={300}
+                  className="p-5 rounded-2xl bg-[#14272E]/72 backdrop-blur-md border border-[#8FD0C7]/28 space-y-1.5"
+                >
+                  <p className="text-[11px] font-medium text-[#8FD0C7]">{ev.title}</p>
+                  {ev.date && <p className="text-xl" style={{ fontFamily: pack.displayFont }}>{ev.date}</p>}
+                  {(ev.time || ev.venue) && (
+                    <p className="text-xs text-[#EBF5F7]/85">{[ev.time, ev.venue].filter(Boolean).join(' · ')}</p>
+                  )}
+                  {ev.addr && <p className="text-[11px] text-[#9FC0C6]">{ev.addr}</p>}
+                </ScrollRevealItem>
+              ))}
+              {hasSection('location') && mapsUrl && (
+                <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={200}>
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 rounded-full bg-[#8FD0C7] text-[#0D1B20] text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5" /> Buka Peta Lokasi
+                  </a>
+                </ScrollRevealItem>
+              )}
+            </section>
+          )}
 
           {/* Glass Timeline Love Story */}
-          <section className="space-y-3">
-            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
-              <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Our Timeline</h2>
-            </ScrollRevealItem>
-            <div className="space-y-2.5">
-              {storyItems.map((s, i) => (
-                <ScrollRevealItem
-                  key={s.id || i}
-                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-tilt' : 'c-anim-right'}`}
-                  visibleClass="c-anim-in"
-                  batchStepMs={220}
-                  className="p-4 rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/24 flex gap-3 items-start"
-                >
-                  <span className="text-xs font-mono text-[#8FD0C7] shrink-0 pt-0.5">{s.year}</span>
-                  <div>
-                    <h3 className="text-base font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
-                    <p className="text-xs text-[#C5DDE1] leading-relaxed mt-0.5">{s.description}</p>
-                  </div>
-                </ScrollRevealItem>
-              ))}
-            </div>
-          </section>
+          {hasSection('love_story') && storyItems.length > 0 && (
+            <section className="space-y-3">
+              <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Our Timeline</h2>
+              </ScrollRevealItem>
+              <div className="space-y-2.5">
+                {storyItems.map((s, i) => (
+                  <ScrollRevealItem
+                    key={s.id || i}
+                    baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-tilt' : 'c-anim-right'}`}
+                    visibleClass="c-anim-in"
+                    batchStepMs={220}
+                    className="p-4 rounded-2xl bg-white/8 backdrop-blur-md border border-[#8FD0C7]/24 flex gap-3 items-start"
+                  >
+                    {s.year && <span className="text-xs font-mono text-[#8FD0C7] shrink-0 pt-0.5">{s.year}</span>}
+                    <div>
+                      <h3 className="text-base font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                      <p className="text-xs text-[#C5DDE1] leading-relaxed mt-0.5">{s.description}</p>
+                    </div>
+                  </ScrollRevealItem>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Gallery Strip */}
-          <section id="sec-gallery" className="space-y-3">
-            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
-              <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Gallery</h2>
-            </ScrollRevealItem>
-            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
-              {slides.map((src, i) => (
-                <ScrollRevealItem
-                  key={i}
-                  baseClass="c-anim c-anim-clip"
-                  visibleClass="c-anim-in"
-                  batchStepMs={140}
-                  className="shrink-0 w-44 h-56"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setLightboxIdx(i)}
-                    className="w-44 h-56 rounded-2xl overflow-hidden border border-[#8FD0C7]/35"
+          {hasSection('gallery') && hasGallerySlides && (
+            <section id="sec-gallery" className="space-y-3">
+              <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                <h2 className="text-center text-3xl" style={{ fontFamily: pack.displayFont }}>Gallery</h2>
+              </ScrollRevealItem>
+              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+                {slides.map((src, i) => (
+                  <ScrollRevealItem
+                    key={i}
+                    baseClass="c-anim c-anim-clip"
+                    visibleClass="c-anim-in"
+                    batchStepMs={140}
+                    className="shrink-0 w-44 h-56"
                   >
-                    <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-                  </button>
-                </ScrollRevealItem>
-              ))}
-            </div>
-          </section>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIdx(i)}
+                      className="w-44 h-56 rounded-2xl overflow-hidden border border-[#8FD0C7]/35"
+                    >
+                      <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                    </button>
+                  </ScrollRevealItem>
+                ))}
+              </div>
+            </section>
+          )}
 
           {showGift && (
             <section className="space-y-2.5">
@@ -2439,9 +2787,11 @@ export const CarouselPhotoExperience: React.FC<{
             </section>
           )}
 
-          <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
-            <RsvpAndWishesBlock {...rsvpProps} glass />
-          </RevealSection>
+          {(hasSection('rsvp') || hasSection('guestbook')) && (
+            <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
+              <RsvpAndWishesBlock {...rsvpProps} glass />
+            </RevealSection>
+          )}
 
           {showQrShare && (
             <RevealSection animClass={pack.sectionAnimClass}>
@@ -2449,11 +2799,17 @@ export const CarouselPhotoExperience: React.FC<{
             </RevealSection>
           )}
 
-          <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 py-4">
-            <p className="text-xs text-[#C5DDE1] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
-            <p className="text-[10px] font-mono text-[#8FD0C7] uppercase tracking-wider c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
-            <p className="text-3xl c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-          </RevealSection>
+          {hasSection('closing') && (
+            <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 py-4">
+              {closingMessage && (
+                <p className="text-xs text-[#C5DDE1] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+              )}
+              {closingSignature && (
+                <p className="text-[10px] font-mono text-[#8FD0C7] uppercase tracking-wider c-anim-child c-anim-down c-anim-stagger-2">{closingSignature}</p>
+              )}
+              <p className="text-3xl c-anim-child c-anim-zoom c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+            </RevealSection>
+          )}
         </div>
         {chrome}
       </div>
@@ -2463,21 +2819,24 @@ export const CarouselPhotoExperience: React.FC<{
   // =========================================================================
   // 5. ATELIER ARCH ROLL — Locked Daylight Backdrop + Floating Arch Folio
   // =========================================================================
+  const hasGallerySlides = !hidePhotos && slides.length > 0;
+
   return (
     <div className="relative w-full min-h-full" style={{ backgroundColor: '#2B352D', color: pack.text, fontFamily: pack.bodyFont }}>
       {/* LOCKED STICKY FULL-BLEED PHOTO BACKDROP */}
       <div className="sticky top-0 h-[100dvh] w-full overflow-hidden z-0 pointer-events-none">
-        {slides.map((src, i) => (
-          <img
-            key={`arch-bg-${i}`}
-            src={src}
-            alt=""
-            referrerPolicy="no-referrer"
-            className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${
-              i === activeIdx ? 'opacity-100 carousel-backdrop-drift' : 'opacity-0'
-            }`}
-          />
-        ))}
+        {hasGallerySlides &&
+          slides.map((src, i) => (
+            <img
+              key={`arch-bg-${i}`}
+              src={src}
+              alt=""
+              referrerPolicy="no-referrer"
+              className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${
+                i === activeIdx ? 'opacity-100 carousel-backdrop-drift' : 'opacity-0'
+              }`}
+            />
+          ))}
         <div className="absolute inset-0 bg-gradient-to-b from-[#2B352D]/32 via-[#2B352D]/18 to-[#2B352D]/68" />
       </div>
 
@@ -2490,149 +2849,194 @@ export const CarouselPhotoExperience: React.FC<{
             <h1 className="text-4xl font-medium leading-tight em-splash-up em-sd-3" style={{ fontFamily: pack.displayFont }}>
               {c.groomName} &amp; {c.brideName}
             </h1>
-            <p className="text-xs text-white/90 em-splash-up em-sd-4">{dateLabel}</p>
+            {dateLabel && <p className="text-xs text-white/90 em-splash-up em-sd-4">{dateLabel}</p>}
           </div>
-          <div className="flex justify-center gap-2 em-splash-up em-sd-5">
-            {slides.map((src, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setActiveIdx(i)}
-                className="w-9 h-11 overflow-hidden border transition-all"
-                style={{
-                  borderRadius: '999px 999px 4px 4px',
-                  borderColor: i === activeIdx ? '#FFFFFF' : 'rgba(255,255,255,0.4)',
-                  opacity: i === activeIdx ? 1 : 0.55,
-                }}
-              >
-                <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
-              </button>
-            ))}
-          </div>
+          {hasGallerySlides && slides.length > 1 ? (
+            <div className="flex justify-center gap-2 em-splash-up em-sd-5">
+              {slides.map((src, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setActiveIdx(i)}
+                  className="w-9 h-11 overflow-hidden border transition-all"
+                  style={{
+                    borderRadius: '999px 999px 4px 4px',
+                    borderColor: i === activeIdx ? '#FFFFFF' : 'rgba(255,255,255,0.4)',
+                    opacity: i === activeIdx ? 1 : 0.55,
+                  }}
+                >
+                  <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="h-4" />
+          )}
         </div>
 
         {/* Floating Alabaster Folio Sheet rising smoothly over locked photo */}
         <div className="mx-3 bg-[#F6F5F1]/96 backdrop-blur-md rounded-t-[180px] rounded-b-3xl px-5 pt-16 pb-12 space-y-12 shadow-2xl border border-white/70">
-          <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-4">
-            <p className="text-xs italic text-[#8B7349] c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Menghitung Hari</p>
-            <p className="text-xs leading-relaxed text-[#626C63] max-w-xs mx-auto c-anim-child c-anim-up c-anim-stagger-2">&ldquo;{quoteText}&rdquo;</p>
-            {quoteSource && <p className="text-[10px] font-mono text-[#8B7349] uppercase c-anim-child c-anim-up c-anim-stagger-2">— {quoteSource}</p>}
-            {headlineText && <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-3">{headlineText}</p>}
-            <div className="grid grid-cols-4 border-y border-[#D7D2C6] py-4 divide-x divide-[#D7D2C6]">
-              {[
-                { label: 'Hari', val: countdown.days },
-                { label: 'Jam', val: countdown.hours },
-                { label: 'Menit', val: countdown.minutes },
-                { label: 'Detik', val: countdown.seconds },
-              ].map((t, idx) => (
-                <div key={t.label} className={`c-anim-child c-anim-up c-anim-stagger-${idx + 2}`}>
-                  <p className="text-2xl font-medium tabular-nums" style={{ fontFamily: pack.displayFont }}>{String(t.val).padStart(2, '0')}</p>
-                  <p className="text-[10px] text-[#626C63]">{t.label}</p>
+          {(hasSection('countdown') || (hasSection('couple_intro') && Boolean(quoteText || headlineText))) && (
+            <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-4">
+              {hasSection('countdown') && (
+                <p className="text-xs italic text-[#8B7349] c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Menghitung Hari</p>
+              )}
+              {hasSection('couple_intro') && quoteText && (
+                <p className="text-xs leading-relaxed text-[#626C63] max-w-xs mx-auto c-anim-child c-anim-up c-anim-stagger-2">&ldquo;{quoteText}&rdquo;</p>
+              )}
+              {hasSection('couple_intro') && quoteText && quoteSource && (
+                <p className="text-[10px] font-mono text-[#8B7349] uppercase c-anim-child c-anim-up c-anim-stagger-2">— {quoteSource}</p>
+              )}
+              {hasSection('couple_intro') && headlineText && (
+                <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-3">{headlineText}</p>
+              )}
+              {hasSection('countdown') && (
+                <div className="grid grid-cols-4 border-y border-[#D7D2C6] py-4 divide-x divide-[#D7D2C6]">
+                  {[
+                    { label: 'Hari', val: countdown.days },
+                    { label: 'Jam', val: countdown.hours },
+                    { label: 'Menit', val: countdown.minutes },
+                    { label: 'Detik', val: countdown.seconds },
+                  ].map((t, idx) => (
+                    <div key={t.label} className={`c-anim-child c-anim-up c-anim-stagger-${idx + 2}`}>
+                      <p className="text-2xl font-medium tabular-nums" style={{ fontFamily: pack.displayFont }}>{String(t.val).padStart(2, '0')}</p>
+                      <p className="text-[10px] text-[#626C63]">{t.label}</p>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </RevealSection>
+              )}
+            </RevealSection>
+          )}
 
           {/* Symmetrical Side-by-Side Twin Cathedral Arches */}
-          <section id="sec-couple" className="space-y-5">
-            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
-              <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Mempelai Bahagia</h2>
-            </ScrollRevealItem>
-            <div className="grid grid-cols-2 gap-3.5">
-              {[
-                { role: 'Mempelai Pria', photo: groomPhoto, full: c.groomFullName || c.groomName, bio: groomBio, sub: groomParents, ig: groomIg },
-                { role: 'Mempelai Wanita', photo: bridePhoto, full: c.brideFullName || c.brideName, bio: brideBio, sub: brideParents, ig: brideIg },
-              ].map((p, i) => (
-                <ScrollRevealItem
-                  key={i}
-                  baseClass={`c-anim ${i === 0 ? 'c-anim-left' : 'c-anim-right'}`}
-                  visibleClass="c-anim-in"
-                  batchStepMs={340}
-                  className="text-center space-y-2"
-                >
-                  <div className="p-1.5 border border-[#D7D2C6] rounded-t-full rounded-b-xl bg-white">
-                    <img src={p.photo} alt={p.full} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top rounded-t-full rounded-b-lg" />
-                  </div>
-                  <p className="text-[10px] italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{p.role}</p>
-                  <h3 className="text-lg leading-snug font-medium" style={{ fontFamily: pack.displayFont }}>{p.full}</h3>
-                  {p.bio && <p className="text-[11px] text-[#455046] leading-relaxed">{p.bio}</p>}
-                  {hasSection('parents') && <p className="text-[11px] text-[#626C63]">{p.sub}</p>}
-                  {p.ig && (
-                    <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] text-[#8B7349] hover:underline">
-                      <Instagram className="w-3 h-3" /> {p.ig.handle}
-                    </a>
-                  )}
-                </ScrollRevealItem>
-              ))}
-            </div>
-          </section>
+          {hasSection('profiles') && (
+            <section id="sec-couple" className="space-y-5">
+              <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Mempelai Bahagia</h2>
+              </ScrollRevealItem>
+              <div className="grid grid-cols-2 gap-3.5">
+                {[
+                  { role: 'Mempelai Pria', photo: groomPhoto, full: c.groomFullName || c.groomName, initial: (c.groomName || 'G')[0].toUpperCase(), bio: groomBio, sub: groomParents, ig: groomIg },
+                  { role: 'Mempelai Wanita', photo: bridePhoto, full: c.brideFullName || c.brideName, initial: (c.brideName || 'B')[0].toUpperCase(), bio: brideBio, sub: brideParents, ig: brideIg },
+                ].map((p, i) => (
+                  <ScrollRevealItem
+                    key={i}
+                    baseClass={`c-anim ${i === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                    visibleClass="c-anim-in"
+                    batchStepMs={340}
+                    className="text-center space-y-2"
+                  >
+                    <div className="p-1.5 border border-[#D7D2C6] rounded-t-full rounded-b-xl bg-white">
+                      {p.photo ? (
+                        <img src={p.photo} alt={p.full} referrerPolicy="no-referrer" className="w-full aspect-[3/4] object-cover object-top rounded-t-full rounded-b-lg" />
+                      ) : (
+                        <div
+                          className="w-full aspect-[4/5] rounded-t-full rounded-b-lg bg-[#EFECE3] flex items-center justify-center"
+                          style={{ fontFamily: pack.displayFont }}
+                        >
+                          <span className="text-3xl font-medium text-[#8B7349]">{p.initial}</span>
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-[10px] italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{p.role}</p>
+                    <h3 className="text-lg leading-snug font-medium" style={{ fontFamily: pack.displayFont }}>{p.full}</h3>
+                    {p.bio && <p className="text-[11px] text-[#455046] leading-relaxed">{p.bio}</p>}
+                    {hasSection('parents') && p.sub && <p className="text-[11px] text-[#626C63]">{p.sub}</p>}
+                    {p.ig && (
+                      <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] text-[#8B7349] hover:underline">
+                        <Instagram className="w-3 h-3" /> {p.ig.handle}
+                      </a>
+                    )}
+                  </ScrollRevealItem>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Double-Framed Fine-Art Event Plaque */}
-          <section id="sec-events">
-            <div className="p-1.5 border border-[#D7D2C6] bg-white">
-              <div className="border border-[#D7D2C6] px-5 py-7 text-center space-y-5">
-                <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={300}>
-                  <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{ceremonyTitle}</p>
-                  <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.ceremonyDate)}</p>
-                  <p className="text-xs text-[#626C63]">{c.ceremonyTime || '08.00 – 10.00 WIB'} · {c.ceremonyVenue || 'Villa Garden'}</p>
-                  {c.ceremonyAddress && <p className="text-[11px] text-[#7A837B] mt-1">{c.ceremonyAddress}</p>}
-                </ScrollRevealItem>
-                <div className="h-[1px] w-16 mx-auto bg-[#D7D2C6]" />
-                <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={300}>
-                  <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{receptionTitle}</p>
-                  <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.receptionDate || c.ceremonyDate)}</p>
-                  <p className="text-xs text-[#626C63]">{c.receptionTime || '11.00 – 14.00 WIB'} · {c.receptionVenue || c.ceremonyVenue || 'Limestone Courtyard'}</p>
-                  {c.receptionAddress && <p className="text-[11px] text-[#7A837B] mt-1">{c.receptionAddress}</p>}
-                </ScrollRevealItem>
-                {mapsUrl && (
-                  <ScrollRevealItem baseClass="c-anim c-anim-zoom" visibleClass="c-anim-in" batchStepMs={200}>
-                    <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2B352D] text-[#F6F5F1] text-xs font-semibold">
-                      <MapPin className="w-3.5 h-3.5" /> Petunjuk Lokasi
-                    </a>
-                  </ScrollRevealItem>
-                )}
+          {(hasCeremony || hasReception) && (
+            <section id="sec-events">
+              <div className="p-1.5 border border-[#D7D2C6] bg-white">
+                <div className="border border-[#D7D2C6] px-5 py-7 text-center space-y-5">
+                  {hasCeremony && (
+                    <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={300}>
+                      <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{ceremonyTitle}</p>
+                      {c.ceremonyDate?.trim() && (
+                        <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.ceremonyDate)}</p>
+                      )}
+                      {(c.ceremonyTime?.trim() || c.ceremonyVenue?.trim()) && (
+                        <p className="text-xs text-[#626C63]">{[c.ceremonyTime?.trim(), c.ceremonyVenue?.trim()].filter(Boolean).join(' · ')}</p>
+                      )}
+                      {c.ceremonyAddress?.trim() && <p className="text-[11px] text-[#7A837B] mt-1">{c.ceremonyAddress}</p>}
+                    </ScrollRevealItem>
+                  )}
+                  {hasCeremony && hasReception && <div className="h-[1px] w-16 mx-auto bg-[#D7D2C6]" />}
+                  {hasReception && (
+                    <ScrollRevealItem baseClass="c-anim c-anim-up" visibleClass="c-anim-in" batchStepMs={300}>
+                      <p className="text-xs italic text-[#8B7349]" style={{ fontFamily: pack.displayFont }}>{receptionTitle}</p>
+                      {(c.receptionDate || c.ceremonyDate)?.trim() && (
+                        <p className="text-lg font-medium mt-0.5" style={{ fontFamily: pack.displayFont }}>{formatDisplayDate(c.receptionDate || c.ceremonyDate)}</p>
+                      )}
+                      {(c.receptionTime?.trim() || c.receptionVenue?.trim()) && (
+                        <p className="text-xs text-[#626C63]">{[c.receptionTime?.trim(), c.receptionVenue?.trim()].filter(Boolean).join(' · ')}</p>
+                      )}
+                      {c.receptionAddress?.trim() && <p className="text-[11px] text-[#7A837B] mt-1">{c.receptionAddress}</p>}
+                    </ScrollRevealItem>
+                  )}
+                  {hasSection('location') && mapsUrl && (
+                    <ScrollRevealItem baseClass="c-anim c-anim-zoom" visibleClass="c-anim-in" batchStepMs={200}>
+                      <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2B352D] text-[#F6F5F1] text-xs font-semibold">
+                        <MapPin className="w-3.5 h-3.5" /> Petunjuk Lokasi
+                      </a>
+                    </ScrollRevealItem>
+                  )}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
 
           {/* Double-Line Minimalist Chronology */}
-          <section className="space-y-4">
-            <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
-              <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Kisah Kami</h2>
-            </ScrollRevealItem>
-            <div className="divide-y divide-[#D7D2C6] border-y border-[#D7D2C6]">
-              {storyItems.map((s, i) => (
-                <ScrollRevealItem
-                  key={s.id || i}
-                  baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
-                  visibleClass="c-anim-in"
-                  batchStepMs={220}
-                  className="py-4 text-center space-y-1"
-                >
-                  <p className="text-[10px] font-mono text-[#8B7349]">{s.year}</p>
-                  <h3 className="text-lg font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
-                  <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed">{s.description}</p>
-                </ScrollRevealItem>
-              ))}
-            </div>
-          </section>
+          {hasSection('love_story') && storyItems.length > 0 && (
+            <section className="space-y-4">
+              <ScrollRevealItem baseClass="c-anim c-anim-down" visibleClass="c-anim-in" batchStepMs={160}>
+                <h2 className="text-center text-3xl font-medium" style={{ fontFamily: pack.displayFont }}>Kisah Kami</h2>
+              </ScrollRevealItem>
+              <div className="divide-y divide-[#D7D2C6] border-y border-[#D7D2C6]">
+                {storyItems.map((s, i) => (
+                  <ScrollRevealItem
+                    key={s.id || i}
+                    baseClass={`c-anim ${i % 2 === 0 ? 'c-anim-left' : 'c-anim-right'}`}
+                    visibleClass="c-anim-in"
+                    batchStepMs={220}
+                    className="py-4 text-center space-y-1"
+                  >
+                    {s.year && <p className="text-[10px] font-mono text-[#8B7349]">{s.year}</p>}
+                    <h3 className="text-lg font-medium" style={{ fontFamily: pack.displayFont }}>{s.title}</h3>
+                    <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed">{s.description}</p>
+                  </ScrollRevealItem>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Continuous Auto-Scrolling Photo Ribbon Marquee */}
-          <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-4 -mx-5 overflow-hidden">
-            <h2 className="text-center text-3xl font-medium px-5 c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Galeri Atelier</h2>
-            <div className="carousel-marquee-track gap-3 px-3 c-anim-child c-anim-zoom c-anim-stagger-2">
-              {[...slides, ...slides].map((src, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setLightboxIdx(i % slides.length)}
-                  className="shrink-0 w-36 h-48 overflow-hidden rounded-t-full rounded-b-lg border border-[#D7D2C6] bg-white p-1"
-                >
-                  <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top rounded-t-full rounded-b-md" />
-                </button>
-              ))}
-            </div>
-          </RevealSection>
+          {hasSection('gallery') && hasGallerySlides && (
+            <RevealSection id="sec-gallery" animClass={pack.sectionAnimClass} className="space-y-4 -mx-5 overflow-hidden">
+              <h2 className="text-center text-3xl font-medium px-5 c-anim-child c-anim-down c-anim-stagger-1" style={{ fontFamily: pack.displayFont }}>Galeri Atelier</h2>
+              <div className="carousel-marquee-track gap-3 px-3 c-anim-child c-anim-zoom c-anim-stagger-2">
+                {[...slides, ...slides].map((src, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setLightboxIdx(i % slides.length)}
+                    className="shrink-0 w-36 h-48 overflow-hidden rounded-t-full rounded-b-lg border border-[#D7D2C6] bg-white p-1"
+                  >
+                    <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top rounded-t-full rounded-b-md" />
+                  </button>
+                ))}
+              </div>
+            </RevealSection>
+          )}
 
           {showGift && (
             <section className="space-y-3">
@@ -2667,9 +3071,11 @@ export const CarouselPhotoExperience: React.FC<{
             </section>
           )}
 
-          <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
-            <RsvpAndWishesBlock {...rsvpProps} />
-          </RevealSection>
+          {(hasSection('rsvp') || hasSection('guestbook')) && (
+            <RevealSection id="sec-rsvp" animClass={pack.sectionAnimClass}>
+              <RsvpAndWishesBlock {...rsvpProps} />
+            </RevealSection>
+          )}
 
           {showQrShare && (
             <RevealSection animClass={pack.sectionAnimClass}>
@@ -2677,12 +3083,18 @@ export const CarouselPhotoExperience: React.FC<{
             </RevealSection>
           )}
 
-          <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 pt-2">
-            <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
-            <Heart className="w-4 h-4 mx-auto text-[#8B7349] c-anim-child c-anim-zoom c-anim-stagger-2" />
-            <p className="text-[10px] italic text-[#8B7349] c-anim-child c-anim-down c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{closingSignature}</p>
-            <p className="text-3xl font-medium c-anim-child c-anim-zoom c-anim-stagger-4" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
-          </RevealSection>
+          {hasSection('closing') && (
+            <RevealSection animClass={pack.sectionAnimClass} className="text-center space-y-2 pt-2">
+              {closingMessage && (
+                <p className="text-xs text-[#626C63] max-w-xs mx-auto leading-relaxed c-anim-child c-anim-up c-anim-stagger-1">{closingMessage}</p>
+              )}
+              <Heart className="w-4 h-4 mx-auto text-[#8B7349] c-anim-child c-anim-zoom c-anim-stagger-2" />
+              {closingSignature && (
+                <p className="text-[10px] italic text-[#8B7349] c-anim-child c-anim-down c-anim-stagger-3" style={{ fontFamily: pack.displayFont }}>{closingSignature}</p>
+              )}
+              <p className="text-3xl font-medium c-anim-child c-anim-zoom c-anim-stagger-4" style={{ fontFamily: pack.displayFont }}>{c.groomName} &amp; {c.brideName}</p>
+            </RevealSection>
+          )}
         </div>
       </div>
       {chrome}

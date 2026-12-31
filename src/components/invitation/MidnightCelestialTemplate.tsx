@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { InvitationDoc, SectionType, TemplateConfig, WishDoc } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import { SafeImage } from './TemplateOrnaments';
 import { ScrollRevealItem } from './ScrollRevealItem';
 import { useInvitationShare } from './useInvitationShare';
@@ -216,10 +216,14 @@ export const MidnightCelestialSplash: React.FC<
   const scriptFont =
     template.typography.accentFont || '"Herr Von Muellerhoff", "Allura", cursive';
   const bodyFont = ov.bodyFont || template.typography.bodyFont || '"Plus Jakarta Sans", sans-serif';
-  const heroPhoto =
-    c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+  const hidePhotos = Boolean(c.hidePhotos);
+  const heroPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
       ? c.coverPhoto
       : GENERATED_ASSETS.midnightCelestialCover;
+  const groomInitial = (c.groomName || 'R').trim().charAt(0).toUpperCase();
+  const brideInitial = (c.brideName || 'S').trim().charAt(0).toUpperCase();
   const weddingDate = useMemo(
     () => parseDateSafe(c.weddingDateIso || c.ceremonyDate),
     [c.weddingDateIso, c.ceremonyDate]
@@ -256,24 +260,39 @@ export const MidnightCelestialSplash: React.FC<
         )}
       </div>
 
-      {/* Central tall pill-rounded twilight frame */}
+      {/* Central tall pill-rounded twilight frame or monogram orb */}
       <div className="relative z-10 flex flex-col items-center space-y-5 my-auto py-4">
-        <div
-          className="relative w-52 sm:w-56 aspect-[3/4.2] p-1.5 border shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
-          style={{
-            borderRadius: '999px',
-            borderColor: 'rgba(201,212,227,0.45)',
-            backgroundColor: 'rgba(21,32,56,0.6)',
-          }}
-        >
-          <SafeImage
-            src={heroPhoto}
-            alt={`${c.groomName} & ${c.brideName}`}
-            eager
-            className="w-full h-full object-cover object-top"
-            style={{ borderRadius: '999px' }}
-          />
-        </div>
+        {heroPhoto ? (
+          <div
+            className="relative w-52 sm:w-56 aspect-[3/4.2] p-1.5 border shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+            style={{
+              borderRadius: '999px',
+              borderColor: 'rgba(201,212,227,0.45)',
+              backgroundColor: 'rgba(21,32,56,0.6)',
+            }}
+          >
+            <SafeImage
+              src={heroPhoto}
+              alt={`${c.groomName} & ${c.brideName}`}
+              eager
+              className="w-full h-full object-cover object-top"
+              style={{ borderRadius: '999px' }}
+            />
+          </div>
+        ) : (
+          <div
+            className="relative w-32 h-40 p-2 border flex flex-col items-center justify-center shadow-[0_18px_46px_rgba(0,0,0,0.5)]"
+            style={{
+              borderRadius: '999px',
+              borderColor: 'rgba(201,212,227,0.45)',
+              backgroundColor: 'rgba(21,32,56,0.7)',
+            }}
+          >
+            <span className="text-3xl tracking-widest" style={{ fontFamily: displayFont, color: silver }}>
+              {groomInitial} &amp; {brideInitial}
+            </span>
+          </div>
+        )}
 
         <div className="space-y-1">
           <p className="text-[10px] tracking-[0.32em] uppercase" style={{ color: silver }}>
@@ -345,55 +364,30 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
     [c.weddingDateIso, c.ceremonyDate]
   );
   const cd = useCountdown(weddingDate);
+  const hidePhotos = Boolean(c.hidePhotos);
   const portraits = useMemo(
     () => resolveCouplePortraits(c, { heroVariant: 'midnight-celestial', isDark: true }),
     [c]
   );
-  const heroPhoto =
-    c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+  const heroPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
       ? c.coverPhoto
       : GENERATED_ASSETS.midnightCelestialCover;
 
   const gallery = useMemo(() => {
-    const userPhotos = (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
-    if (userPhotos.length >= 4) return userPhotos.slice(0, 8);
-    return Array.from(
-      new Set([
-        ...userPhotos,
-        GENERATED_ASSETS.midnightCelestialCover,
-        GENERATED_ASSETS.luminaVenueFullbleed,
-        GENERATED_ASSETS.luminaClosingFullbleed,
-        GENERATED_ASSETS.weddingRingDetail,
-      ])
-    ).filter(Boolean);
-  }, [c.galleryPhotos]);
+    if (hidePhotos) return [];
+    return (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim())).slice(0, 8);
+  }, [c.galleryPhotos, hidePhotos]);
 
-  const stories = useMemo(
-    () =>
-      c.loveStory && c.loveStory.length > 0
-        ? c.loveStory
-        : [
-            {
-              id: 'mc-1',
-              year: '2020',
-              title: 'Pertemuan di Bawah Langit Senja',
-              description: 'Dua lintasan hidup yang akhirnya bersinggungan pada malam yang tenang.',
-            },
-            {
-              id: 'mc-2',
-              year: '2023',
-              title: 'Berjalan Seirama',
-              description: 'Saling menjadi cahaya penunjuk arah melalui musim yang terus berganti.',
-            },
-            {
-              id: 'mc-3',
-              year: '2026',
-              title: 'Janji Abadi',
-              description: 'Memilih satu sama lain untuk memulai malam dan pagi bersama seumur hidup.',
-            },
-          ],
-    [c.loveStory]
-  );
+  const stories = useMemo(() => c.loveStory || [], [c.loveStory]);
+  const groomInitial = (c.groomName || 'R').trim().charAt(0).toUpperCase();
+  const brideInitial = (c.brideName || 'S').trim().charAt(0).toUpperCase();
+  const hasReception =
+    hasSection('reception') &&
+    Boolean(c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim());
+  const mapSearchQuery =
+    c.mapsQuery?.trim() || c.receptionVenue?.trim() || c.ceremonyVenue?.trim() || c.ceremonyAddress?.trim() || '';
 
   // QR check-in & share
   const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
@@ -492,11 +486,11 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
 
   const groomIg = parseInstagram(c.groomInstagram);
   const brideIg = parseInstagram(c.brideInstagram);
-  const mapsUrl =
-    c.mapsUrl ||
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      c.mapsQuery || c.receptionVenue || c.ceremonyVenue || 'Jakarta'
-    )}`;
+  const mapsUrl = c.mapsUrl?.trim()
+    ? c.mapsUrl.trim()
+    : mapSearchQuery
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapSearchQuery)}`
+      : '';
 
   return (
     <div
@@ -505,21 +499,45 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
       style={{ backgroundColor: navy, color: PALETTE.moon, fontFamily: bodyFont }}
     >
       {/* 1. CELESTIAL HERO */}
-      <section data-mc-sec="home" className="relative min-h-[560px] flex flex-col justify-end px-6 py-10 overflow-hidden text-center">
-        <SafeImage
-          src={heroPhoto}
-          alt={`${c.groomName} & ${c.brideName}`}
-          eager
-          className="absolute inset-0 w-full h-full object-cover object-top"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(13,21,38,0.42) 0%, rgba(13,21,38,0.22) 38%, rgba(13,21,38,0.9) 85%, #0D1526 100%)',
-          }}
-        />
+      <section
+        data-mc-sec="home"
+        className={`relative ${heroPhoto ? 'min-h-[560px]' : 'min-h-[430px]'} flex flex-col justify-end px-6 py-10 overflow-hidden text-center`}
+        style={
+          !heroPhoto
+            ? {
+                background: `radial-gradient(ellipse at 50% 24%, #1A2B4D 0%, ${navy} 68%, #070C17 100%)`,
+              }
+            : undefined
+        }
+      >
+        {heroPhoto ? (
+          <>
+            <SafeImage
+              src={heroPhoto}
+              alt={`${c.groomName} & ${c.brideName}`}
+              eager
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(13,21,38,0.42) 0%, rgba(13,21,38,0.22) 38%, rgba(13,21,38,0.9) 85%, #0D1526 100%)',
+              }}
+            />
+          </>
+        ) : (
+          <div className="relative z-10 flex justify-center mb-6">
+            <StarfieldDots />
+            <div
+              className="w-28 h-36 rounded-full border flex items-center justify-center text-3xl tracking-widest"
+              style={{ borderColor: silver, backgroundColor: slate, fontFamily: displayFont, color: silver }}
+            >
+              {groomInitial}&amp;{brideInitial}
+            </div>
+          </div>
+        )}
         <div className="relative z-10 space-y-3">
           {c.coverTagline && (
             <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: silver }}>
@@ -558,16 +576,20 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
       </section>
 
       {/* QUOTE */}
-      {hasSection('couple_intro') && (
+      {hasSection('couple_intro') && Boolean(c.openingQuote?.trim() || c.invitationHeadline?.trim()) && (
         <section className="px-6 py-10 text-center space-y-3">
           <MoonPhaseDivider color={silver} />
-          <p className="text-xs italic max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
-            “{c.openingQuote || 'Di bawah langit yang sama, dua jiwa akhirnya menemukan rumahnya.'}”
-          </p>
-          {c.openingQuoteSource && (
-            <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: silver }}>
-              — {c.openingQuoteSource}
-            </p>
+          {c.openingQuote?.trim() && (
+            <>
+              <p className="text-xs italic max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
+                “{c.openingQuote}”
+              </p>
+              {c.openingQuoteSource && (
+                <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: silver }}>
+                  — {c.openingQuoteSource}
+                </p>
+              )}
+            </>
           )}
           {c.invitationHeadline && (
             <p className="text-xs max-w-sm mx-auto leading-relaxed pt-1" style={{ color: PALETTE.moon }}>
@@ -585,12 +607,12 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
               {
                 key: 'g',
                 photo: portraits.groomPhoto,
+                initial: groomInitial,
                 label: 'The Groom',
                 name: c.groomFullName || c.groomName,
-                parents:
-                  hasSection('parents') && (c.groomFather || c.groomMother)
-                    ? `Putra dari Bpk. ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`
-                    : '',
+                parents: hasSection('parents')
+                  ? formatParentLine('Putra', c.groomFather, c.groomMother)
+                  : '',
                 bio: c.groomBio,
                 ig: groomIg,
                 reveal: 'reveal-item reveal-child-left',
@@ -598,33 +620,39 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
               {
                 key: 'b',
                 photo: portraits.bridePhoto,
+                initial: brideInitial,
                 label: 'The Bride',
                 name: c.brideFullName || c.brideName,
-                parents:
-                  hasSection('parents') && (c.brideFather || c.brideMother)
-                    ? `Putri dari Bpk. ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`
-                    : '',
+                parents: hasSection('parents')
+                  ? formatParentLine('Putri', c.brideFather, c.brideMother)
+                  : '',
                 bio: c.brideBio,
                 ig: brideIg,
                 reveal: 'reveal-item reveal-child-right',
               },
             ].map((p) => (
               <ScrollRevealItem key={p.key} baseClass={p.reveal} batchStepMs={280} className="text-center space-y-3">
-                <div className="relative mx-auto w-40 h-40">
+                <div className={`relative mx-auto ${p.photo?.trim() ? 'w-40 h-40' : 'w-24 h-24'}`}>
                   <div
                     aria-hidden="true"
                     className="absolute -inset-2 rounded-full border border-dashed"
                     style={{ borderColor: 'rgba(201,212,227,0.34)' }}
                   />
                   <div
-                    className="w-full h-full rounded-full overflow-hidden border p-1"
+                    className="w-full h-full rounded-full overflow-hidden border p-1 flex items-center justify-center"
                     style={{ borderColor: silver, backgroundColor: slate }}
                   >
-                    <SafeImage
-                      src={p.photo}
-                      alt={p.name}
-                      className="w-full h-full rounded-full object-cover object-top"
-                    />
+                    {p.photo?.trim() ? (
+                      <SafeImage
+                        src={p.photo}
+                        alt={p.name}
+                        className="w-full h-full rounded-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="text-3xl" style={{ fontFamily: displayFont, color: silver }}>
+                        {p.initial}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <p className="text-[10px] tracking-[0.26em] uppercase pt-2" style={{ color: silver }}>
@@ -662,7 +690,7 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
       )}
 
       {/* 3. CONSTELLATION SPINE TIMELINE */}
-      {hasSection('love_story') && (
+      {hasSection('love_story') && stories.length > 0 && (
         <section data-mc-sec="story" className="px-6 py-12 relative">
           <ScrollRevealItem className="text-center mb-10 space-y-1">
             <p className="text-[10px] tracking-[0.3em] uppercase" style={{ color: silver }}>
@@ -717,18 +745,18 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
                 ? {
                     tag: c.ceremonyTitle || 'Akad Nikah',
                     date: formatLongDateId(c.ceremonyDate),
-                    time: c.ceremonyTime || '16.00 – 17.30 WIB',
-                    venue: c.ceremonyVenue || 'Sky Terrace Hall',
+                    time: c.ceremonyTime || '',
+                    venue: c.ceremonyVenue || '',
                     addr: c.ceremonyAddress || '',
                     reveal: 'reveal-item reveal-child-left',
                   }
                 : null,
-              hasSection('reception')
+              hasReception
                 ? {
-                    tag: c.receptionTitle || 'Soirée Reception',
+                    tag: c.receptionTitle || 'Resepsi Pernikahan',
                     date: formatLongDateId(c.receptionDate || c.ceremonyDate),
-                    time: c.receptionTime || '19.00 – 22.00 WIB',
-                    venue: c.receptionVenue || c.ceremonyVenue || 'Rooftop Ballroom',
+                    time: c.receptionTime || '',
+                    venue: c.receptionVenue || c.ceremonyVenue || '',
                     addr: c.receptionAddress || c.ceremonyAddress || '',
                     reveal: 'reveal-item reveal-child-right',
                   }
@@ -747,22 +775,30 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
                     <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: silver }}>
                       {ev!.tag}
                     </p>
-                    <h3 className="text-lg font-normal" style={{ fontFamily: displayFont }}>
-                      {ev!.date}
-                    </h3>
-                    <p className="text-xs tabular-nums" style={{ color: silver }}>
-                      {ev!.time}
-                    </p>
+                    {ev!.date && (
+                      <h3 className="text-lg font-normal" style={{ fontFamily: displayFont }}>
+                        {ev!.date}
+                      </h3>
+                    )}
+                    {ev!.time?.trim() && (
+                      <p className="text-xs tabular-nums" style={{ color: silver }}>
+                        {ev!.time}
+                      </p>
+                    )}
                   </div>
-                  <div
-                    className="border-t border-dashed px-5 py-3.5 text-left"
-                    style={{ borderColor: PALETTE.border, backgroundColor: 'rgba(13,21,38,0.5)' }}
-                  >
-                    <p className="text-xs font-medium">{ev!.venue}</p>
-                    <p className="text-[11px] mt-0.5" style={{ color: PALETTE.muted }}>
-                      {ev!.addr}
-                    </p>
-                  </div>
+                  {(ev!.venue?.trim() || ev!.addr?.trim()) && (
+                    <div
+                      className="border-t border-dashed px-5 py-3.5 text-left"
+                      style={{ borderColor: PALETTE.border, backgroundColor: 'rgba(13,21,38,0.5)' }}
+                    >
+                      {ev!.venue?.trim() && <p className="text-xs font-medium">{ev!.venue}</p>}
+                      {ev!.addr?.trim() && (
+                        <p className="text-[11px] mt-0.5" style={{ color: PALETTE.muted }}>
+                          {ev!.addr}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </ScrollRevealItem>
               ))}
           </div>
@@ -783,17 +819,19 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
               <Calendar className="w-3.5 h-3.5" />
               <span>Simpan Tanggal</span>
             </a>
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[42px] px-5 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2"
-              style={{ backgroundColor: silver, color: navy }}
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>Lokasi</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+            {mapsUrl && (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[42px] px-5 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2"
+                style={{ backgroundColor: silver, color: navy }}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Lokasi</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </div>
         </section>
       )}
@@ -1123,9 +1161,11 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
       {hasSection('closing') && (
         <section className="px-6 pt-10 pb-8 text-center space-y-3">
           <MoonPhaseDivider color={silver} />
-          <p className="text-xs max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
-            {c.closingMessage || 'Terima kasih atas doa restu dan kehadiran Anda malam ini.'}
-          </p>
+          {c.closingMessage?.trim() && (
+            <p className="text-xs max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
+              {c.closingMessage}
+            </p>
+          )}
           <p className="text-6xl leading-[0.86] py-1" style={{ fontFamily: scriptFont, color: silver }}>
             {c.closingSignature || `${c.groomName} & ${c.brideName}`}
           </p>
@@ -1187,12 +1227,14 @@ export const MidnightCelestialExperience: React.FC<MidnightCelestialProps> = ({
           style={{ backgroundColor: 'rgba(13,21,38,0.92)', borderColor: PALETTE.border }}
         >
           {[
-            { id: 'home', icon: Home, label: 'Beranda' },
-            { id: 'couple', icon: Heart, label: 'Mempelai' },
-            { id: 'story', icon: Calendar, label: 'Kisah' },
-            { id: 'gallery', icon: ImageIcon, label: 'Galeri' },
-            { id: 'rsvp', icon: MessageCircle, label: 'RSVP' },
-          ].map((item) => {
+            { id: 'home', icon: Home, label: 'Beranda', show: true },
+            { id: 'couple', icon: Heart, label: 'Mempelai', show: hasSection('profiles') },
+            { id: 'story', icon: Calendar, label: 'Kisah', show: hasSection('love_story') && stories.length > 0 },
+            { id: 'gallery', icon: ImageIcon, label: 'Galeri', show: hasSection('gallery') && gallery.length > 0 },
+            { id: 'rsvp', icon: MessageCircle, label: 'RSVP', show: hasSection('rsvp') || hasSection('guestbook') },
+          ]
+            .filter((it) => it.show)
+            .map((item) => {
             const Icon = item.icon;
             const active = activeSec === item.id;
             return (

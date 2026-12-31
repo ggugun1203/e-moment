@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { InvitationDoc, SectionType, TemplateConfig, WishDoc } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import { SafeImage } from './TemplateOrnaments';
 import { ScrollRevealItem } from './ScrollRevealItem';
 import { useInvitationShare } from './useInvitationShare';
@@ -213,8 +213,10 @@ export const DarkBohoSplash: React.FC<
     template.typography.accentFont || '"Mrs Saint Delafield", "Allura", cursive';
   const bodyFont = ov.bodyFont || template.typography.bodyFont || '"Plus Jakarta Sans", sans-serif';
 
-  const heroPhoto =
-    c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+  const hidePhotos = Boolean(c.hidePhotos);
+  const heroPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
       ? c.coverPhoto
       : GENERATED_ASSETS.carouselCinemaNoir;
   const weddingDate = useMemo(
@@ -231,23 +233,52 @@ export const DarkBohoSplash: React.FC<
       className={`relative w-full ${
         mode === 'preview' ? 'min-h-[680px] h-full' : 'min-h-[100dvh]'
       } overflow-hidden flex flex-col justify-between px-6 py-7 text-[#F5EFE5]`}
-      style={{ backgroundColor: bg, fontFamily: bodyFont }}
+      style={{
+        backgroundColor: bg,
+        backgroundImage: hidePhotos
+          ? `radial-gradient(circle at 50% 42%, rgba(216,199,177,0.14) 0%, rgba(17,18,16,0) 62%)`
+          : undefined,
+        fontFamily: bodyFont,
+      }}
     >
-      {/* Full-bleed moody background photo */}
-      <SafeImage
-        src={heroPhoto}
-        alt={`${c.groomName} & ${c.brideName}`}
-        eager
-        className="absolute inset-0 w-full h-full object-cover object-top"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(13,14,12,0.58) 0%, rgba(13,14,12,0.18) 38%, rgba(13,14,12,0.72) 72%, rgba(13,14,12,0.95) 100%)',
-        }}
-      />
+      {/* Full-bleed moody background photo or celestial boho crest */}
+      {heroPhoto ? (
+        <>
+          <SafeImage
+            src={heroPhoto}
+            alt={`${c.groomName} & ${c.brideName}`}
+            eager
+            className="absolute inset-0 w-full h-full object-cover object-top"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(13,14,12,0.58) 0%, rgba(13,14,12,0.18) 38%, rgba(13,14,12,0.72) 72%, rgba(13,14,12,0.95) 100%)',
+            }}
+          />
+        </>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="relative z-10 my-auto flex flex-col items-center justify-center py-6 pointer-events-none"
+        >
+          <div
+            className="w-40 h-52 border flex flex-col items-center justify-center gap-3"
+            style={{
+              borderRadius: '999px 999px 6px 6px',
+              borderColor: 'rgba(216,199,177,0.38)',
+              backgroundColor: 'rgba(25,27,24,0.68)',
+            }}
+          >
+            <BohoStarburst color={sand} className="w-10 h-10 opacity-85" />
+            <span className="text-3xl tracking-[0.14em]" style={{ fontFamily: displayFont, color: sand }}>
+              {groomInitial} &amp; {brideInitial}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Top row: Signature diagonal split monogram P / D + optional music toggle */}
       <div className="relative z-10 flex items-start justify-between gap-4">
@@ -409,58 +440,33 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
   );
   const countdown = useCountdownParts(weddingDate);
 
+  const hidePhotos = Boolean(c.hidePhotos);
   const portraits = useMemo(
     () => resolveCouplePortraits(c, { heroVariant: 'dark-boho', isDark: true }),
     [c]
   );
-  const heroPhoto =
-    c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+  const heroPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
       ? c.coverPhoto
       : GENERATED_ASSETS.carouselCinemaNoir;
-  const archSilhouette = GENERATED_ASSETS.luminaClosingFullbleed;
-  const venuePhoto = GENERATED_ASSETS.luminaVenueFullbleed;
+  const archSilhouette = hidePhotos ? '' : GENERATED_ASSETS.luminaClosingFullbleed;
+  const venuePhoto = hidePhotos ? '' : GENERATED_ASSETS.luminaVenueFullbleed;
 
   const galleryItems = useMemo(() => {
-    const userPhotos = (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
-    if (userPhotos.length >= 4) return userPhotos.slice(0, 8);
-    return Array.from(
-      new Set([
-        ...userPhotos,
-        GENERATED_ASSETS.carouselPolaroidStory,
-        GENERATED_ASSETS.luminaQuoteBackdrop,
-        GENERATED_ASSETS.carouselCinemaNoir,
-        GENERATED_ASSETS.luminaClosingFullbleed,
-        GENERATED_ASSETS.weddingRingDetail,
-      ])
-    ).filter(Boolean);
-  }, [c.galleryPhotos]);
+    if (hidePhotos) return [];
+    return (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim())).slice(0, 8);
+  }, [c.galleryPhotos, hidePhotos]);
 
-  const loveStoryItems = useMemo(() => {
-    if (c.loveStory && c.loveStory.length > 0) return c.loveStory;
-    return [
-      {
-        id: 'story-1',
-        year: '2019',
-        title: 'Pertemuan Pertama',
-        description:
-          'Berawal dari obrolan sederhana yang terasa akrab, kami mulai melangkah berdampingan tanpa pernah menyangka akan sejauh ini.',
-      },
-      {
-        id: 'story-2',
-        year: '2022',
-        title: 'Tumbuh Bersama',
-        description:
-          'Melewati berbagai musim, jarak, dan cerita baru yang menguatkan keyakinan bahwa rumah terbaik adalah bersama satu sama lain.',
-      },
-      {
-        id: 'story-3',
-        year: '2026',
-        title: 'Menuju Halal',
-        description:
-          'Dengan restu kedua orang tua, kami mantap mengikat janji suci untuk memulai babak baru seumur hidup.',
-      },
-    ];
-  }, [c.loveStory]);
+  const loveStoryItems = useMemo(() => c.loveStory || [], [c.loveStory]);
+
+  const groomParentLine = formatParentLine('Putra', c.groomFather, c.groomMother);
+  const brideParentLine = formatParentLine('Putri', c.brideFather, c.brideMother);
+  const hasReception =
+    hasSection('reception') &&
+    Boolean(c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim());
+  const mapSearchQuery =
+    c.mapsQuery?.trim() || c.receptionVenue?.trim() || c.ceremonyVenue?.trim() || c.ceremonyAddress?.trim() || '';
 
   const groomIg = parseInstagram(c.groomInstagram);
   const brideIg = parseInstagram(c.brideInstagram);
@@ -566,11 +572,11 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
     }
   };
 
-  const mapsLink =
-    c.mapsUrl ||
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      c.mapsQuery || c.receptionVenue || c.ceremonyVenue || 'Jakarta'
-    )}`;
+  const mapsLink = c.mapsUrl?.trim()
+    ? c.mapsUrl.trim()
+    : mapSearchQuery
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapSearchQuery)}`
+      : '';
 
   return (
     <div
@@ -578,22 +584,53 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
       className="relative w-full min-h-screen overflow-x-clip pb-24"
       style={{ backgroundColor: obsidian, color: ivory, fontFamily: bodyFont }}
     >
-      {/* 1. OPENING FULL-BLEED MOODY HERO */}
-      <section data-db-sec="home" className="relative min-h-[580px] flex flex-col justify-between px-6 py-8 overflow-hidden">
-        <SafeImage
-          src={heroPhoto}
-          alt={`${c.groomName} & ${c.brideName}`}
-          eager
-          className="absolute inset-0 w-full h-full object-cover object-top"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(17,18,16,0.52) 0%, rgba(17,18,16,0.20) 40%, rgba(17,18,16,0.88) 88%, #111210 100%)',
-          }}
-        />
+      {/* 1. OPENING FULL-BLEED MOODY HERO OR MONOGRAM CREST */}
+      <section
+        data-db-sec="home"
+        className={`relative ${heroPhoto ? 'min-h-[580px]' : 'min-h-[460px]'} flex flex-col justify-between px-6 py-8 overflow-hidden`}
+        style={
+          !heroPhoto
+            ? {
+                backgroundImage:
+                  'radial-gradient(circle at 50% 45%, rgba(216,199,177,0.12) 0%, rgba(17,18,16,0) 64%)',
+              }
+            : undefined
+        }
+      >
+        {heroPhoto ? (
+          <>
+            <SafeImage
+              src={heroPhoto}
+              alt={`${c.groomName} & ${c.brideName}`}
+              eager
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(17,18,16,0.52) 0%, rgba(17,18,16,0.20) 40%, rgba(17,18,16,0.88) 88%, #111210 100%)',
+              }}
+            />
+          </>
+        ) : (
+          <div className="relative z-10 flex justify-center pt-6 pb-2">
+            <div
+              className="w-28 h-36 border flex flex-col items-center justify-center gap-2"
+              style={{
+                borderRadius: '999px 999px 6px 6px',
+                borderColor: 'rgba(216,199,177,0.38)',
+                backgroundColor: surface,
+              }}
+            >
+              <BohoStarburst color={sand} className="w-8 h-8 opacity-80" />
+              <span className="text-2xl tracking-widest" style={{ fontFamily: displayFont, color: sand }}>
+                {groomInitial}&amp;{brideInitial}
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="relative z-10 flex items-center justify-between">
           <div
@@ -623,9 +660,11 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
           >
             {c.groomName} <span style={{ color: sand }}>&amp;</span> {c.brideName}
           </h1>
-          <p className="text-xs text-[#ECE4D6]/80 pt-1">
-            {c.ceremonyVenue || 'Private Garden Pavilion'}
-          </p>
+          {c.ceremonyVenue?.trim() && (
+            <p className="text-xs text-[#ECE4D6]/80 pt-1">
+              {c.ceremonyVenue}
+            </p>
+          )}
 
           {/* Compact bottom countdown strip */}
           <div
@@ -652,24 +691,27 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
       </section>
 
       {/* 2. OPENING QUOTE */}
-      {hasSection('couple_intro') && (
+      {hasSection('couple_intro') && Boolean(c.openingQuote?.trim() || c.invitationHeadline?.trim()) && (
         <section className="px-6 py-12 text-center relative">
           <ScrollRevealItem className="max-w-md mx-auto space-y-4">
             <div className="flex justify-center">
               <BohoStar4 color={sand} className="w-5 h-5 opacity-80" />
             </div>
-            <p
-              className="text-base sm:text-lg italic leading-relaxed"
-              style={{ fontFamily: displayFont, color: ivory }}
-            >
-              “
-              {c.openingQuote ||
-                'Dan di antara tanda-tanda kekuasaan-Nya ialah Dia menciptakan untukmu pasangan hidup agar kamu merasa tenteram di sampingnya.'}
-              ”
-            </p>
-            <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: sand }}>
-              {c.openingQuoteSource || 'QS. Ar-Rum : 21'}
-            </p>
+            {c.openingQuote?.trim() && (
+              <>
+                <p
+                  className="text-base sm:text-lg italic leading-relaxed"
+                  style={{ fontFamily: displayFont, color: ivory }}
+                >
+                  “{c.openingQuote}”
+                </p>
+                {c.openingQuoteSource && (
+                  <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: sand }}>
+                    {c.openingQuoteSource}
+                  </p>
+                )}
+              </>
+            )}
             {c.invitationHeadline && (
               <p className="text-xs leading-relaxed pt-2 max-w-sm mx-auto" style={{ color: muted }}>
                 {c.invitationHeadline}
@@ -714,16 +756,25 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                 </span>
               </div>
               <div className="flex-1 min-w-0 space-y-4">
-                <div
-                  className="relative aspect-[3/4] overflow-hidden border"
-                  style={{ borderColor: border, backgroundColor: surface }}
-                >
-                  <SafeImage
-                    src={portraits.groomPhoto}
-                    alt={c.groomFullName || c.groomName}
-                    className="w-full h-full object-cover object-top"
-                  />
-                </div>
+                {portraits.groomPhoto?.trim() ? (
+                  <div
+                    className="relative aspect-[3/4] overflow-hidden border"
+                    style={{ borderColor: border, backgroundColor: surface }}
+                  >
+                    <SafeImage
+                      src={portraits.groomPhoto}
+                      alt={c.groomFullName || c.groomName}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="w-24 h-24 rounded-full border flex items-center justify-center text-3xl"
+                    style={{ borderColor: sand, backgroundColor: surface, fontFamily: displayFont, color: sand }}
+                  >
+                    {groomInitial}
+                  </div>
+                )}
                 <div className="space-y-1.5 text-left pr-2">
                   <h3
                     className="text-2xl sm:text-[28px] font-normal leading-tight"
@@ -731,9 +782,9 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                   >
                     {c.groomFullName || c.groomName}
                   </h3>
-                  {hasSection('parents') && (c.groomFather || c.groomMother) && (
+                  {hasSection('parents') && groomParentLine && (
                     <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                      Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
+                      {groomParentLine}
                     </p>
                   )}
                   {c.groomBio && (
@@ -765,7 +816,7 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
             <span className="h-px flex-1 max-w-[90px]" style={{ backgroundColor: border }} />
           </div>
 
-          {/* THE BRIDE — vertical rotated uppercase serif hugging the left edge (matches Phone 4!) */}
+          {/* THE BRIDE */}
           <ScrollRevealItem baseClass="reveal-item reveal-child-right" batchStepMs={280} className="relative">
             <div className="flex items-stretch gap-3">
               <div className="flex items-end pb-1 shrink-0 select-none">
@@ -782,16 +833,25 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                 </span>
               </div>
               <div className="flex-1 min-w-0 space-y-4">
-                <div
-                  className="relative aspect-[3/4] overflow-hidden border"
-                  style={{ borderColor: border, backgroundColor: surface }}
-                >
-                  <SafeImage
-                    src={portraits.bridePhoto}
-                    alt={c.brideFullName || c.brideName}
-                    className="w-full h-full object-cover object-top"
-                  />
-                </div>
+                {portraits.bridePhoto?.trim() ? (
+                  <div
+                    className="relative aspect-[3/4] overflow-hidden border"
+                    style={{ borderColor: border, backgroundColor: surface }}
+                  >
+                    <SafeImage
+                      src={portraits.bridePhoto}
+                      alt={c.brideFullName || c.brideName}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="w-24 h-24 rounded-full border flex items-center justify-center text-3xl"
+                    style={{ borderColor: sand, backgroundColor: surface, fontFamily: displayFont, color: sand }}
+                  >
+                    {brideInitial}
+                  </div>
+                )}
                 <div className="space-y-1.5 text-left pr-2">
                   <h3
                     className="text-2xl sm:text-[28px] font-normal leading-tight"
@@ -799,9 +859,9 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                   >
                     {c.brideFullName || c.brideName}
                   </h3>
-                  {hasSection('parents') && (c.brideFather || c.brideMother) && (
+                  {hasSection('parents') && brideParentLine && (
                     <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                      Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
+                      {brideParentLine}
                     </p>
                   )}
                   {c.brideBio && (
@@ -828,8 +888,8 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
         </section>
       )}
 
-      {/* 4. ARCHED SILHOUETTE LOVE STORY (Phone 2: "Cerita Cinta Kita") */}
-      {hasSection('love_story') && (
+      {/* 4. ARCHED SILHOUETTE LOVE STORY */}
+      {hasSection('love_story') && loveStoryItems.length > 0 && (
         <section data-db-sec="story" className="px-6 py-14 relative overflow-hidden">
           <div className="absolute top-14 left-5 pointer-events-none opacity-80">
             <BohoStar4 color={sand} className="w-6 h-6" />
@@ -850,33 +910,34 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
             </h2>
           </ScrollRevealItem>
 
-          {/* Tall Arch Silhouette focal portrait */}
-          <ScrollRevealItem baseClass="reveal-item reveal-child-zoom" className="max-w-[270px] mx-auto mb-10 relative">
-            <div
-              className="aspect-[3/4] overflow-hidden border p-1.5"
-              style={{
-                borderRadius: '999px 999px 4px 4px',
-                borderColor: 'rgba(216,199,177,0.45)',
-                backgroundColor: surface,
-              }}
-            >
-              <SafeImage
-                src={archSilhouette}
-                alt="Siluet kisah cinta kedua mempelai"
-                className="w-full h-full object-cover object-center grayscale contrast-110"
-                style={{ borderRadius: '999px 999px 2px 2px' }}
-              />
-            </div>
-            <p
-              className="text-4xl italic font-normal leading-none -mt-5 ml-1 drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
-              style={{ fontFamily: displayFont, color: ivory }}
-            >
-              {loveStoryItems[0]?.year || '2019'}
-            </p>
-            <p className="text-xs italic mt-1 ml-1" style={{ color: sand }}>
-              {loveStoryItems[0]?.title || 'First time we met'}
-            </p>
-          </ScrollRevealItem>
+          {archSilhouette && (
+            <ScrollRevealItem baseClass="reveal-item reveal-child-zoom" className="max-w-[270px] mx-auto mb-10 relative">
+              <div
+                className="aspect-[3/4] overflow-hidden border p-1.5"
+                style={{
+                  borderRadius: '999px 999px 4px 4px',
+                  borderColor: 'rgba(216,199,177,0.45)',
+                  backgroundColor: surface,
+                }}
+              >
+                <SafeImage
+                  src={archSilhouette}
+                  alt="Siluet kisah cinta kedua mempelai"
+                  className="w-full h-full object-cover object-center grayscale contrast-110"
+                  style={{ borderRadius: '999px 999px 2px 2px' }}
+                />
+              </div>
+              <p
+                className="text-4xl italic font-normal leading-none -mt-5 ml-1 drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
+                style={{ fontFamily: displayFont, color: ivory }}
+              >
+                {loveStoryItems[0]?.year || ''}
+              </p>
+              <p className="text-xs italic mt-1 ml-1" style={{ color: sand }}>
+                {loveStoryItems[0]?.title || ''}
+              </p>
+            </ScrollRevealItem>
+          )}
 
           {/* Timeline milestone entries */}
           <div className="space-y-6 max-w-md mx-auto">
@@ -922,42 +983,46 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
             </h2>
           </ScrollRevealItem>
 
-          <ScrollRevealItem
-            baseClass="reveal-item reveal-child-zoom"
-            className="relative aspect-[16/10] overflow-hidden border"
-            style={{ borderColor: border }}
-          >
-            <SafeImage
-              src={venuePhoto}
-              alt={c.receptionVenue || c.ceremonyVenue || 'Lokasi acara pernikahan'}
-              className="w-full h-full object-cover object-center"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background: 'linear-gradient(180deg, rgba(17,18,16,0.08) 40%, rgba(17,18,16,0.82) 100%)',
-              }}
-            />
-            <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-2 text-left">
-              <div>
-                <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: sand }}>
-                  Lokasi Utama
-                </p>
-                <p className="text-sm font-medium text-white">
-                  {c.receptionVenue || c.ceremonyVenue || 'The Glasshouse Conservatory'}
-                </p>
+          {venuePhoto && (
+            <ScrollRevealItem
+              baseClass="reveal-item reveal-child-zoom"
+              className="relative aspect-[16/10] overflow-hidden border"
+              style={{ borderColor: border }}
+            >
+              <SafeImage
+                src={venuePhoto}
+                alt={c.receptionVenue || c.ceremonyVenue || 'Lokasi acara pernikahan'}
+                className="w-full h-full object-cover object-center"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: 'linear-gradient(180deg, rgba(17,18,16,0.08) 40%, rgba(17,18,16,0.82) 100%)',
+                }}
+              />
+              <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-2 text-left">
+              {(c.receptionVenue?.trim() || c.ceremonyVenue?.trim()) && (
+                <div>
+                  <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: sand }}>
+                    Lokasi Utama
+                  </p>
+                  <p className="text-sm font-medium text-white">
+                    {c.receptionVenue || c.ceremonyVenue}
+                  </p>
+                </div>
+              )}
+                <span
+                  className="text-xs tracking-wider tabular-nums shrink-0"
+                  style={{ fontFamily: displayFont, color: sand }}
+                >
+                  {formatDotDate(weddingDate)}
+                </span>
               </div>
-              <span
-                className="text-xs tracking-wider tabular-nums shrink-0"
-                style={{ fontFamily: displayFont, color: sand }}
-              >
-                {formatDotDate(weddingDate)}
-              </span>
-            </div>
-          </ScrollRevealItem>
+            </ScrollRevealItem>
+          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className={`grid grid-cols-1 ${hasReception ? 'sm:grid-cols-2' : ''} gap-4`}>
             {hasSection('ceremony') && (
               <ScrollRevealItem
                 batchStepMs={260}
@@ -968,25 +1033,33 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: sand }}>
                   {c.ceremonyTitle || 'Akad Nikah'}
                 </p>
-                <h3
-                  className="text-xl italic font-normal"
-                  style={{ fontFamily: displayFont, color: ivory }}
-                >
-                  {formatLongDateId(c.ceremonyDate)}
-                </h3>
-                <p className="text-xs tabular-nums" style={{ color: sand }}>
-                  {c.ceremonyTime || '08.00 – 10.00 WIB'}
-                </p>
-                <p className="text-xs leading-relaxed pt-1" style={{ color: muted }}>
-                  <strong className="font-medium block mb-0.5" style={{ color: ivory }}>
-                    {c.ceremonyVenue || 'Lokasi Akad'}
-                  </strong>
-                  {c.ceremonyAddress || ''}
-                </p>
+                {formatLongDateId(c.ceremonyDate) && (
+                  <h3
+                    className="text-xl italic font-normal"
+                    style={{ fontFamily: displayFont, color: ivory }}
+                  >
+                    {formatLongDateId(c.ceremonyDate)}
+                  </h3>
+                )}
+                {c.ceremonyTime?.trim() && (
+                  <p className="text-xs tabular-nums" style={{ color: sand }}>
+                    {c.ceremonyTime}
+                  </p>
+                )}
+                {(c.ceremonyVenue?.trim() || c.ceremonyAddress?.trim()) && (
+                  <p className="text-xs leading-relaxed pt-1" style={{ color: muted }}>
+                    {c.ceremonyVenue?.trim() && (
+                      <strong className="font-medium block mb-0.5" style={{ color: ivory }}>
+                        {c.ceremonyVenue}
+                      </strong>
+                    )}
+                    {c.ceremonyAddress || ''}
+                  </p>
+                )}
               </ScrollRevealItem>
             )}
 
-            {hasSection('reception') && (
+            {hasReception && (
               <ScrollRevealItem
                 batchStepMs={260}
                 baseClass="reveal-item reveal-child-right"
@@ -996,21 +1069,29 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
                 <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: sand }}>
                   {c.receptionTitle || 'Resepsi'}
                 </p>
-                <h3
-                  className="text-xl italic font-normal"
-                  style={{ fontFamily: displayFont, color: ivory }}
-                >
-                  {formatLongDateId(c.receptionDate || c.ceremonyDate)}
-                </h3>
-                <p className="text-xs tabular-nums" style={{ color: sand }}>
-                  {c.receptionTime || '11.00 – 14.00 WIB'}
-                </p>
-                <p className="text-xs leading-relaxed pt-1" style={{ color: muted }}>
-                  <strong className="font-medium block mb-0.5" style={{ color: ivory }}>
-                    {c.receptionVenue || c.ceremonyVenue || 'Lokasi Resepsi'}
-                  </strong>
-                  {c.receptionAddress || c.ceremonyAddress || ''}
-                </p>
+                {formatLongDateId(c.receptionDate || c.ceremonyDate) && (
+                  <h3
+                    className="text-xl italic font-normal"
+                    style={{ fontFamily: displayFont, color: ivory }}
+                  >
+                    {formatLongDateId(c.receptionDate || c.ceremonyDate)}
+                  </h3>
+                )}
+                {c.receptionTime?.trim() && (
+                  <p className="text-xs tabular-nums" style={{ color: sand }}>
+                    {c.receptionTime}
+                  </p>
+                )}
+                {(c.receptionVenue?.trim() || c.ceremonyVenue?.trim() || c.receptionAddress?.trim() || c.ceremonyAddress?.trim()) && (
+                  <p className="text-xs leading-relaxed pt-1" style={{ color: muted }}>
+                    {(c.receptionVenue?.trim() || c.ceremonyVenue?.trim()) && (
+                      <strong className="font-medium block mb-0.5" style={{ color: ivory }}>
+                        {c.receptionVenue || c.ceremonyVenue}
+                      </strong>
+                    )}
+                    {c.receptionAddress || c.ceremonyAddress || ''}
+                  </p>
+                )}
               </ScrollRevealItem>
             )}
           </div>
@@ -1031,23 +1112,25 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
               <Calendar className="w-3.5 h-3.5" />
               <span>Simpan Tanggal</span>
             </a>
-            <a
-              href={mapsLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[42px] px-5 py-2 rounded-full text-xs font-medium inline-flex items-center gap-2 transition-opacity hover:opacity-90"
-              style={{ backgroundColor: sand, color: obsidian }}
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>Petunjuk Lokasi</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+            {mapsLink && (
+              <a
+                href={mapsLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[42px] px-5 py-2 rounded-full text-xs font-medium inline-flex items-center gap-2 transition-opacity hover:opacity-90"
+                style={{ backgroundColor: sand, color: obsidian }}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Petunjuk Lokasi</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </ScrollRevealItem>
         </section>
       )}
 
-      {/* 6. WARM SAND SCRAPBOOK GALLERY (Phone 3: "moment yang berharga") */}
-      {hasSection('gallery') && (
+      {/* 6. WARM SAND SCRAPBOOK GALLERY */}
+      {hasSection('gallery') && galleryItems.length > 0 && (
         <section
           data-db-sec="gallery"
           className="px-6 py-14 my-4"
@@ -1478,28 +1561,35 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
       {/* 9. CLOSING FAREWELL */}
       {hasSection('closing') && (
         <section className="px-6 pt-12 pb-10 text-center space-y-5">
-          <ScrollRevealItem baseClass="reveal-item reveal-child-zoom" className="max-w-[200px] mx-auto">
-            <div
-              className="aspect-[3/4] overflow-hidden border p-1"
-              style={{
-                borderRadius: '999px 999px 4px 4px',
-                borderColor: 'rgba(216,199,177,0.35)',
-                backgroundColor: surface,
-              }}
-            >
-              <SafeImage
-                src={archSilhouette}
-                alt="Terima kasih"
-                className="w-full h-full object-cover object-center grayscale"
-                style={{ borderRadius: '999px 999px 2px 2px' }}
-              />
+          {archSilhouette ? (
+            <ScrollRevealItem baseClass="reveal-item reveal-child-zoom" className="max-w-[200px] mx-auto">
+              <div
+                className="aspect-[3/4] overflow-hidden border p-1"
+                style={{
+                  borderRadius: '999px 999px 4px 4px',
+                  borderColor: 'rgba(216,199,177,0.35)',
+                  backgroundColor: surface,
+                }}
+              >
+                <SafeImage
+                  src={archSilhouette}
+                  alt="Terima kasih"
+                  className="w-full h-full object-cover object-center grayscale"
+                  style={{ borderRadius: '999px 999px 2px 2px' }}
+                />
+              </div>
+            </ScrollRevealItem>
+          ) : (
+            <div className="flex justify-center">
+              <BohoStarburst color={sand} className="w-10 h-10 opacity-80" />
             </div>
-          </ScrollRevealItem>
+          )}
           <ScrollRevealItem className="space-y-2 max-w-sm mx-auto">
-            <p className="text-xs leading-relaxed" style={{ color: muted }}>
-              {c.closingMessage ||
-                'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.'}
-            </p>
+            {c.closingMessage?.trim() && (
+              <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                {c.closingMessage}
+              </p>
+            )}
             <p
               className="text-4xl font-normal pt-2"
               style={{ fontFamily: scriptFont, color: sand }}
@@ -1575,12 +1665,14 @@ export const DarkBohoExperience: React.FC<DarkBohoProps> = ({
           }}
         >
           {[
-            { id: 'home', icon: Home, label: 'Beranda' },
-            { id: 'couple', icon: Heart, label: 'Mempelai' },
-            { id: 'story', icon: Calendar, label: 'Kisah' },
-            { id: 'gallery', icon: ImageIcon, label: 'Galeri' },
-            { id: 'rsvp', icon: MessageCircle, label: 'RSVP' },
-          ].map((item) => {
+            { id: 'home', icon: Home, label: 'Beranda', show: true },
+            { id: 'couple', icon: Heart, label: 'Mempelai', show: hasSection('profiles') },
+            { id: 'story', icon: Calendar, label: 'Kisah', show: hasSection('love_story') && loveStoryItems.length > 0 },
+            { id: 'gallery', icon: ImageIcon, label: 'Galeri', show: hasSection('gallery') && galleryItems.length > 0 },
+            { id: 'rsvp', icon: MessageCircle, label: 'RSVP', show: hasSection('rsvp') || hasSection('guestbook') },
+          ]
+            .filter((it) => it.show)
+            .map((item) => {
             const Icon = item.icon;
             const active = activeSec === item.id;
             return (

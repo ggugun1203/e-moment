@@ -30,7 +30,7 @@ import {
   generateQrDataUrl,
 } from '../../services/apiClient';
 import { SafeImage } from './TemplateOrnaments';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import { useElementRevealObserver } from '../../lib/useElementRevealObserver';
 
 export interface RivieraEditorialProps {
@@ -176,7 +176,8 @@ export const RivieraEditorialSplash: React.FC<
   const bodyFont =
     o.bodyFont || template.typography.bodyFont || '"Plus Jakarta Sans", sans-serif';
 
-  const heroPhoto = c.coverPhoto || GENERATED_ASSETS.rivieraEditorialCover;
+  const hidePhotos = Boolean(c.hidePhotos);
+  const heroPhoto = hidePhotos ? '' : c.coverPhoto || GENERATED_ASSETS.rivieraEditorialCover;
   const groomInitial = (c.groomName || 'R').trim().charAt(0).toUpperCase();
   const brideInitial = (c.brideName || 'S').trim().charAt(0).toUpperCase();
   const dateLabel = formatIssueDate(c.ceremonyDate, c.weddingDateIso);
@@ -239,36 +240,55 @@ export const RivieraEditorialSplash: React.FC<
             </span>{' '}
             {c.brideName}
           </h1>
-          <p className="text-[11px] mt-1 em-splash-up em-sd-3" style={{ color: DEFAULT_PALETTE.muted }}>
-            {c.ceremonyVenue || 'Villa Courtyard Ceremony'}
-          </p>
+          {c.ceremonyVenue?.trim() && (
+            <p className="text-[11px] mt-1 em-splash-up em-sd-3" style={{ color: DEFAULT_PALETTE.muted }}>
+              {c.ceremonyVenue}
+            </p>
+          )}
         </div>
 
-        {/* Arch-Cut Editorial Plate */}
-        <div
-          className="relative w-full aspect-[4/5] max-h-[370px] overflow-hidden border em-splash-clip em-sd-4"
-          style={{ borderColor: rule }}
-        >
-          <SafeImage
-            src={heroPhoto}
-            alt={`${c.groomName} & ${c.brideName}`}
-            className="w-full h-full object-cover object-center transition-transform duration-1000 hover:scale-[1.03]"
-          />
+        {/* Arch-Cut Editorial Plate OR Monogram Monograph Plate */}
+        {heroPhoto ? (
           <div
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-28 pointer-events-none"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(20,24,22,0) 0%, rgba(20,24,22,0.68) 100%)',
-            }}
-          />
-          <div className="absolute bottom-3 inset-x-3.5 flex items-end justify-between text-[#FAF8F4] text-[10px] tracking-[0.18em] uppercase em-splash-up em-sd-5">
-            <span>{formatLongDateId(c.ceremonyDate)}</span>
-            <span className="font-serif italic text-base tracking-normal">
-              {groomInitial} · {brideInitial}
-            </span>
+            className="relative w-full aspect-[4/5] max-h-[370px] overflow-hidden border em-splash-clip em-sd-4"
+            style={{ borderColor: rule }}
+          >
+            <SafeImage
+              src={heroPhoto}
+              alt={`${c.groomName} & ${c.brideName}`}
+              className="w-full h-full object-cover object-center transition-transform duration-1000 hover:scale-[1.03]"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-28 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(20,24,22,0) 0%, rgba(20,24,22,0.68) 100%)',
+              }}
+            />
+            <div className="absolute bottom-3 inset-x-3.5 flex items-end justify-between text-[#FAF8F4] text-[10px] tracking-[0.18em] uppercase em-splash-up em-sd-5">
+              <span>{formatLongDateId(c.ceremonyDate)}</span>
+              <span className="font-serif italic text-base tracking-normal">
+                {groomInitial} · {brideInitial}
+              </span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div
+            className="w-full py-10 px-6 border flex flex-col items-center justify-center gap-3 em-splash-clip em-sd-4"
+            style={{ borderColor: rule, backgroundColor: bg }}
+          >
+            <div
+              className="w-24 h-24 rounded-full border flex items-center justify-center text-3xl italic font-medium"
+              style={{ borderColor: brass, color: brass, fontFamily: displayFont, backgroundColor: paper }}
+            >
+              {groomInitial} · {brideInitial}
+            </div>
+            <p className="text-[11px] tracking-[0.2em] uppercase" style={{ color: cypress }}>
+              {formatLongDateId(c.ceremonyDate)}
+            </p>
+          </div>
+        )}
 
         {/* Recipient Slip & CTA */}
         <div
@@ -308,7 +328,7 @@ export const RivieraEditorialSplash: React.FC<
 
       {/* Bottom Colophon */}
       <div className="max-w-lg w-full mx-auto flex items-center justify-between text-[10px] tracking-[0.18em] uppercase em-splash-up em-sd-7" style={{ color: DEFAULT_PALETTE.muted }}>
-        <span>{c.ceremonyTime || '09:00 WIB'}</span>
+        <span>{c.ceremonyTime?.trim() || ''}</span>
         <span>{dateLabel}</span>
       </div>
     </div>
@@ -346,20 +366,13 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
   const bodyFont =
     o.bodyFont || template.typography.bodyFont || '"Plus Jakarta Sans", sans-serif';
 
-  const heroPhoto = c.coverPhoto || GENERATED_ASSETS.rivieraEditorialCover;
-  const venuePhoto = GENERATED_ASSETS.rivieraVenueSpread;
+  const hidePhotos = Boolean(c.hidePhotos);
+  const heroPhoto = hidePhotos ? '' : c.coverPhoto || GENERATED_ASSETS.rivieraEditorialCover;
+  const venuePhoto = hidePhotos ? '' : GENERATED_ASSETS.rivieraVenueSpread;
   const gallery = useMemo(() => {
-    const base =
-      c.galleryPhotos && c.galleryPhotos.length > 0
-        ? c.galleryPhotos
-        : [
-            GENERATED_ASSETS.rivieraVenueSpread,
-            GENERATED_ASSETS.rivieraEditorialCover,
-            GENERATED_ASSETS.weddingCoupleHero,
-            GENERATED_ASSETS.weddingRingDetail,
-          ];
-    return base.filter(Boolean);
-  }, [c.galleryPhotos]);
+    if (hidePhotos) return [];
+    return (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
+  }, [c.galleryPhotos, hidePhotos]);
 
   const stories = c.loveStory || [];
   const accounts = c.giftAccounts || [];
@@ -605,29 +618,47 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
             </div>
           </div>
 
-          {/* Full Framed Editorial Photograph */}
-          <figure
-            data-em-reveal=""
-            className="border p-2.5 sm:p-3.5 relative em-from-clip em-delay-2"
-            style={{ backgroundColor: paper, borderColor: rule }}
-          >
-            <div className="aspect-[4/5] sm:aspect-[16/11] w-full overflow-hidden">
-              <SafeImage
-                src={heroPhoto}
-                alt={`${c.groomName} & ${c.brideName}`}
-                className="w-full h-full object-cover object-center"
-              />
-            </div>
-            <figcaption
-              className="pt-3 flex items-center justify-between text-[10px] tracking-[0.18em] uppercase"
-              style={{ color: muted }}
+          {/* Full Framed Editorial Photograph when photos active */}
+          {heroPhoto ? (
+            <figure
+              data-em-reveal=""
+              className="border p-2.5 sm:p-3.5 relative em-from-clip em-delay-2"
+              style={{ backgroundColor: paper, borderColor: rule }}
             >
-              <span>Plate I · The Couple</span>
-              <span className="tabular-nums">
-                {formatIssueDate(c.ceremonyDate, c.weddingDateIso)}
-              </span>
-            </figcaption>
-          </figure>
+              <div className="aspect-[4/5] sm:aspect-[16/11] w-full overflow-hidden">
+                <SafeImage
+                  src={heroPhoto}
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  className="w-full h-full object-cover object-center"
+                />
+              </div>
+              <figcaption
+                className="pt-3 flex items-center justify-between text-[10px] tracking-[0.18em] uppercase"
+                style={{ color: muted }}
+              >
+                <span>Plate I · The Couple</span>
+                <span className="tabular-nums">
+                  {formatIssueDate(c.ceremonyDate, c.weddingDateIso)}
+                </span>
+              </figcaption>
+            </figure>
+          ) : (
+            <div
+              data-em-reveal=""
+              className="border py-8 px-4 flex flex-col items-center justify-center gap-2 em-from-zoom em-delay-2"
+              style={{ backgroundColor: paper, borderColor: rule }}
+            >
+              <div
+                className="w-20 h-20 rounded-full border flex items-center justify-center text-2xl italic font-medium"
+                style={{ borderColor: brass, color: brass, fontFamily: displayFont, backgroundColor: bg }}
+              >
+                {groomInitial} · {brideInitial}
+              </div>
+              <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: muted }}>
+                Monograf Pernikahan · {formatIssueDate(c.ceremonyDate, c.weddingDateIso)}
+              </p>
+            </div>
+          )}
 
           {/* Editorial 4-Column Countdown Ledger */}
           {hasAny(['countdown', 'wedding_date']) && (
@@ -729,126 +760,154 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
             </div>
 
             {/* Groom Spread */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-              <div
-                data-em-reveal=""
-                className="sm:col-span-5 border p-2 em-from-left em-delay-1"
-                style={{ backgroundColor: paper, borderColor: rule }}
-              >
-                <div className="aspect-[3/4] overflow-hidden">
-                  <SafeImage
-                    src={
-                      resolveCouplePortraits(c, { heroVariant: 'riviera-editorial', isDark: template.theme.isDark }).groomPhoto
-                    }
-                    alt={c.groomFullName || c.groomName}
-                    className="w-full h-full object-cover object-top"
-                  />
-                </div>
-              </div>
-              <div data-em-reveal="" className="sm:col-span-7 space-y-2.5 em-from-right em-delay-2">
-                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
-                  Mempelai Pria
-                </p>
-                <h3
-                  className="text-3xl font-medium leading-tight"
-                  style={{ fontFamily: displayFont, color: ink }}
-                >
-                  {c.groomFullName || c.groomName}
-                </h3>
-                {hasAny(['parents']) && (c.groomFather || c.groomMother) && (
-                  <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                    Putra dari Bapak <strong style={{ color: ink }}>{c.groomFather}</strong> &amp; Ibu{' '}
-                    <strong style={{ color: ink }}>{c.groomMother}</strong>
-                  </p>
-                )}
-                {c.groomBio && (
-                  <p className="text-xs leading-relaxed pt-1 border-t" style={{ color: ink, borderColor: rule }}>
-                    {c.groomBio}
-                  </p>
-                )}
-                {groomIg && (
-                  <a
-                    href={groomIg.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-medium pt-1 hover:underline"
-                    style={{ color: cypress }}
-                  >
-                    <Instagram className="w-3.5 h-3.5" />
-                    <span>{groomIg.handle}</span>
-                  </a>
-                )}
-              </div>
-            </div>
+            {(() => {
+              const portraits = resolveCouplePortraits(c, { heroVariant: 'riviera-editorial', isDark: template.theme.isDark });
+              const groomLineage = formatParentLine('Putra', c.groomFather, c.groomMother);
+              const brideLineage = formatParentLine('Putri', c.brideFather, c.brideMother);
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+                    {portraits.groomPhoto?.trim() ? (
+                      <div
+                        data-em-reveal=""
+                        className="sm:col-span-5 border p-2 em-from-left em-delay-1"
+                        style={{ backgroundColor: paper, borderColor: rule }}
+                      >
+                        <div className="aspect-[3/4] overflow-hidden">
+                          <SafeImage
+                            src={portraits.groomPhoto}
+                            alt={c.groomFullName || c.groomName}
+                            className="w-full h-full object-cover object-top"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div data-em-reveal="" className="sm:col-span-4 flex justify-center em-from-left em-delay-1">
+                        <div
+                          className="w-28 h-28 rounded-full border flex items-center justify-center text-4xl italic font-medium"
+                          style={{ borderColor: brass, color: brass, backgroundColor: paper, fontFamily: displayFont }}
+                        >
+                          {groomInitial}
+                        </div>
+                      </div>
+                    )}
+                    <div
+                      data-em-reveal=""
+                      className={`${portraits.groomPhoto?.trim() ? 'sm:col-span-7' : 'sm:col-span-8'} space-y-2.5 em-from-right em-delay-2`}
+                    >
+                      <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
+                        Mempelai Pria
+                      </p>
+                      <h3
+                        className="text-3xl font-medium leading-tight"
+                        style={{ fontFamily: displayFont, color: ink }}
+                      >
+                        {c.groomFullName || c.groomName}
+                      </h3>
+                      {hasAny(['parents']) && groomLineage && (
+                        <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                          {groomLineage}
+                        </p>
+                      )}
+                      {c.groomBio && (
+                        <p className="text-xs leading-relaxed pt-1 border-t" style={{ color: ink, borderColor: rule }}>
+                          {c.groomBio}
+                        </p>
+                      )}
+                      {groomIg && (
+                        <a
+                          href={groomIg.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium pt-1 hover:underline"
+                          style={{ color: cypress }}
+                        >
+                          <Instagram className="w-3.5 h-3.5" />
+                          <span>{groomIg.handle}</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
 
-            {/* Center Monogram Rule */}
-            <div className="flex items-center gap-4">
-              <span data-em-reveal="" className="flex-1 h-px em-from-draw-x em-delay-1" style={{ backgroundColor: rule }} />
-              <span
-                data-em-reveal=""
-                className="w-11 h-11 rounded-full border flex items-center justify-center text-sm italic font-medium em-from-zoom em-delay-2"
-                style={{ borderColor: brass, color: brass, fontFamily: displayFont, backgroundColor: paper }}
-              >
-                {groomInitial}&amp;{brideInitial}
-              </span>
-              <span data-em-reveal="" className="flex-1 h-px em-from-draw-x em-delay-1" style={{ backgroundColor: rule }} />
-            </div>
+                  {/* Center Monogram Rule */}
+                  <div className="flex items-center gap-4">
+                    <span data-em-reveal="" className="flex-1 h-px em-from-draw-x em-delay-1" style={{ backgroundColor: rule }} />
+                    <span
+                      data-em-reveal=""
+                      className="w-11 h-11 rounded-full border flex items-center justify-center text-sm italic font-medium em-from-zoom em-delay-2"
+                      style={{ borderColor: brass, color: brass, fontFamily: displayFont, backgroundColor: paper }}
+                    >
+                      {groomInitial}&amp;{brideInitial}
+                    </span>
+                    <span data-em-reveal="" className="flex-1 h-px em-from-draw-x em-delay-1" style={{ backgroundColor: rule }} />
+                  </div>
 
-            {/* Bride Spread */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-              <div
-                data-em-reveal=""
-                className="sm:col-span-7 space-y-2.5 sm:text-right order-2 sm:order-1 em-from-left em-delay-2"
-              >
-                <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
-                  Mempelai Wanita
-                </p>
-                <h3
-                  className="text-3xl font-medium leading-tight"
-                  style={{ fontFamily: displayFont, color: ink }}
-                >
-                  {c.brideFullName || c.brideName}
-                </h3>
-                {hasAny(['parents']) && (c.brideFather || c.brideMother) && (
-                  <p className="text-xs leading-relaxed" style={{ color: muted }}>
-                    Putri dari Bapak <strong style={{ color: ink }}>{c.brideFather}</strong> &amp; Ibu{' '}
-                    <strong style={{ color: ink }}>{c.brideMother}</strong>
-                  </p>
-                )}
-                {c.brideBio && (
-                  <p className="text-xs leading-relaxed pt-1 border-t" style={{ color: ink, borderColor: rule }}>
-                    {c.brideBio}
-                  </p>
-                )}
-                {brideIg && (
-                  <a
-                    href={brideIg.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-medium pt-1 hover:underline sm:ml-auto"
-                    style={{ color: cypress }}
-                  >
-                    <Instagram className="w-3.5 h-3.5" />
-                    <span>{brideIg.handle}</span>
-                  </a>
-                )}
-              </div>
-              <div
-                data-em-reveal=""
-                className="sm:col-span-5 border p-2 order-1 sm:order-2 em-from-right em-delay-1"
-                style={{ backgroundColor: paper, borderColor: rule }}
-              >
-                <div className="aspect-[3/4] overflow-hidden">
-                  <SafeImage
-                    src={
-                      resolveCouplePortraits(c, { heroVariant: 'riviera-editorial', isDark: template.theme.isDark }).bridePhoto
-                    }
-                    alt={c.brideFullName || c.brideName}
-                    className="w-full h-full object-cover object-top"
-                  />
-                </div>
-              </div>
-            </div>
+                  {/* Bride Spread */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+                    <div
+                      data-em-reveal=""
+                      className={`${portraits.bridePhoto?.trim() ? 'sm:col-span-7' : 'sm:col-span-8'} space-y-2.5 sm:text-right order-2 sm:order-1 em-from-left em-delay-2`}
+                    >
+                      <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
+                        Mempelai Wanita
+                      </p>
+                      <h3
+                        className="text-3xl font-medium leading-tight"
+                        style={{ fontFamily: displayFont, color: ink }}
+                      >
+                        {c.brideFullName || c.brideName}
+                      </h3>
+                      {hasAny(['parents']) && brideLineage && (
+                        <p className="text-xs leading-relaxed" style={{ color: muted }}>
+                          {brideLineage}
+                        </p>
+                      )}
+                      {c.brideBio && (
+                        <p className="text-xs leading-relaxed pt-1 border-t" style={{ color: ink, borderColor: rule }}>
+                          {c.brideBio}
+                        </p>
+                      )}
+                      {brideIg && (
+                        <a
+                          href={brideIg.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium pt-1 hover:underline sm:ml-auto"
+                          style={{ color: cypress }}
+                        >
+                          <Instagram className="w-3.5 h-3.5" />
+                          <span>{brideIg.handle}</span>
+                        </a>
+                      )}
+                    </div>
+                    {portraits.bridePhoto?.trim() ? (
+                      <div
+                        data-em-reveal=""
+                        className="sm:col-span-5 border p-2 order-1 sm:order-2 em-from-right em-delay-1"
+                        style={{ backgroundColor: paper, borderColor: rule }}
+                      >
+                        <div className="aspect-[3/4] overflow-hidden">
+                          <SafeImage
+                            src={portraits.bridePhoto}
+                            alt={c.brideFullName || c.brideName}
+                            className="w-full h-full object-cover object-top"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div data-em-reveal="" className="sm:col-span-4 flex justify-center order-1 sm:order-2 em-from-right em-delay-1">
+                        <div
+                          className="w-28 h-28 rounded-full border flex items-center justify-center text-4xl italic font-medium"
+                          style={{ borderColor: brass, color: brass, backgroundColor: paper, fontFamily: displayFont }}
+                        >
+                          {brideInitial}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </section>
         )}
 
@@ -866,30 +925,32 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
               </div>
             </div>
 
-            <figure
-              data-em-reveal=""
-              className="border p-2.5 em-from-clip em-delay-2"
-              style={{ backgroundColor: paper, borderColor: rule }}
-            >
-              <div className="aspect-[16/9] overflow-hidden">
-                <SafeImage
-                  src={venuePhoto}
-                  alt={c.ceremonyVenue || 'Lokasi Pernikahan'}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <figcaption
-                className="pt-2.5 flex items-center justify-between text-[10px] tracking-[0.18em] uppercase"
-                style={{ color: muted }}
+            {venuePhoto && (
+              <figure
+                data-em-reveal=""
+                className="border p-2.5 em-from-clip em-delay-2"
+                style={{ backgroundColor: paper, borderColor: rule }}
               >
-                <span>Plate II · The Venue</span>
-                <span>{c.ceremonyVenue}</span>
-              </figcaption>
-            </figure>
+                <div className="aspect-[16/9] overflow-hidden">
+                  <SafeImage
+                    src={venuePhoto}
+                    alt={c.ceremonyVenue || 'Lokasi Pernikahan'}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <figcaption
+                  className="pt-2.5 flex items-center justify-between text-[10px] tracking-[0.18em] uppercase"
+                  style={{ color: muted }}
+                >
+                  <span>Plate II · The Venue</span>
+                  <span>{c.ceremonyVenue}</span>
+                </figcaption>
+              </figure>
+            )}
 
             {/* Dual Editorial Ticket Schedule */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[
+            {(() => {
+              const eventList = [
                 {
                   enabled: hasAny(['ceremony']),
                   num: 'Sesi I',
@@ -901,7 +962,9 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                   address: c.ceremonyAddress,
                 },
                 {
-                  enabled: hasAny(['reception']),
+                  enabled:
+                    hasAny(['reception']) &&
+                    Boolean(c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim()),
                   num: 'Sesi II',
                   title: c.receptionTitle || 'Resepsi Pernikahan',
                   date: receptionDateLabel,
@@ -910,9 +973,10 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                   venue: c.receptionVenue || c.ceremonyVenue,
                   address: c.receptionAddress || c.ceremonyAddress,
                 },
-              ]
-                .filter((e) => e.enabled)
-                .map((evt, idx) => (
+              ].filter((e) => e.enabled);
+              return (
+                <div className={`grid grid-cols-1 ${eventList.length > 1 ? 'sm:grid-cols-2' : ''} gap-4`}>
+                  {eventList.map((evt, idx) => (
                   <div
                     key={evt.num}
                     data-em-reveal=""
@@ -951,7 +1015,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                           href={
                             c.mapsUrl?.trim() ||
                             `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                              c.mapsQuery || evt.venue || c.ceremonyVenue || 'Jakarta'
+                              c.mapsQuery || evt.venue || c.ceremonyVenue || evt.address || ''
                             )}`
                           }
                           target="_blank"
@@ -982,8 +1046,10 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                       </a>
                     </div>
                   </div>
-                ))}
-            </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             {/* Dress Code / Guest Color Palette Strip */}
             <div
@@ -1034,7 +1100,9 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
 
             <div className="space-y-5">
               {stories.map((item, idx) => {
-                const storyImg = item.photoUrl || storyFallbackPhotos[idx % storyFallbackPhotos.length];
+                const storyImg = hidePhotos
+                  ? ''
+                  : item.photoUrl || storyFallbackPhotos[idx % storyFallbackPhotos.length];
                 const isEven = idx % 2 === 1;
                 return (
                   <div
@@ -1045,25 +1113,27 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
                     } em-delay-${Math.min((idx % 3) + 1, 4)}`}
                     style={{ backgroundColor: paper, borderColor: rule }}
                   >
+                    {storyImg && (
+                      <div
+                        data-em-reveal=""
+                        className={`sm:col-span-5 aspect-[4/3] overflow-hidden border em-from-clip em-delay-2 ${
+                          isEven ? 'sm:order-2' : ''
+                        }`}
+                        style={{ borderColor: rule }}
+                      >
+                        <SafeImage
+                          src={storyImg}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
                     <div
                       data-em-reveal=""
-                      className={`sm:col-span-5 aspect-[4/3] overflow-hidden border em-from-clip em-delay-2 ${
-                        isEven ? 'sm:order-2' : ''
-                      }`}
-                      style={{ borderColor: rule }}
-                    >
-                      <SafeImage
-                        src={storyImg}
-                        alt={item.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div
-                      data-em-reveal=""
-                      className={`sm:col-span-7 space-y-2 em-from-up em-delay-3 ${isEven ? 'sm:order-1 sm:text-right' : ''}`}
+                      className={`${storyImg ? 'sm:col-span-7' : 'sm:col-span-12'} space-y-2 em-from-up em-delay-3 ${isEven && storyImg ? 'sm:order-1 sm:text-right' : ''}`}
                     >
                       <div
-                        className={`flex items-baseline gap-2.5 ${isEven ? 'sm:justify-end' : ''}`}
+                        className={`flex items-baseline gap-2.5 ${isEven && storyImg ? 'sm:justify-end' : ''}`}
                       >
                         <span
                           className="text-2xl font-medium tabular-nums"
@@ -1090,7 +1160,7 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         )}
 
         {/* ==================== 06. GALERI ARSIP VISUAL ==================== */}
-        {hasAny(['gallery']) && (
+        {hasAny(['gallery']) && gallery.length > 0 && (
           <section id="riv-gallery" className="space-y-6">
             <div className="flex items-end justify-between border-b pb-3" style={{ borderColor: ink }}>
               <div data-em-reveal="" className="em-from-left em-delay-1">
@@ -1591,10 +1661,11 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
         {/* ==================== 10. CLOSING COLOPHON ==================== */}
         {hasAny(['closing']) && (
           <footer className="pt-10 border-t-2 text-center space-y-3" style={{ borderColor: ink }}>
-            <p data-em-reveal="" className="text-xs leading-relaxed max-w-md mx-auto em-from-up em-delay-1" style={{ color: muted }}>
-              {c.closingMessage ||
-                'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.'}
-            </p>
+            {c.closingMessage?.trim() && (
+              <p data-em-reveal="" className="text-xs leading-relaxed max-w-md mx-auto em-from-up em-delay-1" style={{ color: muted }}>
+                {c.closingMessage}
+              </p>
+            )}
             <p data-em-reveal="" className="text-3xl sm:text-4xl font-medium em-from-zoom em-delay-2" style={{ fontFamily: displayFont, color: ink }}>
               {c.closingSignature || coupleTitle}
             </p>
@@ -1613,12 +1684,14 @@ export const RivieraEditorialExperience: React.FC<RivieraEditorialProps> = ({
       >
         <div className="max-w-2xl mx-auto px-4 h-12 flex items-center justify-between text-[10px] tracking-[0.16em] uppercase">
           {[
-            { id: 'riv-hero', label: 'Sampul' },
-            { id: 'riv-couple', label: 'Mempelai' },
-            { id: 'riv-event', label: 'Agenda' },
-            { id: 'riv-gallery', label: 'Galeri' },
-            { id: 'riv-rsvp', label: 'RSVP' },
-          ].map((nav) => (
+            { id: 'riv-hero', label: 'Sampul', show: true },
+            { id: 'riv-couple', label: 'Mempelai', show: hasAny(['profiles', 'parents']) },
+            { id: 'riv-event', label: 'Agenda', show: hasAny(['ceremony', 'reception', 'location', 'maps']) },
+            { id: 'riv-gallery', label: 'Galeri', show: hasAny(['gallery']) && gallery.length > 0 },
+            { id: 'riv-rsvp', label: 'RSVP', show: hasAny(['rsvp', 'wishes', 'guestbook']) },
+          ]
+            .filter((nav) => nav.show)
+            .map((nav) => (
             <button
               key={nav.id}
               type="button"

@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { InvitationDoc, SectionType, TemplateConfig, WishDoc } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import { SafeImage } from './TemplateOrnaments';
 import { ScrollRevealItem } from './ScrollRevealItem';
 import { useInvitationShare } from './useInvitationShare';
@@ -184,10 +184,14 @@ export const TerracottaVillaSplash: React.FC<
     ov.displayFont || template.typography.displayFont || '"Fraunces", Georgia, serif';
   const scriptFont = template.typography.accentFont || '"Beau Rivage", "Allura", cursive';
   const bodyFont = ov.bodyFont || template.typography.bodyFont || '"Manrope", sans-serif';
-  const heroPhoto =
-    c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+  const hidePhotos = Boolean(c.hidePhotos);
+  const heroPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
       ? c.coverPhoto
       : GENERATED_ASSETS.terracottaVillaCover;
+  const gInit = (c.groomName || 'R').trim().charAt(0).toUpperCase();
+  const bInit = (c.brideName || 'S').trim().charAt(0).toUpperCase();
   const weddingDate = useMemo(
     () => parseDateSafe(c.weddingDateIso || c.ceremonyDate),
     [c.weddingDateIso, c.ceremonyDate]
@@ -219,21 +223,38 @@ export const TerracottaVillaSplash: React.FC<
 
       {/* Center arched keyhole photo + warm script title */}
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-4 text-center space-y-4">
-        <div
-          className="relative w-full max-w-[260px] aspect-[3/4] overflow-hidden shadow-[0_24px_50px_rgba(46,38,31,0.32)] p-1.5"
-          style={{
-            borderRadius: '999px 999px 24px 24px',
-            backgroundColor: PALETTE.alabaster,
-          }}
-        >
-          <SafeImage
-            src={heroPhoto}
-            alt={`${c.groomName} & ${c.brideName}`}
-            eager
-            className="w-full h-full object-cover object-top"
-            style={{ borderRadius: '999px 999px 18px 18px' }}
-          />
-        </div>
+        {heroPhoto ? (
+          <div
+            className="relative w-full max-w-[260px] aspect-[3/4] overflow-hidden shadow-[0_24px_50px_rgba(46,38,31,0.32)] p-1.5"
+            style={{
+              borderRadius: '999px 999px 24px 24px',
+              backgroundColor: PALETTE.alabaster,
+            }}
+          >
+            <SafeImage
+              src={heroPhoto}
+              alt={`${c.groomName} & ${c.brideName}`}
+              eager
+              className="w-full h-full object-cover object-top"
+              style={{ borderRadius: '999px 999px 18px 18px' }}
+            />
+          </div>
+        ) : (
+          <div
+            className="w-40 h-52 flex flex-col items-center justify-center gap-2 border p-4 shadow-[0_18px_40px_rgba(46,38,31,0.2)]"
+            style={{
+              borderRadius: '999px 999px 22px 22px',
+              backgroundColor: PALETTE.alabaster,
+              borderColor: 'rgba(46,53,36,0.2)',
+              color: PALETTE.olive,
+            }}
+          >
+            <OliveSprig color={PALETTE.olive} className="w-14 h-6" />
+            <span className="text-4xl font-normal tracking-wider" style={{ fontFamily: displayFont }}>
+              {gInit} &amp; {bInit}
+            </span>
+          </div>
+        )}
 
         <div className="space-y-1">
           <h1
@@ -262,7 +283,7 @@ export const TerracottaVillaSplash: React.FC<
         className="relative z-10 px-6 py-3.5 flex items-center justify-between gap-2 text-[11px] tabular-nums"
         style={{ backgroundColor: PALETTE.olive, color: PALETTE.alabaster }}
       >
-        <span className="truncate">{c.ceremonyVenue || 'Villa Terracotta'}</span>
+        <span className="truncate">{c.ceremonyVenue?.trim() || ''}</span>
         <span style={{ fontFamily: displayFont }} className="whitespace-nowrap shrink-0">
           {formatShortDate(weddingDate)}
         </span>
@@ -309,63 +330,32 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
     `${c.groomName} & ${c.brideName}`,
     guestName
   );
+  const hidePhotos = Boolean(c.hidePhotos);
+  const gInit = (c.groomName || 'R').trim().charAt(0).toUpperCase();
+  const bInit = (c.brideName || 'S').trim().charAt(0).toUpperCase();
   const portraits = useMemo(
     () => resolveCouplePortraits(c, { heroVariant: 'terracotta-desert', isDark: false }),
     [c]
   );
-  const heroPhoto =
-    c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+  const heroPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
       ? c.coverPhoto
       : GENERATED_ASSETS.terracottaVillaCover;
 
   const gallery = useMemo(() => {
-    const userPhotos = (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
-    if (userPhotos.length >= 4) return userPhotos.slice(0, 8);
-    return Array.from(
-      new Set([
-        ...userPhotos,
-        GENERATED_ASSETS.terracottaVillaCover,
-        GENERATED_ASSETS.rivieraVenueSpread,
-        GENERATED_ASSETS.carouselPolaroidStory,
-        GENERATED_ASSETS.weddingCeremonyVenue,
-        GENERATED_ASSETS.weddingRingDetail,
-      ])
-    ).filter(Boolean);
-  }, [c.galleryPhotos]);
+    if (hidePhotos) return [];
+    return (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
+  }, [hidePhotos, c.galleryPhotos]);
 
-  const stories = useMemo(
-    () =>
-      c.loveStory && c.loveStory.length > 0
-        ? c.loveStory
-        : [
-            {
-              id: 'tv-1',
-              year: '2020',
-              title: 'Sore Hangat Pertama',
-              description:
-                'Pertemuan tak terduga di sebuah kedai kecil berubah menjadi obrolan panjang penuh tawa.',
-            },
-            {
-              id: 'tv-2',
-              year: '2023',
-              title: 'Perjalanan Berdua',
-              description:
-                'Belajar menikmati proses, berbagi mimpi sederhana, dan tumbuh bersama dalam suka maupun duka.',
-            },
-            {
-              id: 'tv-3',
-              year: '2026',
-              title: 'Rumah Selamanya',
-              description:
-                'Dengan restu kedua orang tua, kami melangkah mantap menuju hari pernikahan yang hangat ini.',
-            },
-          ],
-    [c.loveStory]
-  );
+  const stories = useMemo(() => c.loveStory || [], [c.loveStory]);
+  const hasReception =
+    hasSection('reception') &&
+    Boolean(c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim());
 
   // Interactive swipeable story card deck state
   const [storyIdx, setStoryIdx] = useState(0);
-  const activeStory = stories[storyIdx % stories.length];
+  const activeStory = stories.length > 0 ? stories[storyIdx % stories.length] : null;
 
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -456,11 +446,23 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
 
   const groomIg = parseInstagram(c.groomInstagram);
   const brideIg = parseInstagram(c.brideInstagram);
-  const mapsUrl =
-    c.mapsUrl ||
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      c.mapsQuery || c.receptionVenue || c.ceremonyVenue || 'Ubud'
-    )}`;
+  const groomParentLine = hasSection('parents')
+    ? formatParentLine('Putra', c.groomFather, c.groomMother)
+    : '';
+  const brideParentLine = hasSection('parents')
+    ? formatParentLine('Putri', c.brideFather, c.brideMother)
+    : '';
+  const rawMapsQuery =
+    c.mapsQuery?.trim() ||
+    c.receptionVenue?.trim() ||
+    c.ceremonyVenue?.trim() ||
+    c.ceremonyAddress?.trim() ||
+    '';
+  const mapsUrl = c.mapsUrl?.trim()
+    ? c.mapsUrl.trim()
+    : rawMapsQuery
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rawMapsQuery)}`
+      : '';
 
   return (
     <div
@@ -484,40 +486,55 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
             {c.groomName} <span style={{ color: clay }}>&amp;</span> {c.brideName}
           </h1>
           <p className="text-xs pt-1 tabular-nums" style={{ color: PALETTE.muted }}>
-            {formatLongDateId(c.ceremonyDate)} · {c.ceremonyVenue || 'Terracotta Villa'}
+            {formatLongDateId(c.ceremonyDate)}
+            {c.ceremonyVenue ? ` · ${c.ceremonyVenue}` : ''}
           </p>
         </div>
-        <div
-          className="max-w-sm mx-auto aspect-[4/5] overflow-hidden p-2 shadow-sm"
-          style={{
-            borderRadius: '999px 999px 20px 20px',
-            backgroundColor: PALETTE.sand,
-          }}
-        >
-          <SafeImage
-            src={heroPhoto}
-            alt={`${c.groomName} & ${c.brideName}`}
-            eager
-            className="w-full h-full object-cover object-top"
-            style={{ borderRadius: '999px 999px 14px 14px' }}
-          />
-        </div>
-        {hasSection('couple_intro') && (
+        {heroPhoto ? (
+          <div
+            className="max-w-sm mx-auto aspect-[4/5] overflow-hidden p-2 shadow-sm"
+            style={{
+              borderRadius: '999px 999px 20px 20px',
+              backgroundColor: PALETTE.sand,
+            }}
+          >
+            <SafeImage
+              src={heroPhoto}
+              alt={`${c.groomName} & ${c.brideName}`}
+              eager
+              className="w-full h-full object-cover object-top"
+              style={{ borderRadius: '999px 999px 14px 14px' }}
+            />
+          </div>
+        ) : (
+          <div
+            className="max-w-[200px] mx-auto py-8 px-4 border flex flex-col items-center justify-center gap-2"
+            style={{
+              borderRadius: '999px 999px 20px 20px',
+              backgroundColor: PALETTE.sand,
+              borderColor: PALETTE.border,
+            }}
+          >
+            <span className="text-4xl font-normal tracking-wider" style={{ fontFamily: displayFont, color: PALETTE.olive }}>
+              {gInit} &amp; {bInit}
+            </span>
+          </div>
+        )}
+        {hasSection('couple_intro') && Boolean(c.openingQuote?.trim() || c.invitationHeadline?.trim()) && (
           <div className="space-y-2 max-w-sm mx-auto">
-            <p className="text-xs leading-relaxed italic" style={{ color: PALETTE.muted }}>
-              “
-              {c.openingQuote ||
-                'Semoga cinta kita senantiasa hangat seperti matahari sore, tumbuh kuat seperti pohon zaitun.'}
-              ”
-            </p>
-            {c.openingQuoteSource && (
-              <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: clay }}>
-                — {c.openingQuoteSource}
+            {c.openingQuote?.trim() && (
+              <p className="text-xs leading-relaxed italic" style={{ color: PALETTE.muted }}>
+                “{c.openingQuote.trim()}”
               </p>
             )}
-            {c.invitationHeadline && (
+            {c.openingQuoteSource?.trim() && (
+              <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: clay }}>
+                — {c.openingQuoteSource.trim()}
+              </p>
+            )}
+            {c.invitationHeadline?.trim() && (
               <p className="text-xs leading-relaxed pt-1" style={{ color: PALETTE.ink }}>
-                {c.invitationHeadline}
+                {c.invitationHeadline.trim()}
               </p>
             )}
           </div>
@@ -565,16 +582,31 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
             className="max-w-lg mx-auto rounded-3xl p-5 flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left"
             style={{ backgroundColor: PALETTE.sand }}
           >
-            <div
-              className="w-36 shrink-0 aspect-[3/4] overflow-hidden"
-              style={{ borderRadius: '999px 999px 16px 16px' }}
-            >
-              <SafeImage
-                src={portraits.groomPhoto}
-                alt={c.groomFullName || c.groomName}
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
+            {portraits.groomPhoto?.trim() ? (
+              <div
+                className="w-36 shrink-0 aspect-[3/4] overflow-hidden"
+                style={{ borderRadius: '999px 999px 16px 16px' }}
+              >
+                <SafeImage
+                  src={portraits.groomPhoto}
+                  alt={c.groomFullName || c.groomName}
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            ) : (
+              <div
+                className="w-20 h-24 shrink-0 flex items-center justify-center border"
+                style={{
+                  borderRadius: '999px 999px 14px 14px',
+                  borderColor: PALETTE.border,
+                  backgroundColor: PALETTE.alabaster,
+                }}
+              >
+                <span className="text-2xl font-normal" style={{ fontFamily: displayFont, color: PALETTE.olive }}>
+                  {gInit}
+                </span>
+              </div>
+            )}
             <div className="space-y-1.5">
               <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: clay }}>
                 Mempelai Pria
@@ -582,9 +614,9 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
               <h3 className="text-2xl font-normal leading-tight" style={{ fontFamily: displayFont, color: PALETTE.olive }}>
                 {c.groomFullName || c.groomName}
               </h3>
-              {hasSection('parents') && (c.groomFather || c.groomMother) && (
+              {groomParentLine && (
                 <p className="text-xs leading-relaxed" style={{ color: PALETTE.muted }}>
-                  Putra dari Bpk. {c.groomFather || '-'} &amp; Ibu {c.groomMother || '-'}
+                  {groomParentLine}
                 </p>
               )}
               {c.groomBio && (
@@ -614,16 +646,31 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
             className="max-w-lg mx-auto rounded-3xl p-5 flex flex-col sm:flex-row-reverse items-center gap-5 text-center sm:text-right text-[#F6EFE6]"
             style={{ backgroundColor: clay }}
           >
-            <div
-              className="w-36 shrink-0 aspect-[3/4] overflow-hidden"
-              style={{ borderRadius: '999px 999px 16px 16px' }}
-            >
-              <SafeImage
-                src={portraits.bridePhoto}
-                alt={c.brideFullName || c.brideName}
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
+            {portraits.bridePhoto?.trim() ? (
+              <div
+                className="w-36 shrink-0 aspect-[3/4] overflow-hidden"
+                style={{ borderRadius: '999px 999px 16px 16px' }}
+              >
+                <SafeImage
+                  src={portraits.bridePhoto}
+                  alt={c.brideFullName || c.brideName}
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            ) : (
+              <div
+                className="w-20 h-24 shrink-0 flex items-center justify-center border"
+                style={{
+                  borderRadius: '999px 999px 14px 14px',
+                  borderColor: 'rgba(246,239,230,0.45)',
+                  backgroundColor: 'rgba(46,38,31,0.16)',
+                }}
+              >
+                <span className="text-2xl font-normal text-[#F6EFE6]" style={{ fontFamily: displayFont }}>
+                  {bInit}
+                </span>
+              </div>
+            )}
             <div className="space-y-1.5">
               <p className="text-[10px] tracking-[0.24em] uppercase text-[#F6EFE6]/85">
                 Mempelai Wanita
@@ -631,9 +678,9 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
               <h3 className="text-2xl font-normal leading-tight" style={{ fontFamily: displayFont }}>
                 {c.brideFullName || c.brideName}
               </h3>
-              {hasSection('parents') && (c.brideFather || c.brideMother) && (
+              {brideParentLine && (
                 <p className="text-xs leading-relaxed text-[#F6EFE6]/85">
-                  Putri dari Bpk. {c.brideFather || '-'} &amp; Ibu {c.brideMother || '-'}
+                  {brideParentLine}
                 </p>
               )}
               {c.brideBio && (
@@ -725,7 +772,7 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
       )}
 
       {/* 4. BOLD TERRACOTTA SAVE-THE-DATE POSTER BLOCK */}
-      {(hasSection('ceremony') || hasSection('reception')) && (
+      {(hasSection('ceremony') || hasReception) && (
         <section
           data-tv-sec="events"
           className="px-6 py-14 my-2 text-[#F6EFE6]"
@@ -742,7 +789,7 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className={`grid grid-cols-1 ${hasReception ? 'sm:grid-cols-2' : ''} gap-4`}>
               {hasSection('ceremony') && (
                 <ScrollRevealItem
                   baseClass="reveal-item reveal-child-left"
@@ -760,16 +807,20 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
                   <h3 className="text-base font-medium" style={{ fontFamily: displayFont, color: PALETTE.olive }}>
                     {formatLongDateId(c.ceremonyDate)}
                   </h3>
-                  <p className="text-xs font-semibold tabular-nums" style={{ color: clay }}>
-                    {c.ceremonyTime || '08.00 – 10.00 WIB'}
-                  </p>
-                  <p className="text-xs pt-1" style={{ color: PALETTE.muted }}>
-                    <strong className="block text-[#2E261F]">{c.ceremonyVenue || 'Lokasi Akad'}</strong>
-                    {c.ceremonyAddress || ''}
-                  </p>
+                  {c.ceremonyTime && (
+                    <p className="text-xs font-semibold tabular-nums" style={{ color: clay }}>
+                      {c.ceremonyTime}
+                    </p>
+                  )}
+                  {(c.ceremonyVenue || c.ceremonyAddress) && (
+                    <p className="text-xs pt-1" style={{ color: PALETTE.muted }}>
+                      {c.ceremonyVenue && <strong className="block text-[#2E261F]">{c.ceremonyVenue}</strong>}
+                      {c.ceremonyAddress || ''}
+                    </p>
+                  )}
                 </ScrollRevealItem>
               )}
-              {hasSection('reception') && (
+              {hasReception && (
                 <ScrollRevealItem
                   baseClass="reveal-item reveal-child-right"
                   batchStepMs={240}
@@ -786,13 +837,17 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
                   <h3 className="text-base font-medium" style={{ fontFamily: displayFont }}>
                     {formatLongDateId(c.receptionDate || c.ceremonyDate)}
                   </h3>
-                  <p className="text-xs font-semibold tabular-nums text-[#F6EFE6]">
-                    {c.receptionTime || '16.00 – 19.00 WIB'}
-                  </p>
-                  <p className="text-xs pt-1 text-[#F6EFE6]/90">
-                    <strong className="block text-white">{c.receptionVenue || c.ceremonyVenue || 'Villa Courtyard'}</strong>
-                    {c.receptionAddress || c.ceremonyAddress || ''}
-                  </p>
+                  {c.receptionTime && (
+                    <p className="text-xs font-semibold tabular-nums text-[#F6EFE6]">
+                      {c.receptionTime}
+                    </p>
+                  )}
+                  {(c.receptionVenue || c.ceremonyVenue || c.receptionAddress || c.ceremonyAddress) && (
+                    <p className="text-xs pt-1 text-[#F6EFE6]/90">
+                      <strong className="block text-white">{c.receptionVenue || c.ceremonyVenue}</strong>
+                      {c.receptionAddress || c.ceremonyAddress || ''}
+                    </p>
+                  )}
                 </ScrollRevealItem>
               )}
             </div>
@@ -812,24 +867,26 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Kalender</span>
               </a>
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[42px] px-5 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2"
-                style={{ backgroundColor: PALETTE.alabaster, color: PALETTE.olive }}
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                <span>Buka Peta</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
+              {mapsUrl && (
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[42px] px-5 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2"
+                  style={{ backgroundColor: PALETTE.alabaster, color: PALETTE.olive }}
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>Buka Peta</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
             </div>
           </div>
         </section>
       )}
 
       {/* 5. SUNLIT POLAROID GALLERY */}
-      {hasSection('gallery') && (
+      {hasSection('gallery') && gallery.length > 0 && (
         <section data-tv-sec="gallery" className="px-6 py-12 space-y-6">
           <ScrollRevealItem className="text-center space-y-1">
             <p className="text-[10px] tracking-[0.28em] uppercase" style={{ color: clay }}>
@@ -1110,9 +1167,11 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
       {hasSection('closing') && (
         <section className="px-6 pt-10 pb-8 text-center space-y-3">
           <OliveSprig color={clay} className="w-16 h-7 mx-auto" />
-          <p className="text-xs max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
-            {c.closingMessage || 'Terima kasih atas doa restu dan kehadiran Anda di hari bahagia kami.'}
-          </p>
+          {c.closingMessage?.trim() && (
+            <p className="text-xs max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
+              {c.closingMessage}
+            </p>
+          )}
           <p className="text-5xl leading-none" style={{ fontFamily: scriptFont, color: PALETTE.olive }}>
             {c.closingSignature || `${c.groomName} & ${c.brideName}`}
           </p>
@@ -1174,12 +1233,14 @@ export const TerracottaVillaExperience: React.FC<TerracottaVillaProps> = ({
           style={{ backgroundColor: 'rgba(46,53,36,0.92)', borderColor: 'rgba(231,215,197,0.3)' }}
         >
           {[
-            { id: 'home', icon: Home, label: 'Beranda' },
-            { id: 'couple', icon: Heart, label: 'Mempelai' },
-            { id: 'story', icon: Calendar, label: 'Kisah' },
-            { id: 'gallery', icon: ImageIcon, label: 'Galeri' },
-            { id: 'rsvp', icon: MessageCircle, label: 'RSVP' },
-          ].map((item) => {
+            { id: 'home', icon: Home, label: 'Beranda', show: true },
+            { id: 'couple', icon: Heart, label: 'Mempelai', show: hasSection('profiles') },
+            { id: 'story', icon: Calendar, label: 'Kisah', show: hasSection('love_story') && stories.length > 0 },
+            { id: 'gallery', icon: ImageIcon, label: 'Galeri', show: hasSection('gallery') && gallery.length > 0 },
+            { id: 'rsvp', icon: MessageCircle, label: 'RSVP', show: hasSection('rsvp') || hasSection('guestbook') },
+          ]
+            .filter((item) => item.show)
+            .map((item) => {
             const Icon = item.icon;
             const active = activeSec === item.id;
             return (

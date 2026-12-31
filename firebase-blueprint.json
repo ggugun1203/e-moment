@@ -527,6 +527,7 @@
         "musicRequest": { "type": "string", "maxLength": 160 },
         "giftAccounts": { "type": "array", "description": "Up to 3 gift bank/e-wallet accounts." },
         "loveStory": { "type": "array", "description": "Up to 6 love story chapters." },
+        "hidePhotos": { "type": "boolean", "description": "When true, the invitation renders in typography/monogram mode without couple or gallery photos." },
         "coverPhoto": { "type": "string", "maxLength": 600 },
         "groomPhoto": { "type": "string", "maxLength": 600 },
         "bridePhoto": { "type": "string", "maxLength": 600 },

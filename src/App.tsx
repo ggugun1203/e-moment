@@ -36,6 +36,7 @@ import {
 } from './types';
 import {
   auth,
+  isTransientOfflineOrNetworkError,
   refreshAuthUser,
   resendVerificationEmail,
   signOutUser,
@@ -206,6 +207,8 @@ function AppInner() {
   const [mediaItems, setMediaItems] = useState<MediaAssetDoc[]>([]);
   const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
   const [toast, setToast] = useState<string | null>(null);
+  const [offlineBootstrapPending, setOfflineBootstrapPending] = useState(false);
+  const [retryingBootstrap, setRetryingBootstrap] = useState(false);
   const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(() => loadNotificationPrefs());
   const [notifItems, setNotifItems] = useState<AppNotificationItem[]>([]);
   const [confirmState, setConfirmState] = useState<{
@@ -442,12 +445,47 @@ function AppInner() {
 
       try {
         await bootstrapSignedInUser(fbUser);
+        setOfflineBootstrapPending(false);
+      } catch (err) {
+        if (isTransientOfflineOrNetworkError(err)) {
+          setOfflineBootstrapPending(true);
+        } else {
+          console.error('Gagal memuat sesi pengguna:', err);
+        }
       } finally {
         setAuthReady(true);
       }
     });
     return unsub;
   }, [refreshSharedCatalog, bootstrapSignedInUser]);
+
+  const handleRetryBootstrap = useCallback(async () => {
+    const fbUser = auth.currentUser;
+    if (!fbUser || !fbUser.emailVerified) return;
+    setRetryingBootstrap(true);
+    try {
+      await testFirestoreConnection();
+      await bootstrapSignedInUser(fbUser);
+      setOfflineBootstrapPending(false);
+      setToast('Berhasil terhubung kembali ke server.');
+    } catch (err) {
+      if (isTransientOfflineOrNetworkError(err)) {
+        setOfflineBootstrapPending(true);
+        setToast('Koneksi masih belum stabil. Coba lagi sesaat lagi.');
+      }
+    } finally {
+      setRetryingBootstrap(false);
+    }
+  }, [bootstrapSignedInUser]);
+
+  useEffect(() => {
+    if (!offlineBootstrapPending || user) return;
+    const onOnline = () => {
+      handleRetryBootstrap().catch(() => {});
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [offlineBootstrapPending, user, handleRetryBootstrap]);
 
   const activeInvitation =
     invitations.find((i) => i.id === activeInvitationId) || invitations[0] || null;
@@ -642,25 +680,47 @@ function AppInner() {
 
   // Unauthenticated Landing Page / Sign-In Screen
   if (!user) {
+    const offlineBanner = offlineBootstrapPending ? (
+      <div className="sticky top-0 z-50 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-center gap-3">
+        <span>
+          Koneksi internet sedang terputus sehingga sesi akun belum dapat dimuat dari server.
+        </span>
+        <button
+          type="button"
+          disabled={retryingBootstrap}
+          onClick={() => handleRetryBootstrap()}
+          className="px-3 py-1 rounded-full bg-amber-900 text-amber-50 font-medium hover:bg-amber-800 disabled:opacity-60 cursor-pointer"
+        >
+          {retryingBootstrap ? 'Menghubungkan...' : 'Coba Hubungkan Ulang'}
+        </button>
+      </div>
+    ) : null;
+
     if (showAuthScreen) {
       return (
-        <AuthScreen
-          onOpenSamplePublic={() => navigateToPublicSlug('rizky-sinta', 'Ahmad Fauzi')}
-          onBackToLanding={() => setShowAuthScreen(false)}
-          onOpenLegal={navigateToLegal}
-        />
+        <>
+          {offlineBanner}
+          <AuthScreen
+            onOpenSamplePublic={() => navigateToPublicSlug('rizky-sinta', 'Ahmad Fauzi')}
+            onBackToLanding={() => setShowAuthScreen(false)}
+            onOpenLegal={navigateToLegal}
+          />
+        </>
       );
     }
     return (
-      <LandingPage
-        templates={templates}
-        plans={plans}
-        platformSettings={platformSettings}
-        onOpenAuth={() => setShowAuthScreen(true)}
-        onOpenDemo={() => navigateToPublicSlug('rizky-sinta', 'Ahmad Fauzi')}
-        onOpenBlog={() => navigateToBlog()}
-        onOpenLegal={navigateToLegal}
-      />
+      <>
+        {offlineBanner}
+        <LandingPage
+          templates={templates}
+          plans={plans}
+          platformSettings={platformSettings}
+          onOpenAuth={() => setShowAuthScreen(true)}
+          onOpenDemo={() => navigateToPublicSlug('rizky-sinta', 'Ahmad Fauzi')}
+          onOpenBlog={() => navigateToBlog()}
+          onOpenLegal={navigateToLegal}
+        />
+      </>
     );
   }
 

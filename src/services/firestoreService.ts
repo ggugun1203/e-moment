@@ -20,6 +20,7 @@ import {
   BOOTSTRAPPED_SUPER_ADMIN_EMAIL,
   db,
   handleFirestoreError,
+  isTransientOfflineOrNetworkError,
   OperationType,
 } from '../lib/firebase';
 import {
@@ -92,6 +93,25 @@ export function sanitizeSlug(input: string): string {
   return cleaned.length >= 2 ? cleaned : `wedding-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+async function retryOnOffline<T>(operation: () => Promise<T>, maxRetries = 2): Promise<T> {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (
+        attempt >= maxRetries ||
+        !isTransientOfflineOrNetworkError(error) ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ) {
+        throw error;
+      }
+      attempt += 1;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 700));
+    }
+  }
+}
+
 // ==================== USERS & PROFILE ====================
 
 export async function ensureUserProfile(authUser: {
@@ -101,41 +121,54 @@ export async function ensureUserProfile(authUser: {
   photoURL: string | null;
 }): Promise<UserProfile> {
   const path = `users/${authUser.uid}`;
+  const ref = doc(db, 'users', authUser.uid);
+
+  let snap;
   try {
-    const ref = doc(db, 'users', authUser.uid);
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      return snap.data() as UserProfile;
+    snap = await retryOnOffline(() => getDoc(ref));
+  } catch (error) {
+    if (isTransientOfflineOrNetworkError(error)) {
+      throw new Error('client-offline: Koneksi ke server sedang terputus.');
     }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 
-    const isSuperAdmin = authUser.email === BOOTSTRAPPED_SUPER_ADMIN_EMAIL;
-    const storedRef = getStoredReferral();
-    const validRef =
-      storedRef && storedRef.affiliateUid !== authUser.uid ? storedRef : null;
-    const newProfile: UserProfile = {
-      uid: authUser.uid,
-      email: (authUser.email || 'user@e-moment.web.id').slice(0, 200),
-      displayName: (authUser.displayName || authUser.email?.split('@')[0] || 'e-Moment Member').slice(0, 120),
-      photoURL: (authUser.photoURL || '').slice(0, 500),
-      role: isSuperAdmin ? 'super_admin' : 'customer',
-      subscriptionTier: isSuperAdmin ? 'enterprise' : 'free',
-      subscriptionStatus: 'active',
-      subscriptionExpiresAt: isSuperAdmin ? '2028-12-31' : '',
-      favoriteTemplates: ['tpl-classic-ivory'],
-      ...(validRef
-        ? {
-            referredByCode: validRef.code.slice(0, 24),
-            referredByUid: validRef.affiliateUid.slice(0, 128),
-          }
-        : {}),
-      isActive: true,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
+  if (snap.exists()) {
+    return snap.data() as UserProfile;
+  }
 
-    await setDoc(ref, newProfile);
+  const isSuperAdmin = authUser.email === BOOTSTRAPPED_SUPER_ADMIN_EMAIL;
+  const storedRef = getStoredReferral();
+  const validRef =
+    storedRef && storedRef.affiliateUid !== authUser.uid ? storedRef : null;
+  const newProfile: UserProfile = {
+    uid: authUser.uid,
+    email: (authUser.email || 'user@e-moment.web.id').slice(0, 200),
+    displayName: (authUser.displayName || authUser.email?.split('@')[0] || 'e-Moment Member').slice(0, 120),
+    photoURL: (authUser.photoURL || '').slice(0, 500),
+    role: isSuperAdmin ? 'super_admin' : 'customer',
+    subscriptionTier: isSuperAdmin ? 'enterprise' : 'free',
+    subscriptionStatus: 'active',
+    subscriptionExpiresAt: isSuperAdmin ? '2028-12-31' : '',
+    favoriteTemplates: ['tpl-classic-ivory'],
+    ...(validRef
+      ? {
+          referredByCode: validRef.code.slice(0, 24),
+          referredByUid: validRef.affiliateUid.slice(0, 128),
+        }
+      : {}),
+    isActive: true,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await retryOnOffline(() => setDoc(ref, newProfile));
     return newProfile;
   } catch (error) {
+    if (isTransientOfflineOrNetworkError(error)) {
+      throw new Error('client-offline: Koneksi ke server sedang terputus.');
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -292,9 +325,12 @@ export async function adminDeleteTemplate(templateId: string): Promise<void> {
 export async function fetchUserInvitations(ownerId: string): Promise<InvitationDoc[]> {
   try {
     const q = query(collection(db, 'invitations'), where('ownerId', '==', ownerId), limit(50));
-    const snap = await getDocs(q);
+    const snap = await retryOnOffline(() => getDocs(q));
     return snap.docs.map((d) => d.data() as InvitationDoc);
   } catch (error) {
+    if (isTransientOfflineOrNetworkError(error)) {
+      throw new Error('client-offline: Koneksi ke server sedang terputus.');
+    }
     handleFirestoreError(error, OperationType.LIST, 'invitations');
   }
 }
@@ -982,9 +1018,12 @@ export async function adminReplyTicket(
 export async function fetchUserMedia(ownerId: string): Promise<MediaAssetDoc[]> {
   try {
     const q = query(collection(db, 'mediaItems'), where('ownerId', '==', ownerId), limit(100));
-    const snap = await getDocs(q);
+    const snap = await retryOnOffline(() => getDocs(q));
     return snap.docs.map((d) => d.data() as MediaAssetDoc);
   } catch (error) {
+    if (isTransientOfflineOrNetworkError(error)) {
+      return [];
+    }
     handleFirestoreError(error, OperationType.LIST, 'mediaItems');
   }
 }
@@ -2337,6 +2376,7 @@ export interface SubmitOrderFormInput {
   musicRequest?: string;
   giftAccounts?: OrderSubmissionGiftAccount[];
   loveStory?: OrderSubmissionStoryItem[];
+  hidePhotos?: boolean;
   coverPhoto?: string;
   groomPhoto?: string;
   bridePhoto?: string;
@@ -2386,6 +2426,8 @@ export async function submitOrderForm(input: SubmitOrderFormInput): Promise<Orde
   const safePackageName = (input.packageName || 'Reguler').trim().slice(0, 80);
   const safeTemplateName = (input.templateName || 'Template Pilihan').trim().slice(0, 140);
 
+  const isNoPhoto = Boolean(input.hidePhotos);
+
   const payload = {
     id,
     orderNumber: (input.orderNumber || '').trim().slice(0, 80),
@@ -2420,11 +2462,12 @@ export async function submitOrderForm(input: SubmitOrderFormInput): Promise<Orde
     musicRequest: (input.musicRequest || '').trim().slice(0, 160),
     giftAccounts: cleanGifts,
     loveStory: cleanStories,
-    coverPhoto: sanitizeOptionalUrl(input.coverPhoto),
-    groomPhoto: sanitizeOptionalUrl(input.groomPhoto),
-    bridePhoto: sanitizeOptionalUrl(input.bridePhoto),
-    galleryPhotos: cleanGallery,
-    photoDriveLink: sanitizeOptionalUrl(input.photoDriveLink),
+    hidePhotos: isNoPhoto,
+    coverPhoto: isNoPhoto ? '' : sanitizeOptionalUrl(input.coverPhoto),
+    groomPhoto: isNoPhoto ? '' : sanitizeOptionalUrl(input.groomPhoto),
+    bridePhoto: isNoPhoto ? '' : sanitizeOptionalUrl(input.bridePhoto),
+    galleryPhotos: isNoPhoto ? [] : cleanGallery,
+    photoDriveLink: isNoPhoto ? '' : sanitizeOptionalUrl(input.photoDriveLink),
     notes: (input.notes || '').trim().slice(0, 1200),
     status: 'new' as OrderSubmissionStatus,
     adminNote: '',
@@ -2509,31 +2552,65 @@ export async function adminCreateInvitationFromOrder(
   const slug = sanitizeSlug(rawSlug);
   const baseContent = createDefaultInvitationContent(order.groomName, order.brideName);
 
-  const giftAccounts =
-    order.giftAccounts && order.giftAccounts.length > 0
-      ? order.giftAccounts.map((g, idx) => ({
-          id: `gift-${idx + 1}`,
-          bankName: g.bankName,
-          accountNumber: g.accountNumber,
-          accountHolder: g.accountHolder,
-        }))
-      : baseContent.giftAccounts;
+  const cleanGiftAccounts = (order.giftAccounts || [])
+    .filter((g) => g.bankName?.trim() && g.accountNumber?.trim())
+    .map((g, idx) => ({
+      id: `gift-${idx + 1}`,
+      bankName: g.bankName.trim(),
+      accountNumber: g.accountNumber.trim(),
+      accountHolder: (g.accountHolder || '').trim(),
+    }));
 
-  const loveStory =
-    order.loveStory && order.loveStory.length > 0
-      ? order.loveStory.map((s, idx) => ({
-          id: `story-${idx + 1}`,
-          year: s.year || '',
-          title: s.title || '',
-          description: s.description || '',
-        }))
-      : baseContent.loveStory;
+  const cleanLoveStory = (order.loveStory || [])
+    .filter((s) => s.title?.trim() || s.description?.trim())
+    .map((s, idx) => ({
+      id: `story-${idx + 1}`,
+      year: (s.year || '').trim(),
+      title: (s.title || '').trim(),
+      description: (s.description || '').trim(),
+    }));
 
-  const coverPhoto = order.coverPhoto || order.galleryPhotos?.[0] || baseContent.coverPhoto;
-  const galleryPhotos =
-    order.galleryPhotos && order.galleryPhotos.length > 0
-      ? order.galleryPhotos
-      : baseContent.galleryPhotos;
+  const uploadedGallery = (order.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
+  const hasAnyUploadedPhoto = Boolean(
+    order.coverPhoto?.trim() ||
+      order.groomPhoto?.trim() ||
+      order.bridePhoto?.trim() ||
+      uploadedGallery.length > 0
+  );
+  // Treat explicit "Tanpa Foto" OR zero uploaded photos as photo-free so stock demo faces never leak to guests
+  const isPhotoFree = Boolean(order.hidePhotos) || !hasAnyUploadedPhoto;
+
+  const coverPhoto = isPhotoFree
+    ? ''
+    : order.coverPhoto?.trim() || uploadedGallery[0] || '';
+  const groomPhoto = isPhotoFree ? '' : order.groomPhoto?.trim() || '';
+  const bridePhoto = isPhotoFree ? '' : order.bridePhoto?.trim() || '';
+  const galleryPhotos = isPhotoFree ? [] : uploadedGallery;
+
+  const groomFather = (order.groomFather || '').trim();
+  const groomMother = (order.groomMother || '').trim();
+  const brideFather = (order.brideFather || '').trim();
+  const brideMother = (order.brideMother || '').trim();
+  const hasParents = Boolean(groomFather || groomMother || brideFather || brideMother);
+
+  const hasReception = Boolean(
+    order.receptionVenue?.trim() ||
+      order.receptionTime?.trim() ||
+      order.receptionDate?.trim() ||
+      order.receptionAddress?.trim()
+  );
+
+  const hasQuote = Boolean(order.openingQuote?.trim());
+  const sections = DEFAULT_INVITATION_SECTIONS.map((sec) => {
+    if (sec.id === 'parents' && !hasParents) return { ...sec, enabled: false };
+    if (sec.id === 'reception' && !hasReception) return { ...sec, enabled: false };
+    if (sec.id === 'love_story' && cleanLoveStory.length === 0) return { ...sec, enabled: false };
+    if (sec.id === 'gallery' && (isPhotoFree || galleryPhotos.length === 0)) {
+      return { ...sec, enabled: false };
+    }
+    if (sec.id === 'gift' && cleanGiftAccounts.length === 0) return { ...sec, enabled: false };
+    return sec;
+  });
 
   const newInv: InvitationDoc = {
     id: invId,
@@ -2545,36 +2622,43 @@ export async function adminCreateInvitationFromOrder(
     content: {
       ...baseContent,
       groomName: order.groomName,
-      groomFullName: order.groomFullName || baseContent.groomFullName,
-      groomFather: order.groomFather || baseContent.groomFather,
-      groomMother: order.groomMother || baseContent.groomMother,
-      groomInstagram: order.groomInstagram || '',
-      groomPhoto: order.groomPhoto || baseContent.groomPhoto,
+      groomFullName: order.groomFullName || order.groomName,
+      groomBio: '',
+      groomFather,
+      groomMother,
+      groomInstagram: (order.groomInstagram || '').trim(),
+      groomPhoto,
       brideName: order.brideName,
-      brideFullName: order.brideFullName || baseContent.brideFullName,
-      brideFather: order.brideFather || baseContent.brideFather,
-      brideMother: order.brideMother || baseContent.brideMother,
-      brideInstagram: order.brideInstagram || '',
-      bridePhoto: order.bridePhoto || baseContent.bridePhoto,
-      openingQuote: order.openingQuote || baseContent.openingQuote,
+      brideFullName: order.brideFullName || order.brideName,
+      brideBio: '',
+      brideFather,
+      brideMother,
+      brideInstagram: (order.brideInstagram || '').trim(),
+      bridePhoto,
+      openingQuote: hasQuote ? order.openingQuote!.trim() : '',
+      openingQuoteSource: '',
       weddingDateIso: order.weddingDateIso || baseContent.weddingDateIso,
       ceremonyDate: order.ceremonyDate || baseContent.ceremonyDate,
       ceremonyTime: order.ceremonyTime || baseContent.ceremonyTime,
       ceremonyVenue: order.ceremonyVenue || baseContent.ceremonyVenue,
       ceremonyAddress: order.ceremonyAddress || baseContent.ceremonyAddress,
-      receptionDate: order.receptionDate || order.ceremonyDate || baseContent.receptionDate,
-      receptionTime: order.receptionTime || order.ceremonyTime || baseContent.receptionTime,
-      receptionVenue: order.receptionVenue || order.ceremonyVenue || baseContent.receptionVenue,
-      receptionAddress: order.receptionAddress || order.ceremonyAddress || baseContent.receptionAddress,
-      mapsUrl: order.mapsUrl || baseContent.mapsUrl,
-      mapsQuery: order.ceremonyVenue || baseContent.mapsQuery,
+      receptionDate: hasReception ? order.receptionDate?.trim() || order.ceremonyDate : '',
+      receptionTime: hasReception ? order.receptionTime?.trim() || order.ceremonyTime : '',
+      receptionVenue: hasReception ? order.receptionVenue?.trim() || order.ceremonyVenue : '',
+      receptionAddress: hasReception ? order.receptionAddress?.trim() || order.ceremonyAddress : '',
+      mapsUrl: (order.mapsUrl || '').trim(),
+      mapsQuery: [order.ceremonyVenue, order.ceremonyAddress].filter(Boolean).join(', '),
+      hidePhotos: isPhotoFree,
       coverPhoto,
       galleryPhotos,
-      giftAccounts,
-      loveStory,
+      giftNote: cleanGiftAccounts.length > 0 ? baseContent.giftNote : '',
+      giftAccounts: cleanGiftAccounts,
+      loveStory: cleanLoveStory,
+      storyPhotoMode: isPhotoFree ? 'none' : undefined,
+      closingSignature: `${order.groomName} & ${order.brideName}`,
     },
     styleOverrides: {},
-    sections: DEFAULT_INVITATION_SECTIONS,
+    sections,
     music: {
       enabled: true,
       trackTitle: order.musicRequest || 'Clair de Lune (Piano Romance)',
@@ -2584,7 +2668,9 @@ export async function adminCreateInvitationFromOrder(
     seo: {
       metaTitle: `The Wedding of ${order.groomName} & ${order.brideName}`,
       metaDescription: `Undangan pernikahan ${order.groomName} & ${order.brideName} — ${order.ceremonyDate} di ${order.ceremonyVenue}.`,
-      ...(coverPhoto && /^https?:\/\//i.test(coverPhoto) ? { ogImage: coverPhoto } : {}),
+      ...(!isPhotoFree && coverPhoto && /^https?:\/\//i.test(coverPhoto)
+        ? { ogImage: coverPhoto }
+        : {}),
     },
     viewCount: 0,
     createdAt: serverTimestamp(),

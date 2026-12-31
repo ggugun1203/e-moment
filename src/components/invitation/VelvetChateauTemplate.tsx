@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { InvitationDoc, SectionType, TemplateConfig, WishDoc } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
-import { resolveCouplePortraits } from '../../lib/couplePortraits';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import { SafeImage } from './TemplateOrnaments';
 import { ScrollRevealItem } from './ScrollRevealItem';
 import { useInvitationShare } from './useInvitationShare';
@@ -229,8 +229,10 @@ export const VelvetChateauSplash: React.FC<
     ov.displayFont || template.typography.displayFont || '"Cinzel", Georgia, serif';
   const scriptFont = template.typography.accentFont || '"Italianno", "Allura", cursive';
   const bodyFont = ov.bodyFont || template.typography.bodyFont || '"Lora", Georgia, serif';
-  const heroPhoto =
-    c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+  const hidePhotos = Boolean(c.hidePhotos);
+  const heroPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
       ? c.coverPhoto
       : GENERATED_ASSETS.velvetChateauCover;
   const weddingDate = useMemo(
@@ -248,12 +250,14 @@ export const VelvetChateauSplash: React.FC<
       style={{ backgroundColor: wine, color: PALETTE.smokedCream, fontFamily: bodyFont }}
     >
       {/* Subtle velvet atmospheric backdrop */}
-      <SafeImage
-        src={heroPhoto}
-        alt=""
-        eager
-        className="absolute inset-0 w-full h-full object-cover object-center opacity-22 blur-[1px] scale-105"
-      />
+      {heroPhoto && (
+        <SafeImage
+          src={heroPhoto}
+          alt=""
+          eager
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-22 blur-[1px] scale-105"
+        />
+      )}
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
@@ -322,16 +326,37 @@ export const VelvetChateauSplash: React.FC<
             }}
           >
             <div
-              className="w-full h-full overflow-hidden border p-0.5"
+              className="w-full h-full overflow-hidden border p-0.5 flex items-center justify-center"
               style={{ borderRadius: '999px', borderColor: 'rgba(199,161,91,0.45)' }}
             >
-              <SafeImage
-                src={heroPhoto}
-                alt={`${c.groomName} & ${c.brideName}`}
-                eager
-                className="w-full h-full object-cover object-top"
-                style={{ borderRadius: '999px' }}
-              />
+              {heroPhoto ? (
+                <SafeImage
+                  src={heroPhoto}
+                  alt={`${c.groomName} & ${c.brideName}`}
+                  eager
+                  className="w-full h-full object-cover object-top"
+                  style={{ borderRadius: '999px' }}
+                />
+              ) : (
+                <div
+                  className="w-full h-full flex flex-col items-center justify-center gap-2 px-4"
+                  style={{
+                    borderRadius: '999px',
+                    background: 'radial-gradient(circle at 50% 42%, rgba(92,24,36,0.6) 0%, rgba(26,8,11,0.96) 100%)',
+                  }}
+                >
+                  <p className="text-[10px] tracking-[0.26em] uppercase" style={{ color: `${brass}B8` }}>
+                    {toRoman(weddingDate.getFullYear())}
+                  </p>
+                  <span
+                    className="text-4xl font-normal tracking-wider"
+                    style={{ fontFamily: displayFont, color: brass }}
+                  >
+                    {gInit} &amp; {bInit}
+                  </span>
+                  <BrassDiamondDivider color={brass} />
+                </div>
+              )}
             </div>
             <div className="absolute -bottom-6 left-1/2 -translate-x-1/2">
               <BrassWaxSeal g={gInit} b={bInit} displayFont={displayFont} />
@@ -419,61 +444,28 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
     [c.weddingDateIso, c.ceremonyDate]
   );
   const cd = useCountdown(weddingDate);
+  const hidePhotos = Boolean(c.hidePhotos);
   const portraits = useMemo(
     () => resolveCouplePortraits(c, { heroVariant: 'velvet-burgundy', isDark: true }),
     [c]
   );
-  const heroPhoto =
-    c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
+  const heroPhoto = hidePhotos
+    ? ''
+    : c.coverPhoto && c.coverPhoto !== GENERATED_ASSETS.weddingCoupleHero
       ? c.coverPhoto
       : GENERATED_ASSETS.velvetChateauCover;
   const gInit = (c.groomName || 'R').trim().charAt(0).toUpperCase();
   const bInit = (c.brideName || 'S').trim().charAt(0).toUpperCase();
 
   const gallery = useMemo(() => {
-    const userPhotos = (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
-    if (userPhotos.length >= 4) return userPhotos.slice(0, 8);
-    return Array.from(
-      new Set([
-        ...userPhotos,
-        GENERATED_ASSETS.velvetChateauCover,
-        GENERATED_ASSETS.weddingRingDetail,
-        GENERATED_ASSETS.luminaVenueFullbleed,
-        GENERATED_ASSETS.carouselCinemaNoir,
-        GENERATED_ASSETS.weddingCeremonyVenue,
-      ])
-    ).filter(Boolean);
-  }, [c.galleryPhotos]);
+    if (hidePhotos) return [];
+    return (c.galleryPhotos || []).filter((u) => Boolean(u && u.trim()));
+  }, [hidePhotos, c.galleryPhotos]);
 
-  const stories = useMemo(
-    () =>
-      c.loveStory && c.loveStory.length > 0
-        ? c.loveStory
-        : [
-            {
-              id: 'vc-1',
-              year: '2020',
-              title: 'Pertemuan Pertama',
-              description:
-                'Dalam sebuah jamuan malam hangat, percakapan sederhana berubah menjadi awal cerita yang tak pernah kami lupakan.',
-            },
-            {
-              id: 'vc-2',
-              year: '2023',
-              title: 'Komitmen Bersama',
-              description:
-                'Kami belajar menjaga janji, merawat kesetiaan, dan menata mimpi bersama dalam setiap langkah kehidupan.',
-            },
-            {
-              id: 'vc-3',
-              year: '2026',
-              title: 'Ikatan Suci',
-              description:
-                'Dengan restu keluarga besar, kami merayakan penyatuan dua hati dalam ikatan pernikahan yang diberkahi.',
-            },
-          ],
-    [c.loveStory]
-  );
+  const stories = useMemo(() => c.loveStory || [], [c.loveStory]);
+  const hasReception =
+    hasSection('reception') &&
+    Boolean(c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim());
 
   const { waShareUrl, qrDataUrl, copiedLink, copyInviteLink } = useInvitationShare(
     invitation.slug,
@@ -569,11 +561,17 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
 
   const groomIg = parseInstagram(c.groomInstagram);
   const brideIg = parseInstagram(c.brideInstagram);
-  const mapsUrl =
-    c.mapsUrl ||
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      c.mapsQuery || c.receptionVenue || c.ceremonyVenue || 'Jakarta'
-    )}`;
+  const rawMapsQuery =
+    c.mapsQuery?.trim() ||
+    c.receptionVenue?.trim() ||
+    c.ceremonyVenue?.trim() ||
+    c.ceremonyAddress?.trim() ||
+    '';
+  const mapsUrl = c.mapsUrl?.trim()
+    ? c.mapsUrl.trim()
+    : rawMapsQuery
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rawMapsQuery)}`
+      : '';
 
   return (
     <div
@@ -583,12 +581,14 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
     >
       {/* 1. CHÂTEAU HERO */}
       <section data-vc-sec="home" className="relative px-6 pt-12 pb-14 text-center overflow-hidden">
-        <SafeImage
-          src={heroPhoto}
-          alt={`${c.groomName} & ${c.brideName}`}
-          eager
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-28"
-        />
+        {heroPhoto && (
+          <SafeImage
+            src={heroPhoto}
+            alt={`${c.groomName} & ${c.brideName}`}
+            eager
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-28"
+          />
+        )}
         <div
           aria-hidden="true"
           className="absolute inset-0 pointer-events-none"
@@ -611,22 +611,21 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
             {c.groomName} <span style={{ color: brass }}>&amp;</span> {c.brideName}
           </h1>
           <BrassDiamondDivider color={brass} />
-          {hasSection('couple_intro') && (
+          {hasSection('couple_intro') && Boolean(c.openingQuote?.trim() || c.invitationHeadline?.trim()) && (
             <div className="space-y-2">
-              <p className="text-xs italic leading-relaxed" style={{ color: PALETTE.muted }}>
-                “
-                {c.openingQuote ||
-                  'Cinta sejati bukan hanya tentang saling memandang, melainkan melihat bersama ke arah yang sama.'}
-                ”
-              </p>
-              {c.openingQuoteSource && (
-                <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
-                  — {c.openingQuoteSource}
+              {c.openingQuote?.trim() && (
+                <p className="text-xs italic leading-relaxed" style={{ color: PALETTE.muted }}>
+                  “{c.openingQuote.trim()}”
                 </p>
               )}
-              {c.invitationHeadline && (
+              {c.openingQuoteSource?.trim() && (
+                <p className="text-[10px] tracking-[0.22em] uppercase" style={{ color: brass }}>
+                  — {c.openingQuoteSource.trim()}
+                </p>
+              )}
+              {c.invitationHeadline?.trim() && (
                 <p className="text-xs leading-relaxed pt-1" style={{ color: `${cream}CC` }}>
-                  {c.invitationHeadline}
+                  {c.invitationHeadline.trim()}
                 </p>
               )}
             </div>
@@ -680,11 +679,11 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
                 key: 'groom',
                 label: 'Mempelai Pria',
                 photo: portraits.groomPhoto,
+                initial: gInit,
                 name: c.groomFullName || c.groomName,
-                parents:
-                  hasSection('parents') && (c.groomFather || c.groomMother)
-                    ? `Putra dari Bpk. ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`
-                    : '',
+                parents: hasSection('parents')
+                  ? formatParentLine('Putra', c.groomFather, c.groomMother)
+                  : '',
                 bio: c.groomBio,
                 ig: groomIg,
                 reveal: 'reveal-item reveal-child-left',
@@ -693,32 +692,43 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
                 key: 'bride',
                 label: 'Mempelai Wanita',
                 photo: portraits.bridePhoto,
+                initial: bInit,
                 name: c.brideFullName || c.brideName,
-                parents:
-                  hasSection('parents') && (c.brideFather || c.brideMother)
-                    ? `Putri dari Bpk. ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`
-                    : '',
+                parents: hasSection('parents')
+                  ? formatParentLine('Putri', c.brideFather, c.brideMother)
+                  : '',
                 bio: c.brideBio,
                 ig: brideIg,
                 reveal: 'reveal-item reveal-child-right',
               },
             ].map((p) => (
               <ScrollRevealItem key={p.key} baseClass={p.reveal} batchStepMs={280} className="text-center space-y-3">
-                <div
-                  className="mx-auto w-44 aspect-[3/4] p-1.5 border"
-                  style={{
-                    borderRadius: '999px',
-                    borderColor: brass,
-                    backgroundColor: plumDark,
-                  }}
-                >
-                  <SafeImage
-                    src={p.photo}
-                    alt={p.name}
-                    className="w-full h-full object-cover object-top"
-                    style={{ borderRadius: '999px' }}
-                  />
-                </div>
+                {p.photo?.trim() ? (
+                  <div
+                    className="mx-auto w-44 aspect-[3/4] p-1.5 border"
+                    style={{
+                      borderRadius: '999px',
+                      borderColor: brass,
+                      backgroundColor: plumDark,
+                    }}
+                  >
+                    <SafeImage
+                      src={p.photo}
+                      alt={p.name}
+                      className="w-full h-full object-cover object-top"
+                      style={{ borderRadius: '999px' }}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="mx-auto w-24 h-24 rounded-full border flex items-center justify-center"
+                    style={{ borderColor: brass, backgroundColor: plumDark }}
+                  >
+                    <span className="text-3xl font-normal" style={{ fontFamily: displayFont, color: brass }}>
+                      {p.initial}
+                    </span>
+                  </div>
+                )}
                 <p className="text-[10px] tracking-[0.24em] uppercase" style={{ color: brass }}>
                   {p.label}
                 </p>
@@ -754,7 +764,7 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
       )}
 
       {/* 3. SMOKED CREAM ROMAN-NUMERAL LOVE STORY BAND */}
-      {hasSection('love_story') && (
+      {hasSection('love_story') && stories.length > 0 && (
         <section
           data-vc-sec="story"
           className="px-6 py-14 my-4"
@@ -802,7 +812,7 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
       )}
 
       {/* 4. FORMAL GALA INVITATION CARDS */}
-      {(hasSection('ceremony') || hasSection('reception')) && (
+      {(hasSection('ceremony') || hasReception) && (
         <section data-vc-sec="events" className="px-6 py-12 space-y-6">
           <ScrollRevealItem className="text-center space-y-1">
             <p className="text-[10px] tracking-[0.3em] uppercase" style={{ color: brass }}>
@@ -814,7 +824,7 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
             <BrassDiamondDivider color={brass} />
           </ScrollRevealItem>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg mx-auto">
+          <div className={`grid grid-cols-1 ${hasReception ? 'sm:grid-cols-2' : ''} gap-4 max-w-lg mx-auto`}>
             {hasSection('ceremony') && (
               <ScrollRevealItem
                 baseClass="reveal-item reveal-child-left"
@@ -828,16 +838,20 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
                 <h3 className="text-base" style={{ fontFamily: displayFont, color: cream }}>
                   {formatLongDateId(c.ceremonyDate)}
                 </h3>
-                <p className="text-xs tabular-nums" style={{ color: brass }}>
-                  {c.ceremonyTime || '08.00 – 10.00 WIB'}
-                </p>
-                <p className="text-xs leading-relaxed pt-1" style={{ color: PALETTE.muted }}>
-                  <strong className="block text-[#F2E7DC] font-medium">{c.ceremonyVenue || 'Lokasi Akad'}</strong>
-                  {c.ceremonyAddress || ''}
-                </p>
+                {c.ceremonyTime && (
+                  <p className="text-xs tabular-nums" style={{ color: brass }}>
+                    {c.ceremonyTime}
+                  </p>
+                )}
+                {(c.ceremonyVenue || c.ceremonyAddress) && (
+                  <p className="text-xs leading-relaxed pt-1" style={{ color: PALETTE.muted }}>
+                    {c.ceremonyVenue && <strong className="block text-[#F2E7DC] font-medium">{c.ceremonyVenue}</strong>}
+                    {c.ceremonyAddress || ''}
+                  </p>
+                )}
               </ScrollRevealItem>
             )}
-            {hasSection('reception') && (
+            {hasReception && (
               <ScrollRevealItem
                 baseClass="reveal-item reveal-child-right"
                 batchStepMs={240}
@@ -850,15 +864,19 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
                 <h3 className="text-base" style={{ fontFamily: displayFont, color: cream }}>
                   {formatLongDateId(c.receptionDate || c.ceremonyDate)}
                 </h3>
-                <p className="text-xs tabular-nums" style={{ color: brass }}>
-                  {c.receptionTime || '18.30 – 21.30 WIB'}
-                </p>
-                <p className="text-xs leading-relaxed pt-1" style={{ color: PALETTE.muted }}>
-                  <strong className="block text-[#F2E7DC] font-medium">
-                    {c.receptionVenue || c.ceremonyVenue || 'Grand Ballroom'}
-                  </strong>
-                  {c.receptionAddress || c.ceremonyAddress || ''}
-                </p>
+                {c.receptionTime && (
+                  <p className="text-xs tabular-nums" style={{ color: brass }}>
+                    {c.receptionTime}
+                  </p>
+                )}
+                {(c.receptionVenue || c.ceremonyVenue || c.receptionAddress || c.ceremonyAddress) && (
+                  <p className="text-xs leading-relaxed pt-1" style={{ color: PALETTE.muted }}>
+                    <strong className="block text-[#F2E7DC] font-medium">
+                      {c.receptionVenue || c.ceremonyVenue}
+                    </strong>
+                    {c.receptionAddress || c.ceremonyAddress || ''}
+                  </p>
+                )}
               </ScrollRevealItem>
             )}
           </div>
@@ -879,23 +897,25 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
               <Calendar className="w-3.5 h-3.5" />
               <span>Simpan Tanggal</span>
             </a>
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[42px] px-5 py-2 text-xs font-medium inline-flex items-center gap-2 transition-opacity hover:opacity-90"
-              style={{ backgroundColor: brass, color: wine }}
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>Peta Lokasi</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+            {mapsUrl && (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[42px] px-5 py-2 text-xs font-medium inline-flex items-center gap-2 transition-opacity hover:opacity-90"
+                style={{ backgroundColor: brass, color: wine }}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Peta Lokasi</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </ScrollRevealItem>
         </section>
       )}
 
       {/* 5. HORIZONTAL FILMSTRIP GALLERY */}
-      {hasSection('gallery') && (
+      {hasSection('gallery') && gallery.length > 0 && (
         <section data-vc-sec="gallery" className="py-12 space-y-5">
           <ScrollRevealItem className="px-6 text-center space-y-1">
             <p className="text-[10px] tracking-[0.3em] uppercase" style={{ color: brass }}>
@@ -1197,9 +1217,11 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
       {hasSection('closing') && (
         <section className="px-6 pt-10 pb-8 text-center space-y-3">
           <BrassDiamondDivider color={brass} />
-          <p className="text-xs italic max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
-            {c.closingMessage || 'Terima kasih atas doa restu dan kehadiran Bapak/Ibu/Saudara/i.'}
-          </p>
+          {c.closingMessage?.trim() && (
+            <p className="text-xs italic max-w-sm mx-auto leading-relaxed" style={{ color: PALETTE.muted }}>
+              {c.closingMessage}
+            </p>
+          )}
           <p className="text-5xl leading-none" style={{ fontFamily: scriptFont, color: brass }}>
             {c.closingSignature || `${c.groomName} & ${c.brideName}`}
           </p>
@@ -1261,12 +1283,14 @@ export const VelvetChateauExperience: React.FC<VelvetChateauProps> = ({
           style={{ backgroundColor: 'rgba(26,8,11,0.92)', borderColor: PALETTE.brassSoft }}
         >
           {[
-            { id: 'home', icon: Home, label: 'Beranda' },
-            { id: 'couple', icon: Heart, label: 'Mempelai' },
-            { id: 'story', icon: Calendar, label: 'Kisah' },
-            { id: 'gallery', icon: ImageIcon, label: 'Galeri' },
-            { id: 'rsvp', icon: MessageCircle, label: 'RSVP' },
-          ].map((item) => {
+            { id: 'home', icon: Home, label: 'Beranda', show: true },
+            { id: 'couple', icon: Heart, label: 'Mempelai', show: hasSection('profiles') },
+            { id: 'story', icon: Calendar, label: 'Kisah', show: hasSection('love_story') && stories.length > 0 },
+            { id: 'gallery', icon: ImageIcon, label: 'Galeri', show: hasSection('gallery') && gallery.length > 0 },
+            { id: 'rsvp', icon: MessageCircle, label: 'RSVP', show: hasSection('rsvp') || hasSection('guestbook') },
+          ]
+            .filter((item) => item.show)
+            .map((item) => {
             const Icon = item.icon;
             const active = activeSec === item.id;
             return (

@@ -577,49 +577,74 @@ export const AdminOrderSubmissionsModule: React.FC<AdminOrderSubmissionsModulePr
 
                 {/* Uploaded Photos */}
                 <div className="rounded-xl border border-[#EAE1D3] p-3.5 space-y-2.5">
-                  <p className="font-bold text-[#8E652B] flex items-center gap-1.5">
-                    <ImageIcon className="w-3.5 h-3.5" /> Foto Undangan
-                  </p>
-                  <div className="flex flex-wrap gap-2.5">
-                    {[
-                      { label: 'Sampul', url: selectedOrder.coverPhoto },
-                      { label: 'Pria', url: selectedOrder.groomPhoto },
-                      { label: 'Wanita', url: selectedOrder.bridePhoto },
-                      ...(selectedOrder.galleryPhotos || []).map((u, idx) => ({
-                        label: `Galeri ${idx + 1}`,
-                        url: u,
-                      })),
-                    ]
-                      .filter((p) => Boolean(p.url))
-                      .map((p, i) => (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold text-[#8E652B] flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5" /> Foto Undangan
+                    </p>
+                    {selectedOrder.hidePhotos && (
+                      <span className="px-2 py-0.5 rounded-md bg-stone-100 border border-stone-300 text-stone-700 text-[10px] font-bold">
+                        Mode Tanpa Foto (Monogram)
+                      </span>
+                    )}
+                  </div>
+                  {selectedOrder.hidePhotos ? (
+                    <p className="text-[11px] text-[#665C52]">
+                      Pembeli memilih opsi <strong>Undangan Tanpa Foto</strong>. Proyek undangan yang dibuat otomatis mengaktifkan mode tipografi &amp; menonaktifkan galeri.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap gap-2.5">
+                        {[
+                          { label: 'Sampul', url: selectedOrder.coverPhoto },
+                          { label: 'Pria', url: selectedOrder.groomPhoto },
+                          { label: 'Wanita', url: selectedOrder.bridePhoto },
+                          ...(selectedOrder.galleryPhotos || []).map((u, idx) => ({
+                            label: `Galeri ${idx + 1}`,
+                            url: u,
+                          })),
+                        ]
+                          .filter((p) => Boolean(p.url))
+                          .map((p, i) => (
+                            <a
+                              key={`${p.url}-${i}`}
+                              href={p.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group relative block"
+                              title={`Buka ${p.label}`}
+                            >
+                              <img
+                                src={p.url}
+                                alt={p.label}
+                                className="w-20 h-24 rounded-lg object-cover border border-[#DFD3C1]"
+                              />
+                              <span className="absolute bottom-1 left-1 right-1 bg-black/65 text-white text-[9px] text-center rounded py-0.5">
+                                {p.label}
+                              </span>
+                            </a>
+                          ))}
+                      </div>
+                      {!selectedOrder.coverPhoto &&
+                        !selectedOrder.groomPhoto &&
+                        !selectedOrder.bridePhoto &&
+                        (!selectedOrder.galleryPhotos || selectedOrder.galleryPhotos.length === 0) && (
+                          <p className="text-[11px] text-[#756B61]">
+                            {selectedOrder.photoDriveLink
+                              ? 'Foto dilampirkan lewat Google Drive. Proyek dibuat dalam Mode Tanpa Foto sementara sampai Anda mengunggahnya di Editor.'
+                              : 'Pembeli belum mengunggah foto. Proyek otomatis memakai Mode Tanpa Foto (tanpa foto stok orang lain).'}
+                          </p>
+                        )}
+                      {selectedOrder.photoDriveLink && (
                         <a
-                          key={`${p.url}-${i}`}
-                          href={p.url}
+                          href={selectedOrder.photoDriveLink}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="group relative block"
-                          title={`Buka ${p.label}`}
+                          className="inline-flex items-center gap-1 text-[#9E7339] font-semibold underline"
                         >
-                          <img
-                            src={p.url}
-                            alt={p.label}
-                            className="w-20 h-24 rounded-lg object-cover border border-[#DFD3C1]"
-                          />
-                          <span className="absolute bottom-1 left-1 right-1 bg-black/65 text-white text-[9px] text-center rounded py-0.5">
-                            {p.label}
-                          </span>
+                          Buka Folder Foto Google Drive <ExternalLink className="w-3 h-3" />
                         </a>
-                      ))}
-                  </div>
-                  {selectedOrder.photoDriveLink && (
-                    <a
-                      href={selectedOrder.photoDriveLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#9E7339] font-semibold underline"
-                    >
-                      Buka Folder Foto Google Drive <ExternalLink className="w-3 h-3" />
-                    </a>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

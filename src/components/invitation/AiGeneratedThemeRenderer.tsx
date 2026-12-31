@@ -33,6 +33,7 @@ import {
   WishDoc,
 } from '../../types';
 import { GENERATED_ASSETS } from '../../lib/assets';
+import { formatParentLine, resolveCouplePortraits } from '../../lib/couplePortraits';
 import {
   BotanicalHeaderCrown,
   CornerOrnament,
@@ -135,8 +136,10 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
 
   const kickers = customTheme.sectionKickers;
   const cardRadius = customTheme.cardRadius || '18px';
+  const hidePhotos = Boolean(c.hidePhotos);
 
   const slides = useMemo(() => {
+    if (hidePhotos) return [];
     const rawList = ov.freshAiMode
       ? [ov.backgroundImage, c.coverPhoto, ...(c.galleryPhotos || [])]
       : [
@@ -146,7 +149,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
           GENERATED_ASSETS.weddingCoupleHero,
         ];
     return Array.from(new Set(rawList.filter((u): u is string => Boolean(u && u.trim())))).slice(0, 6);
-  }, [ov.freshAiMode, ov.backgroundImage, c.coverPhoto, c.galleryPhotos]);
+  }, [hidePhotos, ov.freshAiMode, ov.backgroundImage, c.coverPhoto, c.galleryPhotos]);
 
   const [slideIdx, setSlideIdx] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
@@ -508,6 +511,10 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
   const splashViewportClass = mode === 'public' ? 'min-h-[100dvh]' : 'min-h-full';
   const heroViewportClass = mode === 'public' ? 'min-h-[100dvh]' : 'min-h-[540px]';
 
+  const splashEventMeta = [c.ceremonyDate ? formatDateId(c.ceremonyDate) : '', c.ceremonyVenue?.trim()]
+    .filter(Boolean)
+    .join(' · ');
+
   // ==================== 1. SPLASH COVER (BESPOKE AI COMPOSITION) ====================
   if (!isOpened && splashEnabled) {
     const isArchFrame =
@@ -517,6 +524,14 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
     const isEditorial =
       customTheme.heroComposition === 'carousel-editorial-cover' ||
       customTheme.heroComposition === 'split-editorial-cover';
+    const splashCenterPhoto = hidePhotos
+      ? ''
+      : customTheme.usesPhotoCarousel
+        ? slides[slideIdx] || c.coverPhoto || ''
+        : c.coverPhoto || ov.backgroundImage || '';
+    const hasSplashBgPhoto =
+      !hidePhotos &&
+      (customTheme.usesPhotoCarousel ? slides.length > 0 : Boolean(ov.backgroundImage || c.coverPhoto));
 
     return (
       <div
@@ -524,7 +539,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         style={{ backgroundColor: bg, color: text, fontFamily: bodyFont }}
       >
         {/* Background Media Layer */}
-        {customTheme.usesPhotoCarousel ? (
+        {!hidePhotos && customTheme.usesPhotoCarousel && slides.length > 0 ? (
           <>
             {slides.map((src, i) => (
               <img
@@ -549,6 +564,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             />
           </>
         ) : (
+          !hidePhotos &&
           (ov.backgroundImage || c.coverPhoto) && (
             <>
               <SafeImage
@@ -582,7 +598,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {customTheme.usesPhotoCarousel && slides.length > 1 && (
+            {customTheme.usesPhotoCarousel && !hidePhotos && slides.length > 1 && (
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -623,7 +639,11 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
 
         {/* Center Composition (Differs genuinely by heroComposition!) */}
         <div className="relative z-30 my-auto py-4 flex flex-col items-center">
-          {isArchFrame ? (
+          {!splashCenterPhoto ? (
+            <div className="py-2 em-splash-zoom em-sd-2">
+              <MonogramWreathCrest initials={coupleMonogram} color={primary} displayFont={displayFont} compact />
+            </div>
+          ) : isArchFrame ? (
             <div
               className="w-52 sm:w-60 aspect-[3/4] p-1.5 border shadow-2xl overflow-hidden em-splash-clip em-sd-2"
               style={{
@@ -637,11 +657,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                 style={{ borderRadius: '150px 150px 14px 14px' }}
               >
                 <SafeImage
-                  src={
-                    customTheme.usesPhotoCarousel
-                      ? slides[slideIdx] || c.coverPhoto
-                      : c.coverPhoto || ov.backgroundImage || ''
-                  }
+                  src={splashCenterPhoto}
                   alt={`${c.groomName} & ${c.brideName}`}
                   eager
                   className="w-full h-full object-cover object-top transition-all duration-700"
@@ -655,11 +671,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                 style={{ borderColor: primary }}
               >
                 <SafeImage
-                  src={
-                    customTheme.usesPhotoCarousel
-                      ? slides[slideIdx] || c.coverPhoto
-                      : c.coverPhoto || ov.backgroundImage || ''
-                  }
+                  src={splashCenterPhoto}
                   alt={`${c.groomName} & ${c.brideName}`}
                   eager
                   className="w-full h-full object-cover object-top"
@@ -680,11 +692,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             >
               <div className="aspect-[4/5] overflow-hidden" style={{ borderRadius: '12px' }}>
                 <SafeImage
-                  src={
-                    customTheme.usesPhotoCarousel
-                      ? slides[slideIdx] || c.coverPhoto
-                      : c.coverPhoto || ov.backgroundImage || ''
-                  }
+                  src={splashCenterPhoto}
                   alt={`${c.groomName} & ${c.brideName}`}
                   eager
                   className="w-full h-full object-cover object-top transition-all duration-700"
@@ -703,7 +711,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             >
               <div className="w-full h-full overflow-hidden relative" style={{ borderRadius: '12px' }}>
                 <SafeImage
-                  src={slides[slideIdx] || c.coverPhoto}
+                  src={splashCenterPhoto}
                   alt={`${c.groomName} & ${c.brideName}`}
                   eager
                   className="w-full h-full object-cover object-top transition-all duration-700"
@@ -717,7 +725,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
           )}
 
           {/* Interactive Slide Thumbnails strip when Carousel enabled */}
-          {customTheme.usesPhotoCarousel && slides.length > 1 && (
+          {customTheme.usesPhotoCarousel && !hidePhotos && slides.length > 1 && (
             <div className="flex items-center justify-center gap-1.5 mt-4 em-splash-up em-sd-3">
               {slides.map((src, i) => (
                 <button
@@ -751,30 +759,41 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             className="text-4xl sm:text-5xl font-semibold leading-[1.04] em-splash-up em-sd-4"
             style={{
               fontFamily: displayFont,
-              color: customTheme.usesPhotoCarousel ? '#FAF6EE' : isDark ? '#FAF6EE' : primary,
+              color: hasSplashBgPhoto && customTheme.usesPhotoCarousel ? '#FAF6EE' : isDark ? '#FAF6EE' : primary,
             }}
           >
             {c.groomName} <span className="italic font-normal" style={{ color: primary }}>&amp;</span>{' '}
             {c.brideName}
           </h1>
-          <p className="text-xs em-splash-up em-sd-5" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}>
-            {formatDateId(c.ceremonyDate)} · {c.ceremonyVenue}
-          </p>
+          {splashEventMeta && (
+            <p
+              className="text-xs em-splash-up em-sd-5"
+              style={{ color: hasSplashBgPhoto && customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}
+            >
+              {splashEventMeta}
+            </p>
+          )}
 
           <div
             className="py-2.5 px-4 border backdrop-blur-md em-splash-tilt em-sd-6"
             style={{
               borderColor: `${primary}55`,
-              backgroundColor: customTheme.usesPhotoCarousel || isDark ? 'rgba(14,12,10,0.64)' : 'rgba(255,253,249,0.84)',
+              backgroundColor:
+                (hasSplashBgPhoto && customTheme.usesPhotoCarousel) || isDark
+                  ? 'rgba(14,12,10,0.64)'
+                  : 'rgba(255,253,249,0.84)',
               borderRadius: cardRadius,
             }}
           >
-            <p className="text-[10px]" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.7)' : mutedText }}>
+            <p
+              className="text-[10px]"
+              style={{ color: hasSplashBgPhoto && customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.7)' : mutedText }}
+            >
               Kepada Yth. Bapak/Ibu/Saudara/i
             </p>
             <p
               className="text-sm font-semibold mt-0.5 truncate"
-              style={{ color: customTheme.usesPhotoCarousel ? '#FFFFFF' : text }}
+              style={{ color: hasSplashBgPhoto && customTheme.usesPhotoCarousel ? '#FFFFFF' : text }}
             >
               {guestName || 'Tamu Undangan Tercinta'}
             </p>
@@ -799,35 +818,45 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
   }
 
   // ==================== 2. FULL BESPOKE INVITATION EXPERIENCE ====================
+  const portraits = resolveCouplePortraits(c, {
+    isDark,
+    profileStyle: customTheme.profileStyle,
+  });
+
   const people = [
     {
       role: 'Mempelai Pria',
       short: c.groomName,
       full: c.groomFullName || c.groomName,
-      parents: `Putra dari Bpk. ${c.groomFather || '-'} & Ibu ${c.groomMother || '-'}`,
+      parents: formatParentLine('Putra', c.groomFather, c.groomMother),
       bio: c.groomBio,
       ig: parseIg(c.groomInstagram),
-      photo: c.groomPhoto?.trim() || GENERATED_ASSETS.avatarGroom,
+      photo: portraits.groomPhoto,
+      initial: (c.groomName || 'G')[0].toUpperCase(),
     },
     {
       role: 'Mempelai Wanita',
       short: c.brideName,
       full: c.brideFullName || c.brideName,
-      parents: `Putri dari Bpk. ${c.brideFather || '-'} & Ibu ${c.brideMother || '-'}`,
+      parents: formatParentLine('Putri', c.brideFather, c.brideMother),
       bio: c.brideBio,
       ig: parseIg(c.brideInstagram),
-      photo: c.bridePhoto?.trim() || GENERATED_ASSETS.avatarBride,
+      photo: portraits.bridePhoto,
+      initial: (c.brideName || 'B')[0].toUpperCase(),
     },
   ];
 
-  const storyItems =
-    c.loveStory && c.loveStory.length > 0
-      ? c.loveStory
-      : [
-          { id: 's1', year: '2021', title: 'Awal Pertemuan', description: 'Pertemuan hangat yang menumbuhkan cerita indah di antara kami.' },
-          { id: 's2', year: '2023', title: 'Komitmen Bersama', description: 'Saling melangkah beriringan menuju masa depan penuh harapan.' },
-          { id: 's3', year: '2025', title: 'Hari Bahagia', description: 'Dengan restu keluarga tercinta, kami mengikat janji suci.' },
-        ];
+  const storyItems = (c.loveStory || []).filter(
+    (item) => item && (item.title?.trim() || item.description?.trim())
+  );
+
+  const hasReception =
+    hasSection('reception') &&
+    Boolean(c.receptionVenue?.trim() || c.receptionTime?.trim() || c.receptionDate?.trim());
+
+  const hasHeroBgPhoto =
+    !hidePhotos &&
+    (customTheme.usesPhotoCarousel ? slides.length > 0 : Boolean(ov.backgroundImage || c.coverPhoto));
 
   const navTargets = [
     { id: 'splash' as SectionType, label: 'Sampul', icon: Home },
@@ -836,7 +865,13 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
     { id: 'love_story' as SectionType, label: 'Kisah', icon: BookOpen },
     { id: 'gallery' as SectionType, label: 'Galeri', icon: ImageIcon },
     { id: 'rsvp' as SectionType, label: 'RSVP', icon: MessageCircle },
-  ].filter((n) => n.id === 'splash' || hasSection(n.id));
+  ].filter((n) => {
+    if (n.id === 'splash') return true;
+    if (n.id === 'love_story') return hasSection('love_story') && storyItems.length > 0;
+    if (n.id === 'gallery') return hasSection('gallery') && slides.length > 0;
+    if (n.id === 'ceremony') return hasSection('ceremony') || hasReception;
+    return hasSection(n.id);
+  });
 
   return (
     <div
@@ -852,7 +887,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
           data-ai-sec="splash"
           className={`relative w-full ${heroViewportClass} flex flex-col justify-between px-6 py-9 overflow-hidden`}
         >
-          {customTheme.usesPhotoCarousel ? (
+          {!hidePhotos && customTheme.usesPhotoCarousel && slides.length > 0 ? (
             <>
               {slides.map((src, i) => (
                 <img
@@ -875,6 +910,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
               />
             </>
           ) : (
+            !hidePhotos &&
             (ov.backgroundImage || c.coverPhoto) && (
               <>
                 <SafeImage
@@ -900,7 +936,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             <span className="text-[10px] tracking-[0.22em] uppercase" style={{ color: primary }}>
               {kickers.heroKicker}
             </span>
-            {customTheme.usesPhotoCarousel && (
+            {customTheme.usesPhotoCarousel && !hidePhotos && slides.length > 1 && (
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -920,7 +956,11 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
 
           <div className="relative z-20 mt-auto pt-8 text-center space-y-3">
             <div className="em-splash-zoom em-sd-2">
-              <BotanicalHeaderCrown motif={ornament} color={primary} />
+              {hidePhotos ? (
+                <MonogramWreathCrest initials={coupleMonogram} color={primary} displayFont={displayFont} compact />
+              ) : (
+                <BotanicalHeaderCrown motif={ornament} color={primary} />
+              )}
             </div>
             <p className="text-[11px] tracking-[0.22em] uppercase em-splash-down em-sd-3" style={{ color: primary }}>
               {c.coverTagline || 'The Wedding Of'}
@@ -929,18 +969,23 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
               className="text-4xl sm:text-5xl font-semibold leading-tight em-splash-up em-sd-4"
               style={{
                 fontFamily: displayFont,
-                color: customTheme.usesPhotoCarousel ? '#FAF6EE' : isDark ? '#FAF6EE' : primary,
+                color: hasHeroBgPhoto && customTheme.usesPhotoCarousel ? '#FAF6EE' : isDark ? '#FAF6EE' : primary,
               }}
             >
               {c.groomName} <span className="italic font-normal" style={{ color: primary }}>&amp;</span>{' '}
               {c.brideName}
             </h1>
-            <p className="text-xs em-splash-up em-sd-5" style={{ color: customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}>
-              {formatDateId(c.ceremonyDate)} · {c.ceremonyVenue}
-            </p>
+            {splashEventMeta && (
+              <p
+                className="text-xs em-splash-up em-sd-5"
+                style={{ color: hasHeroBgPhoto && customTheme.usesPhotoCarousel ? 'rgba(255,255,255,0.84)' : mutedText }}
+              >
+                {splashEventMeta}
+              </p>
+            )}
 
             {/* Interactive Photo Carousel Controller Strip */}
-            {customTheme.usesPhotoCarousel && slides.length > 1 && (
+            {customTheme.usesPhotoCarousel && !hidePhotos && slides.length > 1 && (
               <div className="pt-2 flex items-center justify-center gap-2 overflow-x-auto no-scrollbar em-splash-up em-sd-6">
                 <button
                   type="button"
@@ -980,7 +1025,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         </header>
 
         {/* OPENING QUOTE */}
-        {hasSection('couple_intro') && (
+        {hasSection('couple_intro') && Boolean(c.openingQuote?.trim() || c.invitationHeadline?.trim()) && (
           <section data-ai-sec="couple_intro" className="px-6 py-10 text-center space-y-4">
             <p
               data-em-reveal=""
@@ -996,18 +1041,26 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             >
               <CornerOrnament motif={ornament} color={primary} position="top-left" subtle />
               <CornerOrnament motif={ornament} color={primary} position="bottom-right" subtle />
-              <p className="text-sm italic leading-relaxed" style={{ fontFamily: displayFont }}>
-                &ldquo;{c.openingQuote}&rdquo;
-              </p>
-              {c.openingQuoteSource && (
-                <p className="text-xs font-medium mt-2.5" style={{ color: primary }}>
-                  — {c.openingQuoteSource}
+              {c.openingQuote?.trim() && (
+                <>
+                  <p className="text-sm italic leading-relaxed" style={{ fontFamily: displayFont }}>
+                    &ldquo;{c.openingQuote}&rdquo;
+                  </p>
+                  {c.openingQuoteSource?.trim() && (
+                    <p className="text-xs font-medium mt-2.5" style={{ color: primary }}>
+                      — {c.openingQuoteSource}
+                    </p>
+                  )}
+                </>
+              )}
+              {c.openingQuote?.trim() && c.invitationHeadline?.trim() && (
+                <SectionDivider style={template.decorations.dividerStyle} color={primary} />
+              )}
+              {c.invitationHeadline?.trim() && (
+                <p className="text-xs leading-relaxed" style={{ color: mutedText }}>
+                  {c.invitationHeadline}
                 </p>
               )}
-              <SectionDivider style={template.decorations.dividerStyle} color={primary} />
-              <p className="text-xs leading-relaxed" style={{ color: mutedText }}>
-                {c.invitationHeadline}
-              </p>
             </div>
           </section>
         )}
@@ -1041,17 +1094,32 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                     className={`flex items-stretch gap-4 p-4 ${idx === 1 ? 'flex-row-reverse text-right em-from-right' : 'text-left em-from-left'} em-delay-${idx + 1}`}
                     style={getCardStyle()}
                   >
-                    <div
-                      data-em-reveal=""
-                      className="w-28 aspect-[3/4] shrink-0 overflow-hidden border em-from-clip em-delay-2"
-                      style={{ borderColor: primary, borderRadius: '8px' }}
-                    >
-                      <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top" />
-                    </div>
+                    {p.photo ? (
+                      <div
+                        data-em-reveal=""
+                        className="w-28 aspect-[3/4] shrink-0 overflow-hidden border em-from-clip em-delay-2"
+                        style={{ borderColor: primary, borderRadius: '8px' }}
+                      >
+                        <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top" />
+                      </div>
+                    ) : (
+                      <div
+                        className="w-20 h-24 shrink-0 flex items-center justify-center border"
+                        style={{
+                          borderColor: `${primary}66`,
+                          borderRadius: '8px',
+                          backgroundColor: `${primary}14`,
+                          color: primary,
+                          fontFamily: displayFont,
+                        }}
+                      >
+                        <span className="text-3xl font-semibold">{p.initial}</span>
+                      </div>
+                    )}
                     <div className="flex-1 flex flex-col justify-center min-w-0">
                       <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: primary }}>{p.role}</p>
                       <h3 className="text-2xl font-semibold mt-1" style={{ fontFamily: displayFont }}>{p.full}</h3>
-                      <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>
+                      {p.parents && <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>}
                       {p.bio && <p className="text-xs mt-1.5 leading-relaxed" style={{ color: mutedText }}>{p.bio}</p>}
                       {p.ig && (
                         <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-2 text-[11px]" style={{ color: primary }}>
@@ -1066,23 +1134,34 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
               <div className="space-y-6">
                 {people.map((p, idx) => (
                   <div key={p.role} className="relative max-w-sm mx-auto">
-                    <div data-em-reveal="" className={`relative mx-2 ${idx === 0 ? 'em-from-clip' : 'em-from-zoom'} em-delay-1`}>
-                      <div
-                        className={`absolute inset-0 border pointer-events-none ${idx === 0 ? 'translate-x-2 translate-y-2' : '-translate-x-2 translate-y-2'}`}
-                        style={{ borderColor: primary, borderRadius: '14px' }}
-                      />
-                      <div className="relative aspect-[4/3] overflow-hidden border" style={{ borderColor: border, borderRadius: '14px' }}>
-                        <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top" />
+                    {p.photo && (
+                      <div data-em-reveal="" className={`relative mx-2 ${idx === 0 ? 'em-from-clip' : 'em-from-zoom'} em-delay-1`}>
+                        <div
+                          className={`absolute inset-0 border pointer-events-none ${idx === 0 ? 'translate-x-2 translate-y-2' : '-translate-x-2 translate-y-2'}`}
+                          style={{ borderColor: primary, borderRadius: '14px' }}
+                        />
+                        <div className="relative aspect-[4/3] overflow-hidden border" style={{ borderColor: border, borderRadius: '14px' }}>
+                          <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top" />
+                        </div>
                       </div>
-                    </div>
+                    )}
                     <div
                       data-em-reveal=""
-                      className={`relative z-10 -mt-6 mx-4 p-4 text-center shadow-lg ${idx === 0 ? 'em-from-left' : 'em-from-right'} em-delay-2`}
+                      className={`relative z-10 ${p.photo ? '-mt-6 mx-4' : 'mx-0'} p-4 text-center shadow-lg ${idx === 0 ? 'em-from-left' : 'em-from-right'} em-delay-2`}
                       style={getCardStyle()}
                     >
+                      {!p.photo && (
+                        <div
+                          className="w-14 h-14 mx-auto mb-2.5 rounded-full border flex items-center justify-center text-xl font-semibold"
+                          style={{ borderColor: `${primary}88`, backgroundColor: `${primary}14`, color: primary, fontFamily: displayFont }}
+                        >
+                          {p.initial}
+                        </div>
+                      )}
                       <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: primary }}>{p.role}</p>
                       <h3 className="text-xl font-semibold mt-0.5" style={{ fontFamily: displayFont }}>{p.full}</h3>
-                      <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>
+                      {p.parents && <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>}
+                      {p.bio && <p className="text-xs mt-1.5 leading-relaxed" style={{ color: mutedText }}>{p.bio}</p>}
                       {p.ig && (
                         <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-2 text-[11px]" style={{ color: primary }}>
                           <Instagram className="w-3 h-3" /> {p.ig.handle}
@@ -1103,18 +1182,38 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                       <div
                         key={p.role}
                         data-em-reveal=""
-                        className={`relative min-h-[380px] overflow-hidden border flex flex-col justify-end text-left em-from-clip em-delay-${idx + 1}`}
-                        style={{ borderColor: primary, borderRadius: cardRadius }}
+                        className={`relative ${p.photo ? 'min-h-[380px] justify-end text-left' : 'min-h-[210px] justify-center text-center'} overflow-hidden border flex flex-col em-from-clip em-delay-${idx + 1}`}
+                        style={{
+                          borderColor: primary,
+                          borderRadius: cardRadius,
+                          backgroundColor: p.photo ? undefined : surface,
+                        }}
                       >
-                        <SafeImage src={p.photo} alt={p.full} className="absolute inset-0 w-full h-full object-cover object-top" />
-                        <div
-                          className="absolute inset-0 pointer-events-none"
-                          style={{ background: 'linear-gradient(180deg, rgba(14,12,10,0) 42%, rgba(14,12,10,0.88) 100%)' }}
-                        />
-                        <div className="relative z-10 p-4 text-[#FAF6EE]">
+                        {p.photo ? (
+                          <>
+                            <SafeImage src={p.photo} alt={p.full} className="absolute inset-0 w-full h-full object-cover object-top" />
+                            <div
+                              className="absolute inset-0 pointer-events-none"
+                              style={{ background: 'linear-gradient(180deg, rgba(14,12,10,0) 42%, rgba(14,12,10,0.88) 100%)' }}
+                            />
+                          </>
+                        ) : null}
+                        <div className={`relative z-10 p-5 ${p.photo ? 'text-[#FAF6EE]' : ''}`} style={p.photo ? undefined : { color: text }}>
+                          {!p.photo && (
+                            <div
+                              className="w-16 h-16 mx-auto mb-3 rounded-full border flex items-center justify-center text-2xl font-semibold"
+                              style={{ borderColor: primary, backgroundColor: `${primary}14`, color: primary, fontFamily: displayFont }}
+                            >
+                              {p.initial}
+                            </div>
+                          )}
                           <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: primary }}>{p.role}</p>
-                          <h3 className="text-xl font-semibold mt-0.5 text-white" style={{ fontFamily: displayFont }}>{p.full}</h3>
-                          <p className="text-[11px] text-white/80 mt-0.5">{p.parents}</p>
+                          <h3 className={`text-xl font-semibold mt-0.5 ${p.photo ? 'text-white' : ''}`} style={{ fontFamily: displayFont }}>{p.full}</h3>
+                          {p.parents && (
+                            <p className={`text-[11px] mt-0.5 ${p.photo ? 'text-white/80' : ''}`} style={p.photo ? undefined : { color: mutedText }}>
+                              {p.parents}
+                            </p>
+                          )}
                         </div>
                       </div>
                     );
@@ -1130,18 +1229,25 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                     >
                       <div
                         data-em-reveal=""
-                        className="w-28 h-36 mx-auto mb-3.5 overflow-hidden border-2 p-1 em-from-zoom em-delay-2"
+                        className={`${p.photo ? 'w-28 h-36' : 'w-20 h-20'} mx-auto mb-3.5 overflow-hidden border-2 p-1 em-from-zoom em-delay-2 flex items-center justify-center`}
                         style={{
                           borderColor: primary,
                           borderRadius: isArchProfile ? '999px 999px 14px 14px' : isDiamond ? '12px' : '999px',
+                          backgroundColor: p.photo ? undefined : `${primary}14`,
                           clipPath: isDiamond ? 'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)' : undefined,
                         }}
                       >
-                        <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top rounded-[inherit]" />
+                        {p.photo ? (
+                          <SafeImage src={p.photo} alt={p.full} className="w-full h-full object-cover object-top rounded-[inherit]" />
+                        ) : (
+                          <span className="text-2xl font-semibold" style={{ fontFamily: displayFont, color: primary }}>
+                            {p.initial}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[10px] tracking-[0.2em] uppercase" style={{ color: primary }}>{p.role}</p>
                       <h3 className="text-xl font-semibold mt-1" style={{ fontFamily: displayFont }}>{p.full}</h3>
-                      <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>
+                      {p.parents && <p className="text-[11px] mt-1" style={{ color: mutedText }}>{p.parents}</p>}
                       {p.bio && <p className="text-xs mt-1.5 leading-relaxed" style={{ color: mutedText }}>{p.bio}</p>}
                       {p.ig && (
                         <a href={p.ig.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-2 text-[11px]" style={{ color: primary }}>
@@ -1193,7 +1299,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         )}
 
         {/* EVENTS: CEREMONY & RECEPTION */}
-        {(hasSection('ceremony') || hasSection('reception')) && (
+        {(hasSection('ceremony') || hasReception) && (
           <section data-ai-sec="ceremony" className="px-6 py-10 space-y-5">
             <div className="text-center space-y-1">
               <p data-em-reveal="" className="text-[10px] tracking-[0.24em] uppercase em-from-down em-delay-1" style={{ color: primary }}>
@@ -1206,8 +1312,10 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
 
             <div
               className={
-                customTheme.eventStyle === 'gilded-plaque' ||
-                customTheme.eventStyle === 'highland-chapel-card'
+                (customTheme.eventStyle === 'gilded-plaque' ||
+                  customTheme.eventStyle === 'highland-chapel-card') &&
+                hasSection('ceremony') &&
+                hasReception
                   ? 'grid grid-cols-1 sm:grid-cols-2 gap-4'
                   : 'grid grid-cols-1 gap-4'
               }
@@ -1217,20 +1325,22 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                   ? {
                       key: 'ceremony',
                       title: c.ceremonyTitle || 'Akad Nikah',
-                      date: formatDateId(c.ceremonyDate),
-                      time: c.ceremonyTime,
-                      venue: c.ceremonyVenue,
-                      address: c.ceremonyAddress,
+                      date: c.ceremonyDate?.trim() ? formatDateId(c.ceremonyDate) : '',
+                      time: c.ceremonyTime?.trim() || '',
+                      venue: c.ceremonyVenue?.trim() || '',
+                      address: c.ceremonyAddress?.trim() || '',
                     }
                   : null,
-                hasSection('reception')
+                hasReception
                   ? {
                       key: 'reception',
                       title: c.receptionTitle || 'Resepsi Pernikahan',
-                      date: formatDateId(c.receptionDate || c.ceremonyDate),
-                      time: c.receptionTime,
-                      venue: c.receptionVenue,
-                      address: c.receptionAddress,
+                      date: (c.receptionDate || c.ceremonyDate)?.trim()
+                        ? formatDateId(c.receptionDate || c.ceremonyDate)
+                        : '',
+                      time: c.receptionTime?.trim() || '',
+                      venue: c.receptionVenue?.trim() || '',
+                      address: c.receptionAddress?.trim() || '',
                     }
                   : null,
               ]
@@ -1259,27 +1369,35 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
                       <h3 className="text-2xl font-semibold" style={{ fontFamily: displayFont, color: primary }}>
                         {ev.title}
                       </h3>
-                      <div className="space-y-1 text-xs" style={{ color: text }}>
-                        <p
-                          className={`flex items-center gap-1.5 font-medium ${
-                            isLedger ? 'justify-start' : 'justify-center'
-                          }`}
-                        >
-                          <Calendar className="w-3.5 h-3.5" style={{ color: primary }} /> {ev.date}
-                        </p>
-                        <p
-                          className={`flex items-center gap-1.5 ${
-                            isLedger ? 'justify-start' : 'justify-center'
-                          }`}
-                          style={{ color: mutedText }}
-                        >
-                          <Clock className="w-3.5 h-3.5" style={{ color: primary }} /> {ev.time}
-                        </p>
-                      </div>
-                      <div className="pt-2 border-t text-xs" style={{ borderColor: border }}>
-                        <p className="font-semibold" style={{ color: text }}>{ev.venue}</p>
-                        <p className="mt-0.5 leading-relaxed" style={{ color: mutedText }}>{ev.address}</p>
-                      </div>
+                      {(ev.date || ev.time) && (
+                        <div className="space-y-1 text-xs" style={{ color: text }}>
+                          {ev.date && (
+                            <p
+                              className={`flex items-center gap-1.5 font-medium ${
+                                isLedger ? 'justify-start' : 'justify-center'
+                              }`}
+                            >
+                              <Calendar className="w-3.5 h-3.5" style={{ color: primary }} /> {ev.date}
+                            </p>
+                          )}
+                          {ev.time && (
+                            <p
+                              className={`flex items-center gap-1.5 ${
+                                isLedger ? 'justify-start' : 'justify-center'
+                              }`}
+                              style={{ color: mutedText }}
+                            >
+                              <Clock className="w-3.5 h-3.5" style={{ color: primary }} /> {ev.time}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {(ev.venue || ev.address) && (
+                        <div className="pt-2 border-t text-xs" style={{ borderColor: border }}>
+                          {ev.venue && <p className="font-semibold" style={{ color: text }}>{ev.venue}</p>}
+                          {ev.address && <p className="mt-0.5 leading-relaxed" style={{ color: mutedText }}>{ev.address}</p>}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1303,7 +1421,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
         )}
 
         {/* LOVE STORY */}
-        {hasSection('love_story') && (
+        {hasSection('love_story') && storyItems.length > 0 && (
           <section data-ai-sec="love_story" className="px-6 py-10 space-y-5">
             <div className="text-center space-y-1">
               <p data-em-reveal="" className="text-[10px] tracking-[0.24em] uppercase em-from-down em-delay-1" style={{ color: primary }}>
@@ -1610,9 +1728,11 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
             <div data-em-reveal="" className="em-from-zoom em-delay-1">
               <MonogramWreathCrest initials={coupleMonogram} color={primary} displayFont={displayFont} compact />
             </div>
-            <p data-em-reveal="" className="text-xs leading-relaxed max-w-sm mx-auto em-from-up em-delay-2" style={{ color: mutedText }}>
-              {c.closingMessage}
-            </p>
+            {c.closingMessage?.trim() && (
+              <p data-em-reveal="" className="text-xs leading-relaxed max-w-sm mx-auto em-from-up em-delay-2" style={{ color: mutedText }}>
+                {c.closingMessage}
+              </p>
+            )}
             <h3 data-em-reveal="" className="text-3xl font-semibold em-from-down em-delay-3" style={{ fontFamily: displayFont, color: primary }}>
               {c.closingSignature || `${c.groomName} & ${c.brideName}`}
             </h3>
@@ -1696,7 +1816,7 @@ export const AiGeneratedThemeRenderer: React.FC<AiGeneratedThemeRendererProps> =
       </div>
 
       {/* Lightbox */}
-      {lightboxIdx !== null && (
+      {lightboxIdx !== null && slides[lightboxIdx] && (
         <div
           className="fixed inset-0 z-50 bg-black/92 flex items-center justify-center p-4"
           onClick={() => setLightboxIdx(null)}
