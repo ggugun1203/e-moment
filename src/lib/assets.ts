@@ -109,6 +109,18 @@ export const GENERATED_ASSETS = {
   celadonPorcelainCover: '/src/assets/images/celadon_porcelain_cover.jpg',
   terracottaVillaCover: '/src/assets/images/terracotta_villa_cover.jpg',
   midnightCelestialCover: '/src/assets/images/midnight_celestial_cover.jpg',
+  indoCoupleJakarta: '/src/assets/images/indo_couple_jakarta_1798784737368.jpg',
+  indoCoupleJogja: '/src/assets/images/indo_couple_jogja_1798784737062.jpg',
+  indoCoupleBandung: '/src/assets/images/indo_couple_bandung_1798784737870.jpg',
+  indoCoupleBali: '/src/assets/images/indo_couple_bali_1798784739709.jpg',
+  indoCoupleSurabaya: '/src/assets/images/indo_couple_surabaya_1798784739914.jpg',
+  indoCoupleMedan: '/src/assets/images/indo_couple_medan_1798784740536.jpg',
+  indoGroomCasual: '/src/assets/images/indo_groom_casual_1798785772280.jpg',
+  indoBrideCasual: '/src/assets/images/indo_bride_casual_1798785771659.jpg',
+  indoGroomHeritage: '/src/assets/images/indo_groom_heritage_1798785772189.jpg',
+  indoBrideHeritage: '/src/assets/images/indo_bride_heritage_1798785773492.jpg',
+  indoGroomSuit: '/src/assets/images/indo_groom_suit_1798785774066.jpg',
+  indoBrideKebayaHijab: '/src/assets/images/indo_bride_kebaya_hijab_1798785773074.jpg',
 } as const;
 
 export const ORNAMENT_BACKDROP_PRESETS = [

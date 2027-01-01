@@ -18,6 +18,12 @@ const COUPLED_OR_SCENE_PLACEHOLDERS = new Set<string>([
   GENERATED_ASSETS.celadonPorcelainCover,
   GENERATED_ASSETS.terracottaVillaCover,
   GENERATED_ASSETS.midnightCelestialCover,
+  GENERATED_ASSETS.indoCoupleJakarta,
+  GENERATED_ASSETS.indoCoupleJogja,
+  GENERATED_ASSETS.indoCoupleBandung,
+  GENERATED_ASSETS.indoCoupleBali,
+  GENERATED_ASSETS.indoCoupleSurabaya,
+  GENERATED_ASSETS.indoCoupleMedan,
 ]);
 
 const EDITORIAL_PORTRAIT_VARIANTS = new Set<string>([

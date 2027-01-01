@@ -63,13 +63,13 @@ export const TemplateSplashThumbnail: React.FC<TemplateSplashThumbnailProps> = (
     const updateScale = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const padX = Math.max(12, Math.min(24, rect.width * 0.08));
-      const padY = Math.max(10, Math.min(20, rect.height * 0.06));
+      const padX = Math.max(5, Math.min(24, rect.width * 0.06));
+      const padY = Math.max(5, Math.min(20, rect.height * 0.05));
       const next = Math.min(
         (rect.width - padX * 2) / PHONE_OUTER_W,
         (rect.height - padY * 2) / PHONE_OUTER_H
       );
-      setPhoneScale(Math.max(0.32, Math.min(1.35, next)));
+      setPhoneScale(Math.max(0.26, Math.min(1.35, next)));
     };
 
     updateScale();

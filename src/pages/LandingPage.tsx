@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Crown,
   ExternalLink,
   Eye,
@@ -17,7 +19,9 @@ import {
   TemplateStyleGroupId,
   getTemplateStyleGroup,
   getTemplateStyleLabel,
+  resolveTemplateById,
 } from '../data/templateRegistry';
+import { LANDING_PORTFOLIOS, LandingPortfolioItem } from '../data/landingPortfolios';
 import { DEFAULT_INVITATION_SECTIONS, createDefaultInvitationContent } from '../data/defaultData';
 import { formatIdr } from '../services/apiClient';
 import { BrandLogo } from '../components/ui/BrandLogo';
@@ -83,7 +87,141 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [selectedGroup, setSelectedGroup] = useState<TemplateStyleGroupId | 'All'>('All');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [previewTemplate, setPreviewTemplate] = useState<TemplateConfig | null>(null);
+  const [previewPortfolio, setPreviewPortfolio] = useState<LandingPortfolioItem | null>(null);
   const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
+  const [isDraggingPortfolio, setIsDraggingPortfolio] = useState(false);
+
+  const portfolioScrollerRef = useRef<HTMLDivElement | null>(null);
+  const portfolioTrackRef = useRef<HTMLDivElement | null>(null);
+  const isPortfolioHoveredRef = useRef(false);
+  const isPortfolioTouchingRef = useRef(false);
+  const isPortfolioDraggingRef = useRef(false);
+  const pointerStartXRef = useRef(0);
+  const scrollStartLeftRef = useRef(0);
+  const dragDistanceRef = useRef(0);
+  const scrollAccumulatorRef = useRef(0);
+  const resumeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const scroller = portfolioScrollerRef.current;
+    const track = portfolioTrackRef.current;
+    if (!scroller || !track) return;
+
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    scrollAccumulatorRef.current = scroller.scrollLeft;
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const el = portfolioScrollerRef.current;
+      const tr = portfolioTrackRef.current;
+      if (el && tr) {
+        const halfWidth = tr.scrollWidth / 2;
+        const focusInside = el.contains(document.activeElement);
+        const paused =
+          isPortfolioHoveredRef.current ||
+          isPortfolioTouchingRef.current ||
+          isPortfolioDraggingRef.current ||
+          focusInside;
+
+        if (!paused && halfWidth > 20) {
+          if (Math.abs(el.scrollLeft - scrollAccumulatorRef.current) > 2) {
+            scrollAccumulatorRef.current = el.scrollLeft;
+          }
+          scrollAccumulatorRef.current += 22 * dt;
+          if (scrollAccumulatorRef.current >= halfWidth) {
+            scrollAccumulatorRef.current -= halfWidth;
+          }
+          el.scrollLeft = scrollAccumulatorRef.current;
+        } else {
+          scrollAccumulatorRef.current = el.scrollLeft;
+        }
+      }
+
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (resumeTimerRef.current) {
+        window.clearTimeout(resumeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const pausePortfolioTemporarily = (delayMs = 1600) => {
+    isPortfolioTouchingRef.current = true;
+    if (resumeTimerRef.current) {
+      window.clearTimeout(resumeTimerRef.current);
+    }
+    resumeTimerRef.current = window.setTimeout(() => {
+      isPortfolioTouchingRef.current = false;
+      if (portfolioScrollerRef.current) {
+        scrollAccumulatorRef.current = portfolioScrollerRef.current.scrollLeft;
+      }
+    }, delayMs);
+  };
+
+  const handlePortfolioScroll = () => {
+    const el = portfolioScrollerRef.current;
+    const tr = portfolioTrackRef.current;
+    if (!el || !tr) return;
+    const halfWidth = tr.scrollWidth / 2;
+    if (halfWidth <= 20) return;
+
+    if (el.scrollLeft >= halfWidth) {
+      el.scrollLeft -= halfWidth;
+      scrollAccumulatorRef.current = el.scrollLeft;
+    } else if (
+      el.scrollLeft <= 1 &&
+      !isPortfolioTouchingRef.current &&
+      !isPortfolioDraggingRef.current
+    ) {
+      el.scrollLeft += halfWidth;
+      scrollAccumulatorRef.current = el.scrollLeft;
+    }
+  };
+
+  const nudgePortfolio = (direction: -1 | 1) => {
+    const el = portfolioScrollerRef.current;
+    const tr = portfolioTrackRef.current;
+    if (!el || !tr) return;
+    pausePortfolioTemporarily(2000);
+    const halfWidth = tr.scrollWidth / 2;
+    const step = Math.min(340, Math.max(200, el.clientWidth * 0.7));
+    if (direction === -1 && el.scrollLeft < step && halfWidth > 20) {
+      el.scrollLeft += halfWidth;
+    }
+    el.scrollBy({ left: direction * step, behavior: 'smooth' });
+  };
+
+  const openTemplatePreview = (tpl: TemplateConfig) => {
+    setPreviewPortfolio(null);
+    setPreviewTemplate(tpl);
+  };
+
+  const openPortfolioPreview = (item: LandingPortfolioItem) => {
+    if (dragDistanceRef.current > 6) {
+      dragDistanceRef.current = 0;
+      return;
+    }
+    const resolved = resolveTemplateById(templates, item.templateId);
+    setPreviewPortfolio(item);
+    setPreviewTemplate(resolved);
+  };
+
+  const closePreviewModal = () => {
+    setPreviewTemplate(null);
+    setPreviewPortfolio(null);
+  };
 
   const heroTemplates = useMemo(() => {
     const picked = FEATURED_HERO_IDS.map((id) => templates.find((t) => t.id === id)).filter(
@@ -107,8 +245,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     return templates.filter((t) => getTemplateStyleGroup(t) === selectedGroup);
   }, [templates, selectedGroup]);
 
-  const demoInvitation = useMemo(
-    () => ({
+  const activePreviewInvitation = useMemo(() => {
+    if (previewPortfolio) {
+      return previewPortfolio.invitation;
+    }
+    return {
       id: 'landing-preview',
       ownerId: 'demo',
       slug: 'rizky-sinta',
@@ -124,9 +265,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         autoplayOnOpen: false,
       },
       viewCount: 0,
-    }),
-    [previewTemplate, activeHeroTemplate]
-  );
+    };
+  }, [previewPortfolio, previewTemplate, activeHeroTemplate]);
 
   const siteDomain = platformSettings.baseDomain || 'e-moment.web.id';
   const supportWa = (platformSettings.supportWhatsapp || '').replace(/[^0-9]/g, '');
@@ -146,6 +286,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             aria-label="Navigasi utama"
             className="hidden md:flex items-center gap-8 text-sm font-medium text-[#524940]"
           >
+            <a href="#portofolio" className="hover:text-[#1C1917] transition-colors whitespace-nowrap">
+              Portofolio
+            </a>
             <a href="#tema" className="hover:text-[#1C1917] transition-colors whitespace-nowrap">
               Koleksi Tema
             </a>
@@ -200,6 +343,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {mobileNavOpen && (
           <div className="md:hidden border-t border-[#E7DEC9] bg-[#FFFDF9] px-5 py-4 space-y-2">
             {[
+              { href: '#portofolio', label: 'Portofolio' },
               { href: '#tema', label: 'Koleksi Tema' },
               { href: '#fitur', label: 'Keunggulan' },
               { href: '#harga', label: 'Paket Harga' },
@@ -309,13 +453,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {activeHeroTemplate && (
               <div className="w-full max-w-[340px]">
                 <div
-                  onClick={() => setPreviewTemplate(activeHeroTemplate)}
+                  onClick={() => openTemplatePreview(activeHeroTemplate)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      setPreviewTemplate(activeHeroTemplate);
+                      openTemplatePreview(activeHeroTemplate);
                     }
                   }}
                   aria-label={`Pratinjau tema ${activeHeroTemplate.name}`}
@@ -367,6 +511,194 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      </section>
+
+      {/* ==================== 10 PORTOFOLIO UNDANGAN WEBSITE (ANIMASI GESER KE KIRI PERLAHAN & BISA DIGESER MANUAL) ==================== */}
+      <section
+        id="portofolio"
+        className="border-b border-[#E7DEC9] bg-[#F5EFE6]/70 py-12 sm:py-16 overflow-hidden"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 mb-6 sm:mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold tracking-[0.24em] uppercase text-[#9A7136] mb-1.5">
+              Portofolio Pilihan · 10 Undangan Website
+            </p>
+            <h2
+              className="font-serif text-2xl sm:text-4xl font-semibold text-[#1C1917] leading-tight"
+              style={{ textWrap: 'balance' }}
+            >
+              Inspirasi Nyata Pernikahan Pasangan Indonesia
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B6156] mt-1.5">
+              Geser ke kiri atau kanan dengan sentuhan jari maupun mouse — ketuk kartu mana saja
+              untuk membuka isi undangan dan profil mempelai.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between md:justify-end gap-3 shrink-0">
+            <span className="text-[11px] sm:text-xs text-[#7A6F64]">
+              Geser manual atau jeda saat disentuh
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => nudgePortfolio(-1)}
+                aria-label="Geser daftar portofolio ke kiri"
+                className="w-8 h-8 rounded-full border border-[#DFD3BE] bg-[#FFFDF9] hover:border-[#B8894A] text-[#1C1917] inline-flex items-center justify-center transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => nudgePortfolio(1)}
+                aria-label="Geser daftar portofolio ke kanan"
+                className="w-8 h-8 rounded-full border border-[#DFD3BE] bg-[#FFFDF9] hover:border-[#B8894A] text-[#1C1917] inline-flex items-center justify-center transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="relative max-w-7xl mx-auto">
+          <div
+            aria-hidden="true"
+            className="hidden sm:block pointer-events-none absolute inset-y-0 left-0 w-10 lg:w-16 z-20 bg-gradient-to-r from-[#F6F1E9] to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="hidden sm:block pointer-events-none absolute inset-y-0 right-0 w-10 lg:w-16 z-20 bg-gradient-to-l from-[#F6F1E9] to-transparent"
+          />
+
+          <div
+            ref={portfolioScrollerRef}
+            onScroll={handlePortfolioScroll}
+            onMouseEnter={() => {
+              isPortfolioHoveredRef.current = true;
+            }}
+            onMouseLeave={() => {
+              isPortfolioHoveredRef.current = false;
+              if (isPortfolioDraggingRef.current) {
+                isPortfolioDraggingRef.current = false;
+                setIsDraggingPortfolio(false);
+              }
+            }}
+            onTouchStart={() => {
+              const el = portfolioScrollerRef.current;
+              const tr = portfolioTrackRef.current;
+              if (el && tr) {
+                const halfWidth = tr.scrollWidth / 2;
+                if (halfWidth > 20 && el.scrollLeft < 24) {
+                  el.scrollLeft += halfWidth;
+                }
+              }
+              pausePortfolioTemporarily(2400);
+            }}
+            onTouchEnd={() => pausePortfolioTemporarily(1400)}
+            onPointerDown={(e) => {
+              if (e.pointerType !== 'mouse') return;
+              const el = portfolioScrollerRef.current;
+              if (!el) return;
+              isPortfolioDraggingRef.current = true;
+              setIsDraggingPortfolio(true);
+              pointerStartXRef.current = e.clientX;
+              scrollStartLeftRef.current = el.scrollLeft;
+              dragDistanceRef.current = 0;
+            }}
+            onPointerMove={(e) => {
+              if (!isPortfolioDraggingRef.current || e.pointerType !== 'mouse') return;
+              const el = portfolioScrollerRef.current;
+              if (!el) return;
+              const dx = e.clientX - pointerStartXRef.current;
+              dragDistanceRef.current = Math.max(dragDistanceRef.current, Math.abs(dx));
+              el.scrollLeft = scrollStartLeftRef.current - dx;
+              scrollAccumulatorRef.current = el.scrollLeft;
+            }}
+            onPointerUp={(e) => {
+              if (e.pointerType !== 'mouse') return;
+              isPortfolioDraggingRef.current = false;
+              setIsDraggingPortfolio(false);
+              window.setTimeout(() => {
+                dragDistanceRef.current = 0;
+              }, 80);
+            }}
+            onPointerCancel={() => {
+              isPortfolioDraggingRef.current = false;
+              setIsDraggingPortfolio(false);
+              dragDistanceRef.current = 0;
+            }}
+            className={`portfolio-marquee-viewport select-none ${
+              isDraggingPortfolio ? 'cursor-grabbing' : 'cursor-grab'
+            }`}
+          >
+            <div ref={portfolioTrackRef} className="portfolio-marquee-track px-3 sm:px-8">
+              {[0, 1].map((copyIdx) => (
+                <div
+                  key={copyIdx}
+                  aria-hidden={copyIdx === 1}
+                  className={`flex items-stretch gap-2.5 sm:gap-4 lg:gap-5 pr-2.5 sm:pr-4 lg:pr-5 ${
+                    copyIdx === 1 ? 'portfolio-marquee-duplicate' : ''
+                  }`}
+                >
+                  {LANDING_PORTFOLIOS.map((item) => {
+                    const tpl = resolveTemplateById(templates, item.templateId);
+                    return (
+                      <article
+                        key={`${copyIdx}-${item.id}`}
+                        className="w-[112px] sm:w-[168px] md:w-[200px] lg:w-[238px] xl:w-[264px] shrink-0 bg-[#FFFDF9] border border-[#E7DEC9] hover:border-[#B8894A] rounded-xl sm:rounded-2xl overflow-hidden flex flex-col transition-colors"
+                      >
+                        <button
+                          type="button"
+                          tabIndex={copyIdx === 1 ? -1 : 0}
+                          onClick={() => openPortfolioPreview(item)}
+                          aria-label={`Buka portofolio undangan ${item.groomName} dan ${item.brideName} dari ${item.city}`}
+                          className="group relative aspect-[3/3.8] w-full overflow-hidden border-b border-[#EFE6D8] text-left focus:outline-none"
+                        >
+                          <div className="w-full h-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
+                            <TemplateSplashThumbnail
+                              template={tpl}
+                              groomName={item.groomName}
+                              brideName={item.brideName}
+                              coverPhoto={item.coverPhoto}
+                              guestName="Keluarga & Sahabat"
+                              showPhoneFrame
+                              animated={false}
+                            />
+                          </div>
+                        </button>
+
+                        <div className="p-2 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
+                          <div>
+                            <p className="text-[9px] sm:text-[11px] font-medium text-[#7A6F64] truncate">
+                              {item.city} · {item.dateLabel}
+                            </p>
+                            <h3 className="font-serif text-[12px] sm:text-base font-semibold text-[#1C1917] mt-0.5 truncate">
+                              {item.groomName} &amp; {item.brideName}
+                            </h3>
+                            <p className="hidden sm:block text-[11px] text-[#6B6156] mt-0.5 truncate">
+                              {tpl.name}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            tabIndex={copyIdx === 1 ? -1 : 0}
+                            onClick={() => openPortfolioPreview(item)}
+                            className="w-full py-1 sm:py-1.5 px-2 sm:px-3 rounded-lg sm:rounded-xl border border-[#E4D9C7] hover:border-[#B8894A] hover:bg-[#FAF6EE] text-[10px] sm:text-xs font-medium text-[#1C1917] inline-flex items-center justify-between transition-colors"
+                          >
+                            <span className="sm:hidden">Lihat</span>
+                            <span className="hidden sm:inline">Buka Undangan</span>
+                            <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#9A7136] shrink-0" />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -455,13 +787,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="bg-[#FFFDF9] border border-[#E7DEC9] hover:border-[#C69C5D] rounded-xl sm:rounded-2xl overflow-hidden flex flex-col transition-all"
                   >
                     <div
-                      onClick={() => setPreviewTemplate(tpl)}
+                      onClick={() => openTemplatePreview(tpl)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          setPreviewTemplate(tpl);
+                          openTemplatePreview(tpl);
                         }
                       }}
                       className="group relative aspect-[3/4] overflow-hidden cursor-pointer border-b border-[#EFE6D8]"
@@ -485,7 +817,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-2.5 sm:mt-4">
                         <button
                           type="button"
-                          onClick={() => setPreviewTemplate(tpl)}
+                          onClick={() => openTemplatePreview(tpl)}
                           className="py-1.5 sm:py-2 px-1.5 sm:px-3 rounded-lg sm:rounded-xl border border-[#E4D9C7] text-[11px] sm:text-xs font-medium text-[#1C1917] hover:border-[#B8894A] inline-flex items-center justify-center gap-1 whitespace-nowrap"
                         >
                           <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
@@ -991,11 +1323,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="px-4 sm:px-5 py-3.5 bg-[#FFFDF9] border-b border-[#EAE1D3] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-serif text-base sm:text-lg font-semibold text-[#1C1917]">
-                  {previewTemplate.name}
+                  {previewPortfolio
+                    ? `${previewPortfolio.groomName} & ${previewPortfolio.brideName}`
+                    : previewTemplate.name}
                 </h3>
                 <p className="text-xs text-[#756B61]">
-                  {getTemplateStyleLabel(previewTemplate)} ·{' '}
-                  {previewTemplate.isPremium ? 'Tema Premium' : 'Tema Gratis'}
+                  {previewPortfolio
+                    ? `${previewPortfolio.city} · ${previewTemplate.name}`
+                    : `${getTemplateStyleLabel(previewTemplate)} · ${
+                        previewTemplate.isPremium ? 'Tema Premium' : 'Tema Gratis'
+                      }`}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1022,7 +1359,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setPreviewTemplate(null);
+                    closePreviewModal();
                     onOpenAuth();
                   }}
                   className="px-4 py-2 rounded-xl bg-[#1C1917] hover:bg-[#322C27] text-white text-xs font-semibold"
@@ -1031,7 +1368,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPreviewTemplate(null)}
+                  onClick={closePreviewModal}
                   className="p-2 rounded-xl border border-[#E6DCCB] text-[#756B61] hover:text-[#1C1917]"
                   aria-label="Tutup pratinjau"
                 >
@@ -1049,9 +1386,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 }`}
               >
                 <InvitationRenderer
-                  invitation={{ ...demoInvitation, styleOverrides: {} }}
+                  invitation={{ ...activePreviewInvitation, styleOverrides: {} }}
                   template={previewTemplate}
-                  guestName="Ahmad Fauzi"
+                  guestName={previewPortfolio ? 'Keluarga & Sahabat' : 'Ahmad Fauzi'}
                   mode="preview"
                 />
               </div>
